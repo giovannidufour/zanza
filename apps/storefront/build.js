@@ -12,6 +12,7 @@ const crypto = require('crypto');
 
 const ROOT = path.resolve(__dirname, '../..');
 const UI = path.join(ROOT, 'packages/ui');
+const tokens = JSON.parse(fs.readFileSync(path.join(UI, 'tokens.json'), 'utf8'));   // configModes: the color modes (decision 0211)
 const APP = __dirname;
 // `--target=pages` (Cloudflare Pages) overrides site.json with site.json → targets.pages (e.g. basePath '' = web root)
 const targetArg = (process.argv.find(a => a.startsWith('--target=')) || '').split('=')[1];
@@ -155,7 +156,7 @@ const withTemplate = (body, template) => body.replace('<div class="hm-page"', `<
 function page({ title: t, body, footerNewsletter = true, template }) {
   if (!template) throw new Error(`page "${t}" has no analytics template`);
   return `<!doctype html>
-<html lang="${site.lang}">
+<html lang="${site.lang}"${site.colorMode ? ` data-config="${escape(site.colorMode)}"` : ''}>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -228,12 +229,24 @@ site.perPage = perPageArg > 0 ? perPageArg : settings.perPage;
 // owner, content/legal/*.md, packages/content). The pages read site.texts; `owner` keeps its old shape (Profile, or
 // while Who I am is off only the Store profile's about + links: no name, no profiles).
 const legalMd = Object.fromEntries(Legal.PAGES.map((p) => [p, fs.readFileSync(path.join(APP, 'content/legal', `${p}.md`), 'utf8')]));
-const resolved = Content.resolve(Content.defaults({ owner: siteFile.owner, legal: legalMd }), await loadTexts({ source }));
+const textRows = await loadTexts({ source });
+const resolved = Content.resolve(Content.defaults({ owner: siteFile.owner, legal: legalMd }), textRows);
 site.texts = resolved.texts;
 site.pageTitles = Content.pageTitles(legalMd);
 const store = site.texts.store_profile;
 site.owner = site.identityEnabled ? Content.ownerFromProfile(site.texts.profile) : { bio: store.about, links: store.links || [] };
 if (resolved.updated['page.privacy']) site.legal = Object.assign({}, site.legal, { updated: String(resolved.updated['page.privacy']).slice(0, 10) });
+// Color mode (admin → Settings, decision 0211): which mode of the Figma collection `_config` the shop uses. Saved as the
+// site_texts row `setting.color_mode` = { mode: <Figma modeId> } (no migration); `--config=<modeId>` overrides it for a
+// local check. An unknown id (a mode deleted in Figma) = the default mode. The default writes no attribute.
+const configArg = (process.argv.find(a => a.startsWith('--config=')) || '').split('=')[1];
+const configModes = tokens.color.configModes || [];
+const colorModeRow = textRows.find((r) => r.key === 'setting.color_mode');
+const wantedMode = configArg || (colorModeRow && colorModeRow.value && colorModeRow.value.mode) || '';
+const colorMode = configModes.find((m) => m.id === wantedMode);
+site.colorMode = colorMode && configModes[0] && colorMode.id !== configModes[0].id ? colorMode.id : '';
+if (wantedMode && !colorMode) console.warn(`color mode ${wantedMode}: not in tokens.json → configModes, the default is used`);
+console.log(`color mode: ${colorMode ? colorMode.name : (configModes[0] || {}).name || 'default'}`);
 console.log(`texts: ${Object.keys(resolved.updated).length} saved in the admin · who I am ${site.identityEnabled ? 'on' : 'off'}`);
 const products = site.tradeEnabled ? loaded.products : loaded.products.filter(p => p.listing.section !== 'trade');
 console.log(`products: ${products.length} from ${source} · trade ${site.tradeEnabled ? 'on' : 'off'} · wantlist ${site.wantlistEnabled ? 'on' : 'off'}`);
