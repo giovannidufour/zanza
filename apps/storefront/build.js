@@ -151,6 +151,12 @@ const faviconLinks = [
   `<script>if(${JSON.stringify(site.liveHosts || [])}.indexOf(location.hostname)<0){var f=${JSON.stringify({ svg: url(faviconStaging.svg), png: url(faviconStaging.png), touch: url(faviconStaging.touch) })};document.querySelectorAll('link[data-favicon]').forEach(function(l){l.href=f[l.dataset.favicon]})}</script>`
 ].join('\n');
 
+// TEMPORARY palette picker (decision 0212), only while Gio chooses the final palette: on every host not in liveHosts a
+// native <select> (bottom left) swaps the `_config` mode instantly in this browser, no rebuild. The choice lives in
+// localStorage (`hm-config`); "Saved in admin" goes back to the mode of admin → Settings (the build's data-config).
+// Runs in <head> so the page paints in the picked mode. Remove when the palette is final.
+const colorModePickerScript = () => `<script>(function(){if(${JSON.stringify(site.liveHosts || [])}.indexOf(location.hostname)>=0)return;var M=${JSON.stringify((tokens.color.configModes || []).map((m) => ({ id: m.id, name: m.name })))},K='hm-config',r=document.documentElement,b=r.getAttribute('data-config')||'',d=M.length?M[0].id:'';function ok(id){return M.some(function(m){return m.id===id})}function apply(id){var v=ok(id)?id:b;if(v&&v!==d)r.setAttribute('data-config',v);else r.removeAttribute('data-config')}var s=null;try{s=localStorage.getItem(K)}catch(e){}if(s)apply(s);document.addEventListener('DOMContentLoaded',function(){var el=document.createElement('select');el.setAttribute('aria-label','Color mode (staging only)');el.style.cssText='position:fixed;left:8px;bottom:calc(var(--site-player-height,0px) + 8px);z-index:2147483647';var o=document.createElement('option');o.value='';o.textContent='Saved in admin';el.appendChild(o);M.forEach(function(m){var x=document.createElement('option');x.value=m.id;x.textContent=m.name;el.appendChild(x)});el.value=s&&ok(s)?s:'';el.addEventListener('change',function(){try{if(el.value)localStorage.setItem(K,el.value);else localStorage.removeItem(K)}catch(e){}apply(el.value)});document.body.appendChild(el)})})()</script>
+`;
 // template: the page type analytics groups by (decision 0131), written on .hm-page so soft navigation carries it
 const withTemplate = (body, template) => body.replace('<div class="hm-page"', `<div class="hm-page" data-template="${template}"`);
 function page({ title: t, body, footerNewsletter = true, template }) {
@@ -164,7 +170,7 @@ function page({ title: t, body, footerNewsletter = true, template }) {
 ${faviconLinks}
 <link rel="stylesheet" href="${cssHref('fonts')}">
 <link rel="stylesheet" href="${cssHref('tokens')}">
-<link rel="stylesheet" href="${cssHref('components')}">
+${colorModePickerScript()}<link rel="stylesheet" href="${cssHref('components')}">
 <link rel="stylesheet" href="${cssHref('base')}">
 <link rel="stylesheet" href="${cssHref('pdp')}">
 <link rel="stylesheet" href="${cssHref('plp')}">

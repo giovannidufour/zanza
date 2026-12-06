@@ -231,3 +231,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0208](0208-create-bargain-phone-camera-only.md) | Create bargain: the phone's own camera only, Live viewer removed | decided |
 | [0209](0209-admin-tabs-in-url.md) | Admin: the current tab is in the URL (#listings/draft, #orders/shipped, #offers/all, #dashboard/year); refresh keeps it, Back / Forward step through tabs | accepted |
 | [0211](0211-color-mode-switch.md) | Color mode switch: every `_config` mode in tokens.json (`configModes`, keyed by Figma modeId), picked in admin → Settings (site_texts `setting.color_mode`), shop `<html data-config>` | accepted |
+| [0212](0212-temporary-palette-picker.md) | TEMPORARY: native palette picker on staging (not on live hosts), switches the `_config` mode instantly in the browser (localStorage), until the palette is final | accepted |
