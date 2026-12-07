@@ -1,6 +1,6 @@
 # 0211 — Color mode switch: the `_config` modes in code, picked in admin → Settings
 
-`2026-12-06` · accepted · Figma BACKEND → Settings → `color mode setting` (2653:49869), screen "Settings - desktop · color mode" (2653:49920)
+`2026-12-06` · superseded by 0213 · Figma BACKEND → Settings → `color mode setting` (2653:49869), screen "Settings - desktop · color mode" (2653:49920)
 
 **Context.** Gio tests palettes by editing only the Figma collection `_config` (accent, support-1), one mode per palette, and wants to see them on staging without a code change each time.
 **Decision.**

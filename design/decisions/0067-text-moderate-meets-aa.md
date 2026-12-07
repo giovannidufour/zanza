@@ -1,6 +1,6 @@
 # 0067 — `text/moderate` meets AA: black at 56%
 
-`2026-11-12` · accepted (Gio) · Figma: primitive `black-a56` (`_primitives`), `text/moderate` → `black-a56` in modes `frontend` and `backend`
+`2026-11-12` · accepted (Gio) · alpha raised to black-a58 by 0213 · Figma: primitive `black-a56` (`_primitives`), `text/moderate` → `black-a56` in modes `frontend` and `backend`
 
 **Context.** `text/moderate` was `black-a48`: 3.5–3.7:1, under the 4.5:1 of WCAG 1.4.3 for the text that uses it (input placeholder, "Optional", locked value, filter count, facet value, menu detail). Gio asked for a dedicated primitive, always black with alpha.
 **Decision.** New primitive `black-a56` (the next step of the 8-step alpha scale: 48, 56, 64), `text/moderate` points to it in every mode. Contrast of the composited text, measured on every ground `text/moderate` sits on in Figma:
