@@ -24,22 +24,13 @@ if (!env.SUPABASE_URL || !env.SUPABASE_PUBLISHABLE_KEY) {
   console.error('admin build: SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY missing (apps/storefront/.supabase.env)');
   process.exit(1);
 }
-// [{ id: Figma modeId, name, accent, support1 }]: the values resolved to hex for the labels (an alias = the primitive's value)
-function configModes() {
-  const t = JSON.parse(fs.readFileSync(path.join(UI, 'tokens.json'), 'utf8'));
-  const byName = Object.fromEntries(t.color.tokens.map((tok) => [tok.name, tok]));
-  const hex = (v) => { const m = /^\{(.+)\}$/.exec(v); return m ? hex(byName[m[1]].value) : v; };
-  const valueIn = (name, id, first) => { const tok = byName[name]; return hex(!first && tok.config && tok.config[id] !== undefined ? tok.config[id] : tok.value); };
-  return (t.color.configModes || []).map((m, i) => ({ id: m.id, name: m.name, accent: valueIn('accent', m.id, i === 0), support1: valueIn('support-1', m.id, i === 0) }));
-}
 const cfg = JSON.parse(fs.readFileSync(path.join(APP, 'admin.json'), 'utf8'));
 const config = {
   supabaseUrl: env.SUPABASE_URL,
   supabaseKey: env.SUPABASE_PUBLISHABLE_KEY,
   mediaBaseUrl: cfg.mediaBaseUrl || '',
   storefrontUrl: cfg.storefrontUrl || '',
-  media: queries,   // tokens.json → breakpoint, for the JS that renders differently on mobile (decision 0089)
-  configModes: configModes()   // the color modes of the shop (Figma collection `_config`), admin → Settings (decision 0211)
+  media: queries   // tokens.json → breakpoint, for the JS that renders differently on mobile (decision 0089)
 };
 
 // tokens.css is generated: make sure it is fresh

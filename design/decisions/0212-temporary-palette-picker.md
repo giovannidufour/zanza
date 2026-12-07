@@ -1,6 +1,6 @@
 # 0212 — Temporary palette picker on staging
 
-`2026-12-06` · accepted · temporary · no Figma (a test tool, not part of the shop)
+`2026-12-06` · superseded by 0213 · temporary · no Figma (a test tool, not part of the shop)
 
 **Context.** Gio is choosing the final palette among the `_config` modes (0211). Admin → Settings → Color mode needs a rebuild (~2 min) for each try; he wants instant switching. This phase is temporary.
 **Decision.**

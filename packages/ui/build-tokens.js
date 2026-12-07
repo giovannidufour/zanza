@@ -47,16 +47,6 @@ for (const id of themes.slice(1)) {
   lines.push('}');
 }
 
-// config modes (Figma modes of the collection `_config`, decision 0211): palettes to try. The first is :root; each other one
-// redeclares only the config tokens on <html data-config="<Figma modeId>">. The id is Figma's modeId, so renaming a mode
-// in Figma does not break the saved choice (admin → Settings → Color mode).
-for (const mode of (t.color.configModes || []).slice(1)) {
-  const toks = t.color.tokens.filter(tok => tok.config && tok.config[mode.id] !== undefined);
-  lines.push('', `/* _config: ${mode.name} */`, `:root[data-config="${mode.id}"] {`);
-  for (const tok of toks) lines.push(`  --${tok.name}: ${cssValue(tok.config[mode.id])};`);
-  lines.push('}');
-}
-
 // type styles as classes (mirror of Figma text styles). The class carries the sizes; components only apply it.
 function styleRule(selector, g, s, indent = '') {
   const fam = s.family || g.family;

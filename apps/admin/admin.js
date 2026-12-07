@@ -3272,21 +3272,7 @@
     var er = useState(null), error = er[0], setError = er[1];
     var ps = useState(null), problem = ps[0], setProblem = ps[1];
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
-    // Color mode (decision 0211): the mode of the Figma collection `_config` the shop uses. site_texts row
-    // `setting.color_mode` = { mode: <Figma modeId> }; no row = the first mode (Figma's default)
-    var MODES = CFG.configModes || [];
-    var cms = useState(null), savedMode = cms[0], setSavedMode = cms[1];
-    var cm = useState(null), colorMode = cm[0], setColorMode = cm[1];
 
-    useEffect(function () {
-      if (!MODES.length) return;
-      sb.from('site_texts').select('value').eq('key', 'setting.color_mode').maybeSingle().then(function (res) {
-        if (res.error) return;   // no site_texts (migration 0025): the section stays hidden
-        var id = res.data && res.data.value && res.data.value.mode;
-        var known = MODES.some(function (m) { return m.id === id; }) ? id : MODES[0].id;   // a mode deleted in Figma = the default
-        setSavedMode(known); setColorMode(known);
-      });
-    }, []);
     useEffect(function () {
       loadShopSettings().then(function (st) { setSaved(st); setTrade(st.tradeWanted); setIdentity(st.identity); setWantlist(st.wantlist); setPerPage(String(st.perPage)); }, function (e) { setError(e.message || String(e)); });
     }, []);
@@ -3302,24 +3288,20 @@
       if (perPageChanged && !(Number.isInteger(perPageValue) && perPageValue >= 1 && perPageValue <= 100)) {
         setProblem('Records per page: a whole number from 1 to 100.'); return;
       }
-      var modeChanged = savedMode !== null && colorMode !== savedMode;
-      if (!identityChanged && !tradeChanged && !wantlistChanged && !perPageChanged && !modeChanged) { toast('Nothing to save.'); return; }
+      if (!identityChanged && !tradeChanged && !wantlistChanged && !perPageChanged) { toast('Nothing to save.'); return; }
       setBusy(true);
       var res = identityChanged ? await sb.rpc('admin_set_identity_enabled', { p_enabled: identity }) : { error: null };
       if (!res.error && tradeChanged) res = await sb.rpc('admin_set_trade_enabled', { p_enabled: trade });
       if (!res.error && wantlistChanged) res = await sb.rpc('admin_set_wantlist_enabled', { p_enabled: wantlist });
       if (!res.error && perPageChanged) res = await sb.rpc('admin_set_records_per_page', { p_value: perPageValue });
-      if (!res.error && modeChanged) res = await sb.rpc('admin_set_text', { p_key: 'setting.color_mode', p_value: { mode: colorMode } });
       setBusy(false);
       if (res.error) { setProblem('Not saved: ' + res.error.message); loadShopSettings().then(setSaved, function () {}); return; }
       var next = { tradeWanted: trade, identity: identity, hasIdentity: saved.hasIdentity, wantlist: wantlist, hasWantlist: saved.hasWantlist,
                    perPage: perPageChanged ? perPageValue : saved.perPage, hasPerPage: saved.hasPerPage };
-      if (modeChanged) setSavedMode(colorMode);
       setProblem(null); setSaved(next); tradeSetting = Promise.resolve(trade && identity);
       toast((identityChanged ? (identity ? 'The shop shows who you are.' : 'The shop no longer shows who you are, nor trade.')
         : tradeChanged ? (trade ? 'Trade is on.' : 'Trade is off.')
         : wantlistChanged ? (wantlist ? 'The wantlist check is on.' : 'The wantlist check is off.')
-        : modeChanged && !perPageChanged ? 'The shop uses the color mode ' + MODES.filter(function (m) { return m.id === colorMode; })[0].name + '.'
         : 'The shop shows ' + perPageValue + ' records a page.') + ' It updates in about 2 minutes.');
     }
 
@@ -3355,15 +3337,6 @@
         h('div', { className: 'admin-settings__number' }, h(Z.Input, { id: 'settings-per-page-input', type: 'number', inputMode: 'numeric', min: 1, max: 100, step: 1,
           'aria-labelledby': 'settings-per-page', 'aria-describedby': 'settings-per-page-help', value: perPage,
           onChange: function (e) { setPerPage(e.target.value); setProblem(null); } }))) : null,
-      // Figma BACKEND → Settings → `color mode setting` (decision 0211). Hidden until the saved mode is read.
-      savedMode !== null ? h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-color-mode' },
-        h('h2', { id: 'settings-color-mode', className: 'label-medium' }, 'Color mode'),
-        h('p', { className: 'body-small', id: 'settings-color-mode-help' }, 'The palette of the shop: the modes of the Figma collection _config (accent, support). To add or change one, change it in Figma and ask for the modes to be exported again. Saving rebuilds the shop, live in about 2 minutes.'),
-        h(Z.RadioGroup, { legend: 'Color mode', hideLegend: true, value: colorMode, 'aria-describedby': 'settings-color-mode-help',
-          onValueChange: function (v) { setColorMode(v); setProblem(null); } },
-          MODES.map(function (m, i) {
-            return h(Z.Radio, { key: m.id, value: m.id, label: m.name + (i === 0 ? ' (default)' : '') + ' \u00b7 accent ' + m.accent + ', support ' + m.support1 });
-          }))) : null,
       h(PhotoSizes),
       h(LevelSamples));
   }
