@@ -28,7 +28,7 @@ text fields are not drawn by the renderer). `Zanza --test-scan <folder> <x mm> <
 | `Sources/GlassView.swift` | The preview under the fixed guide (AppKit): drag, turn, trackpad rotate, grid and up figure while turning |
 | `Sources/Pricing.swift` | Price tab (0196): sale type, price and conditions of a draft, read and written on the listing's own columns (PostgREST, admin session); € chip of the draft rows |
 | `Sources/Originals.swift` | Whole-record originals online (0202): files of the Originals folder → R2 `originals/` + `listings.original_keys`, on Push and in a backfill once per launch; ledger `.originals-online.json` in that folder |
-| `Sources/Archive.swift` | Archive environment (0218): `archive.json` + Label, Full scan, Mp3, Wav, Video in the Rips folder (`~/Desktop/Rips`, flat, `_2` for a second copy), record from Discogs (`discogs-lookup { releaseId }`, read only), names from `file-names.js` in JavaScriptCore (`<role>_<slug>`, no SKU) |
+| `Sources/Archive.swift` | Archive environment (0218): `archive.json` + Label, Full scan, Mp3, Wav, Video in the Rips folder (`~/Desktop/Rips`, flat; names `Artist - Title [LABEL FORMAT]` from `ripNames` in file-names.js, ` (2)` for a second copy; `RipsMigration.swift` renames files of the first naming once, also `Zanza --migrate-rips`), record from Discogs (`discogs-lookup { releaseId }`, read only), names from `file-names.js` in JavaScriptCore (`<role>_<slug>`, no SKU) |
 | `Sources/ArchiveViews.swift` | Shop \| Archive switch (⇧⌘1 / ⇧⌘2), Records list, New record (Discogs) and Add by hand |
 | `Sources/Theme.swift` | Colours and type styles from `packages/ui/tokens.json` (backend theme) |
 
