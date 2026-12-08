@@ -9,8 +9,13 @@ struct ContentView: View {
     var body: some View {
         HStack(spacing: 0) {
             Group {
-                if Config.configured { DraftColumn(drafts: model.drafts).padding(24) }
-                else { Text("No admin settings in this build.").bodyStyle(14, color: Theme.textModerate).padding(24) }
+                VStack(alignment: .leading, spacing: 16) {
+                    EnvironmentSwitch(drafts: model.drafts)
+                    if model.drafts.isArchive { ArchiveColumn(drafts: model.drafts) }   // local: no sign-in needed (0218)
+                    else if Config.configured { DraftColumn(drafts: model.drafts) }
+                    else { Text("No admin settings in this build.").bodyStyle(14, color: Theme.textModerate) }
+                }
+                .padding(24)
             }
             .frame(width: 360).frame(maxHeight: .infinity, alignment: .top)
             Rectangle().fill(Theme.divider).frame(width: 1)
@@ -102,9 +107,13 @@ struct RecordColumn: View {
                         }.labelsHidden()
                     }
                 }
-                FolderField(title: model.preset.sideMM == nil ? "Save to" : "Labels (4\") to", url: model.folder) { model.chooseFolder() }
-                if model.preset.sideMM != nil {
-                    FolderField(title: "Originals to", url: model.originalsFolder) { model.chooseFolder(originals: true) }
+                if model.drafts.isArchive {   // one folder per record in the Archive folder (0218)
+                    FolderField(title: "Rips folder", url: model.drafts.archive.folder) { model.chooseArchiveFolder() }
+                } else {
+                    FolderField(title: model.preset.sideMM == nil ? "Save to" : "Labels (4\") to", url: model.folder) { model.chooseFolder() }
+                    if model.preset.sideMM != nil {
+                        FolderField(title: "Originals to", url: model.originalsFolder) { model.chooseFolder(originals: true) }
+                    }
                 }
             }
 
@@ -130,30 +139,38 @@ struct DraftHead: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
         if let d = drafts.draft {
+            let rec = drafts.record(d.id)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("SKU \(d.skuText) · Draft").labelStyle(12, color: Theme.textModerate)
+                    Text(rec?.kicker ?? "SKU \(d.skuText) · Draft").labelStyle(12, color: Theme.textModerate)
                     Text(d.title).labelStyle(16).lineLimit(3).help(d.title)
                 }
                 Spacer(minLength: 8)
-                Button { drafts.refresh() } label: {   // `draft head` boolean `update` (0160)
-                    Image(systemName: "clock.arrow.circlepath").font(.system(size: 16, weight: .light)).frame(width: 24, height: 24).contentShape(Rectangle())
+                if rec == nil {   // `draft head` boolean `update` (0160); off in the Archive (0218)
+                    Button { drafts.refresh() } label: {
+                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 16, weight: .light)).frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).disabled(drafts.busy)
+                    .help("Update: read this draft again from the admin (⌘R)")
+                    .keyboardShortcut("r", modifiers: .command)
+                } else {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([drafts.archive.folder]) } label: {
+                        Image(systemName: "folder").font(.system(size: 16, weight: .light)).frame(width: 24, height: 24).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).help("Show the Rips folder in Finder")
                 }
-                .buttonStyle(.plain).disabled(drafts.busy)
-                .help("Update: read this draft again from the admin (⌘R)")
-                .keyboardShortcut("r", modifiers: .command)
                 let escFree = !model.scanner.busy && drafts.lightbox == nil && !drafts.newDraftOpen && model.freeLightbox == nil
                 Button { drafts.deselect() } label: {
                     Image(systemName: "xmark").font(.system(size: 16, weight: .light)).frame(width: 24, height: 24).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help("Deselect the draft: free scans (Esc)")
+                .buttonStyle(.plain).help(rec == nil ? "Deselect the draft: free scans (Esc)" : "Deselect the record: free scans (Esc)")
                 .keyboardShortcut(escFree ? .escape : KeyEquivalent("\u{0}"), modifiers: escFree ? [] : [.command, .option, .control])
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {   // `free scan head`
-                Text("No draft").labelStyle(12, color: Theme.textModerate)
+                Text(drafts.isArchive ? "No record" : "No draft").labelStyle(12, color: Theme.textModerate)
                 Text("Free scan").labelStyle(16)
-                Text("Scans are saved in “Free scans” inside your labels folder. Pick a draft on the left to scan for it.")
+                Text("Scans are saved in “Free scans” inside your labels folder. Pick a \(drafts.isArchive ? "record" : "draft") on the left to scan for it.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -255,11 +272,11 @@ struct SamplesColumn: View {
             if model.drafts.draft != nil {
                 DraftDetail(drafts: model.drafts, session: model.session, kind: .clips).frame(maxHeight: .infinity, alignment: .top)
             } else {
-                Text("Pick a draft on the left").bodyStyle(14, color: Theme.textModerate)
+                Text(model.drafts.isArchive ? "Pick a record on the left" : "Pick a draft on the left").bodyStyle(14, color: Theme.textModerate)
                 Spacer(minLength: 0)
             }
             ExportPanel(session: model.session, drafts: model.drafts, jobs: model.jobs)
-            Text(model.drafts.signIn.isSignedIn ? "Signed in" : "Signed out").bodyStyle(12, color: Theme.textModerate)
+            Text(model.drafts.isArchive ? "Archive · nothing is sent to the admin" : model.drafts.signIn.isSignedIn ? "Signed in" : "Signed out").bodyStyle(12, color: Theme.textModerate)
         }
         .padding(24)
         .frame(maxHeight: .infinity, alignment: .top)

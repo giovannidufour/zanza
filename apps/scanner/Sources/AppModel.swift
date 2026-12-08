@@ -18,13 +18,36 @@ final class AppModel: ObservableObject {
     /// Removal feedback with Undo (0149)
     let toasts = ToastCenter()
     /// What is on disk, read in the background when something changes (rows used to list folders on every redraw)
-    struct DiskIndex { var labels: [String: String] = [:]; var exported: Set<String> = [] }
+    /// `rips`: the files of the Rips Label folder (0218, name → size:date); `ripsExported`: MP3 / WAV in the Rips;
+    /// `archiveThumbs`: Label A of each Rips record, by record id
+    struct DiskIndex { var labels: [String: String] = [:]; var exported: Set<String> = []; var rips: [String: String] = [:]; var ripsExported: Set<String> = []; var archiveThumbs: [String: CGImage] = [:] }
     @Published var disk = DiskIndex()
     func refreshDisk() {
         let labels = folder, wav = wavFolder, mp3 = mp3Folder
+        let store = drafts.archive
+        let ripsLabels = store.labels, ripsAudio = [store.mp3, store.wav]
+        // Label A's name of each record (file-names.js runs here, on the main thread, cached)
+        let labelA: [(String, String)] = store.records.compactMap { r in store.names(r).flatMap { $0.images.first }.map { (r.id.uuidString, $0.name) } }
+        let oldThumbs = disk.archiveThumbs, oldRips = disk.rips
         DispatchQueue.global(qos: .utility).async {
             let fm = FileManager.default
             var idx = DiskIndex()
+            // the Rips folders only: never read by the shop's code (Push, backfill)
+            for f in (try? fm.contentsOfDirectory(atPath: ripsLabels.path)) ?? [] where !f.hasPrefix(".") {
+                let a = try? fm.attributesOfItem(atPath: ripsLabels.appendingPathComponent(f).path)
+                idx.rips[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
+            }
+            for dir in ripsAudio {
+                for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".wav") || f.hasSuffix(".mp3") {
+                    idx.ripsExported.insert((f as NSString).deletingPathExtension)
+                }
+            }
+            let byBase = Dictionary(idx.rips.keys.map { (($0 as NSString).deletingPathExtension, $0) }, uniquingKeysWith: { a, _ in a })
+            for (id, name) in labelA {   // the row thumbnail, made again only when that file changed
+                guard let file = byBase[name] else { continue }
+                if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t }
+                else if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
+            }
             for f in (try? fm.contentsOfDirectory(atPath: labels.path)) ?? [] where !f.hasPrefix(".") {
                 let a = try? fm.attributesOfItem(atPath: labels.appendingPathComponent(f).path)
                 idx.labels[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
@@ -117,8 +140,10 @@ final class AppModel: ObservableObject {
         forward = [jobs.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
                    session.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
                    pricing.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
-                   // the price chip of every listed draft (0196): read the terms of drafts not read yet
-                   drafts.$results.sink { [weak self] list in self?.pricing.load(list.map(\.id)) }]
+                   drafts.archive.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+                   drafts.$environment.sink { [weak self] _ in self?.objectWillChange.send() },
+                   // the price chip of every listed draft (0196): read the terms of drafts not read yet (never Archive records)
+                   drafts.$results.sink { [weak self] list in self?.pricing.load(list.map(\.id).filter { !ArchiveRecord.isArchive($0) }) }]
         previewZone = zone(for: preset)
         center = CGPoint(x: previewZone.midX, y: previewZone.midY)
     }
@@ -196,6 +221,11 @@ final class AppModel: ObservableObject {
 
     /// Clips of a draft for its row: assigned in the session or already exported (WAV of that SKU)
     func clipCount(_ d: DraftSummary) -> Int {
+        if let r = drafts.record(d.id) {   // Rips: assigned to it, or an MP3 / WAV of one of its clip names
+            var names = Set(session.assignments.values.filter { $0.draftID == d.id }.map(\.name))
+            for c in drafts.archive.names(r)?.clips ?? [] where disk.ripsExported.contains(c.name) { names.insert(c.name) }
+            return names.count
+        }
         let sku = d.skuText
         var names = Set(session.assignments.values.filter { $0.sku == sku }.map(\.name))
         for f in disk.exported where f.hasPrefix(sku + "_") {
@@ -228,13 +258,27 @@ final class AppModel: ObservableObject {
 
     private struct Planned { let clip: SessionClip; let slot: ClipTarget; let tags: AudioExport.Tags; let cover: URL?; let wav: Bool; let video: Bool; let hash: String }
 
-    func videoURL(_ name: String) -> URL { videoFolder.appendingPathComponent(name).appendingPathExtension("mp4") }
+    /// Where a clip slot's files go: the shop's MP3 / WAV / video folders, or for a Rips name (no SKU) Rips/Mp3, Wav, Video (0218)
+    struct ClipDirs { let mp3: URL; let wav: URL; let video: URL }
+    func clipDirs(_ name: String) -> ClipDirs {
+        if !isShopName(name) { let a = drafts.archive; return ClipDirs(mp3: a.mp3, wav: a.wav, video: a.video) }
+        return ClipDirs(mp3: mp3Folder, wav: wavFolder, video: videoFolder)
+    }
+    func videoURL(_ name: String) -> URL { clipDirs(name).video.appendingPathComponent(name).appendingPathExtension("mp4") }
+    /// "Show in Finder" of an export job
+    func exportFolder(_ id: String) -> URL {
+        if ArchiveRecord.isArchive(id) { return drafts.archive.mp3 }
+        return mp3Folder
+    }
 
     /// Plans the writes of one draft: assigned clips whose inputs changed (or whose files are gone); WAVs and videos unticked go
     private func plan(_ id: String) -> (writes: [Planned], dropWAV: [String], dropVideo: [String])? {
         guard let c = drafts.cache[id] else { return nil }
         let sku = c.draft.skuText
-        func labelFile(_ role: Int) -> URL? { c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: folder) } }
+        let rec = drafts.record(id)
+        if ArchiveRecord.isArchive(id) && rec == nil { return nil }
+        let labels = drafts.labelsFolder(id)
+        func labelFile(_ role: Int) -> URL? { c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: labels) } }
         let labelA = labelFile(1), labelB = labelFile(2)
         var writes: [Planned] = [], dropWAV: [String] = [], dropVideo: [String] = []
         for slot in c.clips {
@@ -245,12 +289,14 @@ final class AppModel: ObservableObject {
             t.title = slot.title ?? ""; t.artist = slot.artist ?? ""
             t.album = c.tags?.album ?? c.draft.title; t.albumArtist = c.tags?.album_artist ?? ""
             t.label = c.tags?.label ?? ""; t.year = c.tags?.year.map(String.init) ?? ""
-            t.genre = (c.tags?.genres ?? []).joined(separator: ", "); t.track = slot.label; t.comment = sku
+            // comment: the SKU, or for an Archive record the date it was added (0218)
+            t.genre = (c.tags?.genres ?? []).joined(separator: ", "); t.track = slot.label; t.comment = rec?.added ?? sku
+            let dirs = clipDirs(slot.name)
             let coverStamp = side.map { "\($0.lastPathComponent):\(disk.labels[$0.lastPathComponent] ?? "")" } ?? "none"
             let hash = [clip.file, "\(clip.trimStart)", "\(clip.trimEnd)", t.title, t.artist, t.album, t.albumArtist, t.label,
-                        t.year, t.genre, t.track, t.comment, coverStamp, wav ? "wav" : "", mp3Folder.path, wavFolder.path,
-                        video ? "video:" + videoFolder.path : ""].joined(separator: "|")
-            let mp3 = mp3Folder.appendingPathComponent(slot.name).appendingPathExtension("mp3")
+                        t.year, t.genre, t.track, t.comment, coverStamp, wav ? "wav" : "", dirs.mp3.path, dirs.wav.path,
+                        video ? "video:" + dirs.video.path : ""].joined(separator: "|")
+            let mp3 = dirs.mp3.appendingPathComponent(slot.name).appendingPathExtension("mp3")
             let old = exports[slot.name]
             let videoGone = video && side != nil && !FileManager.default.fileExists(atPath: videoURL(slot.name).path)
             if old?.hash != hash || !FileManager.default.fileExists(atPath: mp3.path) || videoGone {
@@ -266,7 +312,7 @@ final class AppModel: ObservableObject {
         guard let p = plan(id), let c = drafts.cache[id] else { return }
         for name in p.dropWAV {   // WAV unticked: that WAV goes to the Trash, the toast offers Undo
             var t = Trashed()
-            t.trash(wavFolder.appendingPathComponent(name).appendingPathExtension("wav"))
+            t.trash(clipDirs(name).wav.appendingPathComponent(name).appendingPathExtension("wav"))
             let old = exports[name]
             exports[name]?.wav = false
             let label = c.clips.first { $0.name == name }?.label ?? name
@@ -298,21 +344,27 @@ final class AppModel: ObservableObject {
             }
         }
         guard !p.writes.isEmpty else { return }
-        let writes = p.writes, wavDir = wavFolder, mp3Dir = mp3Folder, tagsKnown = c.tags != nil
-        let videoOf = { [videoFolder] (name: String) in videoFolder.appendingPathComponent(name).appendingPathExtension("mp4") }
-        jobs.enqueue(draftID: id, sku: c.draft.skuText, kind: .export, files: Set(writes.map(\.clip.file))) { progress in
+        let writes = p.writes, tagsKnown = c.tags != nil
+        let dirsOf = Dictionary(writes.map { ($0.slot.name, clipDirs($0.slot.name)) }, uniquingKeysWith: { a, _ in a })
+        let showFolder = exportFolder(id)
+        if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
+        // the activity bar names the job: SKU, or the Archive record's title
+        let jobName = ArchiveRecord.isArchive(id) ? c.draft.title : c.draft.skuText
+        jobs.enqueue(draftID: id, sku: jobName, kind: .export, files: Set(writes.map(\.clip.file))) { progress in
             var done: [(String, ExportRecord)] = []
             for (n, w) in writes.enumerated() {
                 progress(Double(n) / Double(writes.count), "clip \(n + 1) of \(writes.count)")
                 var tags = w.tags
                 tags.cover = AudioExport.cover(from: w.cover)
+                let dirs = dirsOf[w.slot.name]!
                 try AudioExport.export(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, name: w.slot.name, tags: tags,
-                                       wavFolder: w.wav ? wavDir : nil, mp3Folder: mp3Dir)
+                                       wavFolder: w.wav ? dirs.wav : nil, mp3Folder: dirs.mp3)
                 // the square video (0177): only with the label scan of that side, never a video without its label
                 var madeVideo = false
                 if w.video, let label = w.cover {
                     progress((Double(n) + 0.5) / Double(writes.count), "video \(w.slot.label)")
-                    try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label, to: videoOf(w.slot.name))
+                    try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label,
+                                          to: dirs.video.appendingPathComponent(w.slot.name).appendingPathExtension("mp4"))
                     madeVideo = true
                 }
                 let side = w.slot.role.lowercased().first == "b" ? "Label B" : "Label A"
@@ -327,15 +379,16 @@ final class AppModel: ObservableObject {
                 self.scheduleSync(id)   // anything changed while writing gets its turn
             }
             let noCover = done.compactMap { $0.1.missing }
-            return ("Exported \(done.count) clip\(done.count == 1 ? "" : "s")" + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")), mp3Dir)
+            return ("Exported \(done.count) clip\(done.count == 1 ? "" : "s")" + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")), showFolder)
         }
     }
 
     /// x on a clip slot: unassign, and its exported files go to the Trash; Undo puts both back (0149)
     func unassignClip(_ name: String) {
         var t = Trashed()
-        let hadWAV = t.trash(wavFolder.appendingPathComponent(name).appendingPathExtension("wav"))
-        t.trash(mp3Folder.appendingPathComponent(name).appendingPathExtension("mp3"))
+        let dirs = clipDirs(name)
+        let hadWAV = t.trash(dirs.wav.appendingPathComponent(name).appendingPathExtension("wav"))
+        t.trash(dirs.mp3.appendingPathComponent(name).appendingPathExtension("mp3"))
         let hadVideo = t.trash(videoURL(name))
         let record = exports[name]
         let assignment = session.assignments.first { $0.value.name == name }
@@ -361,7 +414,7 @@ final class AppModel: ObservableObject {
     struct Media { let count: Int; let state: MediaState; let note: String }
 
     func imageMedia(_ d: DraftSummary) -> Media {
-        let roles = Set(drafts.scannedRoles(sku: d.skuText))
+        let roles = Set(drafts.scannedRoles(d))
         let missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
         if roles.isEmpty { return Media(count: 0, state: .none, note: "No scans yet") }
         return Media(count: roles.count, state: missing.isEmpty ? .complete : .partial,
@@ -370,13 +423,18 @@ final class AppModel: ObservableObject {
 
     func clipMedia(_ d: DraftSummary) -> Media {
         let sku = d.skuText
-        let assigned = Set(session.assignments.values.filter { $0.sku == sku }.map(\.name))
-        let written = Set(exports.keys.filter { $0.hasPrefix(sku + "_") })
+        let rec = drafts.record(d.id)
+        if ArchiveRecord.isArchive(d.id) && rec == nil { return Media(count: 0, state: .none, note: "Not in archive.json") }
+        // Rips names have no SKU (0218): the record's own clip names; shop names "<sku>_a1_…"
+        let own = Set(rec.flatMap { drafts.archive.names($0)?.clips.map(\.name) } ?? [])
+        let assigned = Set(session.assignments.values.filter { rec != nil ? $0.draftID == d.id : $0.sku == sku }.map(\.name))
+        let written = Set(exports.keys.filter { rec != nil ? own.contains($0) : $0.hasPrefix(sku + "_") })
         let all = assigned.union(written)
         if all.isEmpty { return Media(count: 0, state: .none, note: "No clips yet") }
         var notes: [String] = []
         for n in all.sorted() {
-            let role = n.split(separator: "_").dropFirst().first.map { $0.uppercased() } ?? n
+            let parts = clipFileName(n).split(separator: "_")
+            let role = (rec != nil ? parts.first : parts.dropFirst().first).map { $0.uppercased() } ?? n
             if let r = exports[n] { if let m = r.missing { notes.append(m) } }
             else { notes.append("\(role) not written yet") }
         }
@@ -403,6 +461,7 @@ final class AppModel: ObservableObject {
 
     enum PushState { case none, push, pushing, synced, failed(String) }
     func pushState(_ d: DraftSummary) -> PushState {
+        if ArchiveRecord.isArchive(d.id) { return .none }   // the Archive is never pushed (0218)
         if jobs.isActive(d.id, .push) { return .pushing }
         let now = pushItems(sku: d.skuText)
         if now.isEmpty { return .none }
@@ -447,6 +506,7 @@ final class AppModel: ObservableObject {
     /// The plan of a draft. The open draft uses what the app shows; any other draft reads its image names and clip
     /// lines from scan-targets, so it never has to be opened first (0165).
     @MainActor func pushPlan(_ d: DraftSummary) async throws -> PushPlan {
+        guard !ArchiveRecord.isArchive(d.id) else { throw ScanError.message("Archive records are never pushed") }
         let sku = d.skuText
         var names = drafts.names, slots = drafts.clips
         if drafts.draft?.id != d.id || names.isEmpty {
@@ -628,7 +688,8 @@ final class AppModel: ObservableObject {
 
     /// Listed drafts a Push all would send: push or failed. Synced, empty and already queued ones are skipped.
     var pushAllPending: [DraftSummary] {
-        drafts.results.filter { d in
+        guard !drafts.isArchive else { return [] }
+        return drafts.results.filter { d in
             switch pushState(d) { case .push, .failed: return true; default: return false }
         }
     }
@@ -701,6 +762,7 @@ final class AppModel: ObservableObject {
     /// The `push all` row (Figma 2519:7929): ready | pushing | failed | synced, nil = hidden
     struct PushAllStatus { enum State { case ready, pushing, failed, synced }; let state: State; let summary: String; let button: String?; let count: Int }
     var pushAllStatus: PushAllStatus? {
+        guard !drafts.isArchive else { return nil }   // no Push all in the Archive (0218)
         let listed = drafts.results
         guard !listed.isEmpty else { return nil }
         let states = listed.map { pushState($0) }
@@ -753,6 +815,27 @@ final class AppModel: ObservableObject {
         let s = ScanStep(name: name)
         steps.append(s)
         select(s)
+    }
+
+    /// The Archive folder (0218): archive.json and one folder per record
+    func chooseArchiveFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.message = "Rips folder: archive.json, Label, Full scan, Mp3, Wav, Video (never a shop folder)"
+        panel.directoryURL = drafts.archive.folder
+        if panel.runModal() == .OK, let u = panel.url {
+            let shop = [folder, originalsFolder, mp3Folder, wavFolder, videoFolder].map { $0.standardizedFileURL.path }
+            let p = u.standardizedFileURL.path
+            if shop.contains(where: { p == $0 || p.hasPrefix($0 + "/") || $0.hasPrefix(p + "/") }) {
+                caption = "The Rips folder cannot be a shop folder, inside one, or contain one"
+                return
+            }
+            drafts.deselect()
+            drafts.archive.folder = u
+            drafts.search()
+            refreshDisk()
+        }
     }
 
     func chooseFolder(originals: Bool = false) {
@@ -920,11 +1003,14 @@ final class AppModel: ObservableObject {
 
     private func save(original: CGImage, label: CGImage?, dpi: Int) {
         let free = drafts.draft == nil
+        // a Rips record (0218): label in Rips/Label, whole record in Rips/Full scan
+        let rec = free ? nil : drafts.record(drafts.draft?.id)
         // a free scan: the typed name, made unique (never overwrites), in the "Free scans" subfolders
         let name = free ? nextFreeName(base: Names.clean(fileName)) : Names.clean(fileName)
         let fm = FileManager.default
         let file = name + "." + format.ext
-        let labelDir = free ? freeFolder : folder, origDir = free ? freeOriginals : originalsFolder
+        let labelDir = free ? freeFolder : (rec != nil ? drafts.archive.labels : folder)
+        let origDir = free ? freeOriginals : (rec != nil ? drafts.archive.fullScans : originalsFolder)
         let main = labelDir.appendingPathComponent(file)
         let archive = label == nil ? nil : origDir.appendingPathComponent(file)
         do {

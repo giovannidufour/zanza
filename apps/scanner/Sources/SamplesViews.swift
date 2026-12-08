@@ -11,8 +11,10 @@ struct ScannerTabs: View {
                 .keyboardShortcut("1", modifiers: .command)
             Button("Samples") { model.tab = .samples }.buttonStyle(ZButtonStyle(primary: model.tab == .samples))
                 .keyboardShortcut("2", modifiers: .command)
-            Button("Price") { model.tab = .price }.buttonStyle(ZButtonStyle(primary: model.tab == .price))   // 0196
-                .keyboardShortcut("3", modifiers: .command)
+            if !model.drafts.isArchive {   // no Price tab in the Archive (0218)
+                Button("Price") { model.tab = .price }.buttonStyle(ZButtonStyle(primary: model.tab == .price))   // 0196
+                    .keyboardShortcut("3", modifiers: .command)
+            }
             Spacer()
         }
     }
@@ -225,7 +227,8 @@ struct ClipSlotRow: View {
             Color.clear.frame(width: 24, height: 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text("\(slot.label) · Side \(slot.role.prefix(1).uppercased())").labelStyle(10, color: Theme.textModerate)
-                Text(slot.name).bodyStyle(13, color: clip == nil ? Theme.textModerate : Theme.textStrong).fixedSize(horizontal: false, vertical: true)
+                Text(clipFileName(slot.name)).bodyStyle(13, color: clip == nil ? Theme.textModerate : Theme.textStrong).fixedSize(horizontal: false, vertical: true)
+                    .help(slot.name)
                 Text(clip.map { "From \(($0.file as NSString).deletingPathExtension) · \(timeText($0.duration))" } ?? "Drop to assign")
                     .bodyStyle(12, color: Theme.textModerate)
                 if clip != nil {   // per clip, off by default: also a WAV (archive / DJ) and a square video (0177)
@@ -258,7 +261,8 @@ struct ClipSlotRow: View {
         .overlay(Rectangle().stroke(over ? Theme.divider : Color.clear, lineWidth: 1))
         .dropDestination(for: String.self) { files, _ in
             guard let f = files.first, let d = drafts.draft else { return false }
-            session.assign(f, to: Assignment(draftID: d.id, sku: d.skuText, role: slot.role, label: slot.label, name: slot.name,
+            // an Archive record's chip says "Archive · A1" (0218)
+            session.assign(f, to: Assignment(draftID: d.id, sku: ArchiveRecord.isArchive(d.id) ? "Archive" : d.skuText, role: slot.role, label: slot.label, name: slot.name,
                                              artist: slot.artist, title: slot.title))
             return true
         } isTargeted: { over = $0 }
@@ -274,11 +278,17 @@ struct ExportPanel: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Export · automatic").labelStyle(12)
-            FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }
-            FolderField(title: "WAV to (clips with WAV ticked)", url: model.wavFolder) { model.chooseExportFolder(.wav) }
-            FolderField(title: "Videos to (clips with Video ticked)", url: model.videoFolder) { model.chooseExportFolder(.video) }
-            Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video ticked: also <name>.mp4, square 1080, the label of that side with the clip. Unassigning moves their files to the Trash.")
-                .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
+            if drafts.isArchive {   // one folder for everything (0218)
+                FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
+                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
+                    .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
+            } else {
+                FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }
+                FolderField(title: "WAV to (clips with WAV ticked)", url: model.wavFolder) { model.chooseExportFolder(.wav) }
+                FolderField(title: "Videos to (clips with Video ticked)", url: model.videoFolder) { model.chooseExportFolder(.video) }
+                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video ticked: also <name>.mp4, square 1080, the label of that side with the clip. Unassigning moves their files to the Trash.")
+                    .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
+            }
             if AudioExport.lame == nil {
                 Text("LAME is not installed, so no MP3: install it with Homebrew (brew install lame).").bodyStyle(12, color: Theme.alert)
             }
@@ -287,7 +297,7 @@ struct ExportPanel: View {
     }
     /// "Up to date · 2 clips" / "Exporting 1 of 2…" / "A1 exported without cover: scan Label A"
     var status: String {
-        guard let d = drafts.draft else { return "Open a draft on the left" }
+        guard let d = drafts.draft else { return drafts.isArchive ? "Open a record on the left" : "Open a draft on the left" }
         if let j = jobs.jobs.first(where: { $0.draftID == d.id && $0.kind == .export && ($0.state == .running || $0.state == .waiting) }) {
             return j.state == .waiting ? "Waiting to export…" : "Exporting \(j.detail)…"
         }
@@ -342,7 +352,8 @@ struct ActivityBar: View {
     }
     func text(_ j: JobQueue.Job) -> String {
         let verb = j.kind == .export ? "Exporting" : "Pushing"
-        let what = j.sku.isEmpty ? "originals" : "SKU \(j.sku)"   // the originals backfill (0202) has no SKU of its own
+        // the originals backfill (0202) has no SKU of its own; an Archive job carries the record's title (0218)
+        let what = j.sku.isEmpty ? "originals" : ArchiveRecord.isArchive(j.draftID) ? j.sku : "SKU \(j.sku)"
         switch j.state {
         case .waiting: return "Waiting · \(what)"
         case .running: return j.sku.isEmpty ? "Uploading originals" + (j.detail.isEmpty ? "" : " · \(j.detail)") : "\(verb) \(what)" + (j.detail.isEmpty ? "" : " · \(j.detail)")

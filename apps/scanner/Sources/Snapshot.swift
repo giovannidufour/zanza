@@ -15,6 +15,30 @@ enum Snapshot {
         if let j = args.firstIndex(of: "--with-preview"), j + 1 < args.count,
            let src = CGImageSourceCreateWithURL(URL(fileURLWithPath: args[j + 1]) as CFURL, nil),
            let img = CGImageSourceCreateImageAtIndex(src, 0, nil) { model.preview = ScannerController.decoded(img); model.center = CGPoint(x: 112, y: 150) }
+        // `--archive-demo [samples]`: the Archive environment (0218) on a temporary archive.json; the saved settings come back after
+        let ud = UserDefaults.standard
+        let keep = ["archiveFolder", "environment", "lastArchiveID"].map { ($0, ud.object(forKey: $0)) }
+        if args.contains("--archive-demo") {
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zanza-archive-demo-\(UUID().uuidString)")
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            model.drafts.archive.folder = dir
+            let rec = ArchiveRecord(id: UUID(), added: "2026-11-02", discogsId: 123, artist: "Gregory Isaacs", title: "Why Did You Leave",
+                                    label: "African Museum", catNo: "AM 01", year: 1978, format: "7\"", genres: ["Roots Reggae"],
+                                    lines: [.init(position: "A", artist: "Gregory Isaacs", title: "Why Did You Leave"),
+                                            .init(position: "B", artist: "Sly & Robbie", title: "Hard Drugs Dub")])
+            _ = try? model.drafts.archive.add(rec)
+            let second = try? model.drafts.archive.add(rec)   // a second copy: names end in _2
+            model.drafts.switchEnvironment(.archive)
+            if let second { model.drafts.pick(second.summary) }
+            if args.contains("samples") { model.tab = .samples }
+            RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+            print("copies:", model.drafts.archive.records.map { $0.copy ?? 1 })
+            print("images:", model.drafts.names.map(\.name))
+            print("clips:", model.drafts.clips.map { "\($0.name) [\($0.label)] \($0.artist ?? "") - \($0.title ?? "")" })
+            print("tags:", model.drafts.tags as Any)
+            print("error:", model.drafts.error ?? "none")
+        }
+        defer { for (k, v) in keep { if let v { ud.set(v, forKey: k) } else { ud.removeObject(forKey: k) } } }
         let view = ContentView(scanner: model.scanner).environmentObject(model).frame(width: 1440, height: 900)
         let r = ImageRenderer(content: view)
         r.scale = 1
@@ -22,6 +46,7 @@ enum Snapshot {
            let png = rep.representation(using: .png, properties: [:]) {
             try? png.write(to: URL(fileURLWithPath: args[i + 1]))
         }
+        for (k, v) in keep { if let v { ud.set(v, forKey: k) } else { ud.removeObject(forKey: k) } }
         exit(0)
     }
 }

@@ -12,7 +12,7 @@ apps/scanner/build.sh
 Needs only the Command Line Tools (Swift 6, macOS SDK); no Xcode. Output: `apps/scanner/build/ZANZA.app`
 (git-ignored), signed ad hoc, so it runs on this Mac only. Copy it to `/Applications` to keep it in Launchpad.
 
-`Zanza --snapshot out.png` renders the window with sample names and quits (design check; native pickers and
+`Zanza --snapshot out.png [--archive-demo [samples]]` (the Archive environment on a temporary archive.json; settings restored after) renders the window with sample names and quits (design check; native pickers and
 text fields are not drawn by the renderer). `Zanza --test-scan <folder> <x mm> <y mm>` does a real Preview + Scan (300 dpi, 7") centred at x, y and writes preview.png, labels/ and originals/ in <folder>.
 
 ## Files
@@ -28,6 +28,8 @@ text fields are not drawn by the renderer). `Zanza --test-scan <folder> <x mm> <
 | `Sources/GlassView.swift` | The preview under the fixed guide (AppKit): drag, turn, trackpad rotate, grid and up figure while turning |
 | `Sources/Pricing.swift` | Price tab (0196): sale type, price and conditions of a draft, read and written on the listing's own columns (PostgREST, admin session); € chip of the draft rows |
 | `Sources/Originals.swift` | Whole-record originals online (0202): files of the Originals folder → R2 `originals/` + `listings.original_keys`, on Push and in a backfill once per launch; ledger `.originals-online.json` in that folder |
+| `Sources/Archive.swift` | Archive environment (0218): `archive.json` + Label, Full scan, Mp3, Wav, Video in the Rips folder (`~/Desktop/Rips`, flat, `_2` for a second copy), record from Discogs (`discogs-lookup { releaseId }`, read only), names from `file-names.js` in JavaScriptCore (`<role>_<slug>`, no SKU) |
+| `Sources/ArchiveViews.swift` | Shop \| Archive switch (⇧⌘1 / ⇧⌘2), Records list, New record (Discogs) and Add by hand |
 | `Sources/Theme.swift` | Colours and type styles from `packages/ui/tokens.json` (backend theme) |
 
 ## Icon
