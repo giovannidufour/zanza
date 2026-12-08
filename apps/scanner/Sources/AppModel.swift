@@ -146,6 +146,11 @@ final class AppModel: ObservableObject {
                    drafts.$results.sink { [weak self] list in self?.pricing.load(list.map(\.id).filter { !ArchiveRecord.isArchive($0) }) }]
         previewZone = zone(for: preset)
         center = CGPoint(x: previewZone.midX, y: previewZone.midY)
+        // Rips files of the first build get the new names once (0218); --migrate-rips runs it itself to print the report
+        if !CommandLine.arguments.contains("--migrate-rips") {
+            let report = migrateRips()
+            if !report.isEmpty { caption = "Rips renamed · " + report.joined(separator: " · ") }
+        }
     }
 
     var current: ScanStep? { steps.first { $0.id == currentID } }

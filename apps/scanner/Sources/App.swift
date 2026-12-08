@@ -5,7 +5,7 @@ struct ZanzaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var model = AppModel()
 
-    @MainActor init() { Snapshot.runIfAsked(); TestScan.runIfAsked(); GlassSnapshot.runIfAsked() }
+    @MainActor init() { AppModel.migrateIfAsked(); Snapshot.runIfAsked(); TestScan.runIfAsked(); GlassSnapshot.runIfAsked() }
 
     var body: some Scene {
         WindowGroup("ZANZA") {

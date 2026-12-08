@@ -68,5 +68,55 @@
     return [sku, String(role), lineSlug(lines || [], 0)].filter(Boolean).join('_');
   }
 
-  return { fileSlug: fileSlug, lineSlug: lineSlug, fileNames: fileNames, imageName: imageName };
+  // ── Rips (Scanner Archive, decision 0218): Gio's own records, never the shop ─────────────────────────────
+  // name = "Artist - Title [LABEL FORMAT]" of a line (Gio 2026-12-08); labels A / B = the line of that side, other
+  // photos = side A's name + " (3)", " (4)"…; a name already used in the record gets " (2)"; copy > 1 adds " (copy)"
+  // to every name (a second copy of a record). Only / and : are taken out (macOS); the " of 7" stays.
+  var RIP_LABEL_UPPERCASE = true;   // false = the label as Discogs writes it
+  function ripText(v) { return String(v || '').replace(/[\/:]/g, '-').replace(/[\u0000-\u001f]/g, '').replace(/\s+/g, ' ').trim(); }
+
+  // record = { artist, title, label, format }; returns { images: [{ role, name }], clips: [{ line, role, name }] }
+  function ripNames(record, lines, positions, roles, copy) {
+    record = record || {}; lines = lines || [];
+    var label = ripText(record.label); if (RIP_LABEL_UPPERCASE) label = label.toUpperCase();
+    var tag = [label, ripText(record.format)].filter(Boolean).join(' ');
+    var firstArtist = text(lines[0] && lines[0].artist) || text(record.artist);
+    var tail = copy > 1 ? ' (' + copy + ')' : '';
+    function lineName(i) {
+      var l = lines[i] || {};
+      var s = ripText([text(l.artist) || firstArtist, text(l.title) || text(record.title)].filter(Boolean).join(' - ')) || 'Untitled';
+      if (s.length > 180) s = s.slice(0, 180).trim();
+      return tag ? s + ' [' + tag + ']' : s;
+    }
+    function unique(name, used) {
+      var n = name, k = 2;
+      while (used[n]) { n = name + ' (' + k + ')'; k++; }
+      used[n] = true; return n;
+    }
+    // the side of each line, as fileNames reads positions
+    var pos = (positions || []).map(function (p) {
+      var q = String(p || '').replace(/[^a-z0-9]/gi, '');
+      return /^[a-z]{1,2}\d{0,2}$/i.test(q) ? q.toLowerCase() : '';
+    });
+    if (pos.length && pos.every(function (p) { return !p; })) pos = [];
+    function sideLine(side, fallback) {
+      var i = pos.findIndex(function (p) { return p.charAt(0) === side; });
+      return i >= 0 ? i : lines[fallback] ? fallback : 0;
+    }
+    var usedImages = {}, images = [];
+    var a = lineName(sideLine('a', 0));
+    for (var r = 1; r <= Math.max(3, roles || 3); r++) {
+      var base = r === 1 ? a : r === 2 ? lineName(sideLine('b', 1)) : a + ' (' + r + ')';
+      images.push({ role: r, name: unique(base, usedImages) + tail });
+    }
+    var usedClips = {}, clips = [];
+    fileNames('', lines, positions || []).forEach(function (row) {
+      if (row.key.indexOf('line-') !== 0) return;
+      var i = Number(row.key.slice(5));
+      clips.push({ line: i, role: row.role, name: unique(lineName(i), usedClips) + tail });
+    });
+    return { images: images, clips: clips };
+  }
+
+  return { fileSlug: fileSlug, lineSlug: lineSlug, fileNames: fileNames, imageName: imageName, ripNames: ripNames };
 });
