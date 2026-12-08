@@ -18,21 +18,29 @@ html { background: var(--surface-accent); }
   display: flex;
   flex-direction: column;
 }
-/* background dot pattern (decision 0214, Figma component `dot pattern` avg spacing=48): 1 px dots scattered
-   irregularly on a seamless 960 px tile, drawn above the page surface and below the content. The SVG is only a
-   mask: the colour is the pattern-dot token. It scrolls with the page; header and footer keep their own fill, so the
-   pattern stops there as in Figma. Not on the coming-soon page. */
-.hm-page:not(.coming-soon) { position: relative; isolation: isolate; }
-.hm-page:not(.coming-soon)::before {
+/* background pattern (decisions 0214, 0215): 2 px dashes at random angles (Figma `dash pattern` direction=random),
+   scattered irregularly on a seamless 960 px tile, drawn above the surface and below the content of the page, the
+   sticky header and the docked player (Gio: the sticky elements carry the pattern too). The SVG is only a mask: the
+   colour is the pattern-dot token. On the page it scrolls with the content; header and player have their own tile.
+   Footer keeps its own fill (no pattern), as in Figma. Not on the coming-soon page.
+   <html data-pattern="dots|none"> (staging picker, 0215) swaps in the dots of 0214 or turns the pattern off. */
+.hm-page:not(.coming-soon) { position: relative; }
+.hm-page:not(.coming-soon), .site-header, .site-player { isolation: isolate; }
+.hm-page:not(.coming-soon)::before, .site-header::before, .site-player::before {
   content: '';
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
   background-color: var(--pattern-dot);
-  -webkit-mask: url(../assets/dot-pattern.svg) 0 0 / 960px 960px repeat;
-  mask: url(../assets/dot-pattern.svg) 0 0 / 960px 960px repeat;
+  -webkit-mask: url(../assets/dash-pattern.svg) 0 0 / 960px 960px repeat;
+  mask: url(../assets/dash-pattern.svg) 0 0 / 960px 960px repeat;
 }
+html[data-pattern="dots"] :is(.hm-page:not(.coming-soon), .site-header, .site-player)::before {
+  -webkit-mask-image: url(../assets/dot-pattern.svg);
+  mask-image: url(../assets/dot-pattern.svg);
+}
+html[data-pattern="none"] :is(.hm-page:not(.coming-soon), .site-header, .site-player)::before { display: none; }
 /* the site footer (packages/ui Footer, decision 0076): after the content, pushed to the bottom of a short page */
 .site-footer { margin-top: auto; }
 /* breakpoint: `--mobile` from packages/ui/tokens.json → breakpoint (expanded at build time) */
