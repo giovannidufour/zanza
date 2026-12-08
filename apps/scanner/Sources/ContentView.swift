@@ -108,7 +108,7 @@ struct RecordColumn: View {
                     }
                 }
                 if model.drafts.isArchive {   // one folder per record in the Archive folder (0218)
-                    FolderField(title: "Archive folder", url: model.drafts.archive.folder) { model.chooseArchiveFolder() }
+                    FolderField(title: "Rips folder", url: model.drafts.archive.folder) { model.chooseArchiveFolder() }
                 } else {
                     FolderField(title: model.preset.sideMM == nil ? "Save to" : "Labels (4\") to", url: model.folder) { model.chooseFolder() }
                     if model.preset.sideMM != nil {
@@ -154,10 +154,10 @@ struct DraftHead: View {
                     .help("Update: read this draft again from the admin (⌘R)")
                     .keyboardShortcut("r", modifiers: .command)
                 } else {
-                    Button { NSWorkspace.shared.activateFileViewerSelecting([drafts.archive.recordFolder(rec!)]) } label: {
+                    Button { NSWorkspace.shared.activateFileViewerSelecting([drafts.archive.folder]) } label: {
                         Image(systemName: "folder").font(.system(size: 16, weight: .light)).frame(width: 24, height: 24).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).help("Show the record's folder in Finder")
+                    .buttonStyle(.plain).help("Show the Rips folder in Finder")
                 }
                 let escFree = !model.scanner.busy && drafts.lightbox == nil && !drafts.newDraftOpen && model.freeLightbox == nil
                 Button { drafts.deselect() } label: {

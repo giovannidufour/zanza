@@ -70,20 +70,14 @@ final class DraftSession: ObservableObject {
     func record(_ id: String?) -> ArchiveRecord? { archive.record(id) }
     /// Where the label scans (and, with `_original`, the whole-record originals) of a draft or record are
     func labelsFolder(_ id: String?) -> URL? {
-        if ArchiveRecord.isArchive(id) { return record(id).map { archive.recordFolder($0) } }
+        if ArchiveRecord.isArchive(id) { return archive.labels }
         return app?.folder
     }
-    /// (folder, suffix) of the label and the original of an image name: shop = two folders, Archive = one folder,
-    /// the original as `<name>_original`
+    /// (folder, suffix) of the label and the whole-record scan of an image name: Label + Full scan, of the shop or of the Rips
     func imageFolders(_ id: String?) -> [(URL, String)] {
-        if ArchiveRecord.isArchive(id) {
-            guard let r = record(id) else { return [] }
-            let f = archive.recordFolder(r)
-            return [(f, ""), (f, Self.originalSuffix)]
-        }
+        if ArchiveRecord.isArchive(id) { return record(id) == nil ? [] : [(archive.labels, ""), (archive.fullScans, "")] }
         return [app?.folder, app?.originalsFolder].compactMap { $0 }.map { ($0, "") }
     }
-    static let originalSuffix = "_original"
 
     // MARK: New record (Archive, 0218): from Discogs, read once, nothing written on the server; or by hand
 
@@ -313,15 +307,12 @@ final class DraftSession: ObservableObject {
         }
     }
 
-    /// Roles of a draft (SKU names) or Archive record (its own folder) that have a label file
+    /// Roles of a draft (SKU names) or Rips record (its own names in Rips/Label) that have a label file
     func scannedRoles(_ d: DraftSummary) -> [Int] {
         guard let r = record(d.id) else { return scannedRoles(sku: d.skuText) }
-        let files = app?.disk.archive[r.folder] ?? [:]
-        return files.keys.compactMap { f -> Int? in
-            let base = (f as NSString).deletingPathExtension
-            guard !base.hasSuffix(Self.originalSuffix) else { return nil }
-            return base.split(separator: "_").first.flatMap { Int($0) }
-        }
+        // the Rips Label folder is shared by every record: only this record's own names count
+        let bases = Set((app?.disk.rips ?? [:]).keys.map { ($0 as NSString).deletingPathExtension })
+        return (archive.names(r, roles: 12)?.images ?? []).filter { bases.contains($0.name) }.map(\.role)
     }
 
     /// Roles of this SKU that already have a label file in the labels folder ("<sku>_<n>_…")
@@ -409,10 +400,9 @@ final class DraftSession: ObservableObject {
 
     private var folders: [(URL, String)] { imageFolders(draft?.id) }
 
-    /// Guard: only names of the current draft's SKU are ever renamed or trashed (an Archive record's names all live in
-    /// its own folder)
+    /// Guard: only names of the current draft's SKU (or the open Rips record's own names) are ever renamed or trashed
     private func ofCurrentDraft(_ name: String) -> Bool {
-        if ArchiveRecord.isArchive(draft?.id) { return record(draft?.id) != nil && !name.isEmpty }
+        if ArchiveRecord.isArchive(draft?.id) { return record(draft?.id) != nil && !name.isEmpty && names.contains { $0.name == name } }
         guard let sku = draft?.skuText, !sku.isEmpty else { return false }
         return name.hasPrefix(sku + "_")
     }

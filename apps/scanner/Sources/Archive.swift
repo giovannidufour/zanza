@@ -2,13 +2,15 @@ import AppKit
 import JavaScriptCore
 
 /// Archive environment (decision 0218): Gio's own records, ripped with the same tools as the shop drafts, kept on the
-/// Mac only. `archive.json` in the Archive folder lists them; each record has a folder of its own
-/// (`<Artist> - <Title>/`) holding its label scans, whole-record originals, MP3, WAV and videos. Nothing here is ever
-/// sent to the admin or read by Push / the originals backfill.
+/// Mac only. The Rips folder (default ~/Desktop/Rips, next to Shop) holds `archive.json` and the same folders as the
+/// shop: Label, Full scan, Mp3, Wav, Video, flat. Names are the shop's without SKU; a second copy of a record gets
+/// `_2` on every name (`copy`, fixed when the record is added). Nothing here is ever sent to the admin or read by
+/// Push / the originals backfill.
 struct ArchiveRecord: Codable, Identifiable, Equatable {
     struct Line: Codable, Equatable { var position: String; var artist: String; var title: String }
     var id: UUID
-    var folder: String
+    /// 2, 3… for another copy of a record already in the Rips: `_2` at the end of every file name; nil = the first
+    var copy: Int? = nil
     var added: String              // yyyy-mm-dd
     var discogsId: Int?
     var artist: String
@@ -44,7 +46,7 @@ struct ArchiveRecord: Codable, Identifiable, Equatable {
 
 final class ArchiveStore: ObservableObject {
     @Published var folder: URL = UserDefaults.standard.url(forKey: "archiveFolder")
-        ?? FileManager.default.urls(for: .musicDirectory, in: .userDomainMask)[0].appendingPathComponent("Archive") {
+        ?? FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0].appendingPathComponent("Rips") {
         didSet { UserDefaults.standard.set(folder, forKey: "archiveFolder"); load() }
     }
     @Published private(set) var records: [ArchiveRecord] = []
@@ -70,7 +72,24 @@ final class ArchiveStore: ObservableObject {
         guard let id = draftID, ArchiveRecord.isArchive(id) else { return nil }
         return records.first { $0.draftID == id }
     }
-    func recordFolder(_ r: ArchiveRecord) -> URL { folder.appendingPathComponent(r.folder, isDirectory: true) }
+    /// The Rips subfolders, as the shop's (Gio 2026-12-08)
+    var labels: URL { folder.appendingPathComponent("Label", isDirectory: true) }
+    var fullScans: URL { folder.appendingPathComponent("Full scan", isDirectory: true) }
+    var mp3: URL { folder.appendingPathComponent("Mp3", isDirectory: true) }
+    var wav: URL { folder.appendingPathComponent("Wav", isDirectory: true) }
+    var video: URL { folder.appendingPathComponent("Video", isDirectory: true) }
+    var subfolders: [URL] { [labels, fullScans, mp3, wav, video] }
+    func makeFolders() throws { for f in subfolders { try FileManager.default.createDirectory(at: f, withIntermediateDirectories: true) } }
+
+    /// The names of a record (cached: file-names.js runs once per record and role count)
+    private var nameCache: [String: FileNamesJS.Out] = [:]
+    func names(_ r: ArchiveRecord, roles: Int = 6) -> FileNamesJS.Out? {
+        let key = "\(r.id.uuidString):\(r.copy ?? 1):\(roles)"
+        if let n = nameCache[key] { return n }
+        guard let n = try? FileNamesJS.names(for: r, roles: roles) else { return nil }
+        nameCache[key] = n
+        return n
+    }
 
     /// newest first; every word of the query in the record
     func search(_ query: String) -> [ArchiveRecord] {
@@ -83,18 +102,23 @@ final class ArchiveStore: ObservableObject {
 
     func existing(discogsId: Int) -> [ArchiveRecord] { records.filter { $0.discogsId == discogsId } }
 
-    /// Adds a record: its folder `<Artist> - <Title>` (second copy " (2)"), created now, then archive.json
+    /// Adds a record to archive.json. Its copy number is the first that gives names no other record has and no file in
+    /// the Rips folders has (never overwrite: a second copy of the same release gets `_2`)
     func add(_ r: ArchiveRecord) throws -> ArchiveRecord {
         var r = r
         if records.contains(where: { $0.id == r.id }) { r.id = UUID() }
-        let base = Self.folderName(r.displayTitle.isEmpty ? "Untitled" : r.displayTitle)
-        var name = base, n = 2
+        try makeFolders()
         let fm = FileManager.default
-        while records.contains(where: { $0.folder.lowercased() == name.lowercased() }) || fm.fileExists(atPath: folder.appendingPathComponent(name).path) {
-            name = "\(base) (\(n))"; n += 1
+        var taken = Set<String>()
+        for other in records { if let n = names(other) { taken.formUnion(n.images.map(\.name) + n.clips.map(\.name)) } }
+        for f in subfolders { for file in (try? fm.contentsOfDirectory(atPath: f.path)) ?? [] { taken.insert((file as NSString).deletingPathExtension) } }
+        var copy = 1
+        while true {
+            r.copy = copy == 1 ? nil : copy
+            guard let n = names(r) else { throw ScanError.message("file-names.js is missing from the app: rebuild it with build.sh.") }
+            if (n.images.map(\.name) + n.clips.map(\.name)).allSatisfy({ !taken.contains($0) }) { break }
+            copy += 1
         }
-        r.folder = name
-        try fm.createDirectory(at: folder.appendingPathComponent(name, isDirectory: true), withIntermediateDirectories: true)
         records.append(r)
         do { try save() } catch { records.removeAll { $0.id == r.id }; throw error }
         return r
@@ -143,7 +167,7 @@ final class ArchiveStore: ObservableObject {
             let a = credit.isEmpty ? ((t["artist"] as? String) ?? "") : credit
             return .init(position: ((t["position"] as? String) ?? "").uppercased(), artist: a.trimmingCharacters(in: .whitespaces), title: title)
         }
-        return ArchiveRecord(id: UUID(), folder: "", added: today(), discogsId: d["releaseId"] as? Int, artist: artist, title: str("title"),
+        return ArchiveRecord(id: UUID(), added: today(), discogsId: d["releaseId"] as? Int, artist: artist, title: str("title"),
                              label: str("label"), catNo: str("catNo"), year: d["year"] as? Int, format: format,
                              genres: styles.isEmpty ? genres : styles, lines: lines)
     }
@@ -167,26 +191,27 @@ enum FileNamesJS {
             throw ScanError.message("file-names.js did not load: \(failure ?? "?")")
         }
         let lines = r.lines.map { ["artist": $0.artist, "title": $0.title] }
+        let suffix = (r.copy ?? 1) > 1 ? "_\(r.copy!)" : ""
         let positions = r.lines.map(\.position)
         var images: [ImageTarget] = []
         for role in 1...max(3, roles) {
             let n = lib.invokeMethod("imageName", withArguments: ["", lines, positions, role])?.toString() ?? ""
-            images.append(ImageTarget(role: role, label: role == 1 ? "Label A" : role == 2 ? "Label B" : "Other photo", name: n))
+            images.append(ImageTarget(role: role, label: role == 1 ? "Label A" : role == 2 ? "Label B" : "Other photo", name: n + suffix))
         }
         let rows = (lib.invokeMethod("fileNames", withArguments: ["", lines, positions])?.toArray() as? [[String: Any]]) ?? []
         if let failure { throw ScanError.message("file-names.js: \(failure)") }
-        // clip names carry the record folder ("<folder>/a1_slug"): unique across records (two copies share a slug) and,
-        // under the Archive folder, the path of the files themselves
         let clips: [ClipTarget] = rows.compactMap { row in
             guard let key = row["key"] as? String, key.hasPrefix("line-"), let i = Int(key.dropFirst(5)),
                   let role = row["role"] as? String, let name = row["name"] as? String else { return nil }
             let l = i < r.lines.count ? r.lines[i] : nil
             let artist = (l?.artist.isEmpty == false ? l?.artist : r.lines.first?.artist).flatMap { $0.isEmpty ? nil : $0 } ?? r.artist
-            return ClipTarget(role: role.lowercased(), label: role, name: r.folder + "/" + name, artist: artist, title: l?.title ?? "", line: i + 1)
+            return ClipTarget(role: role.lowercased(), label: role, name: name + suffix, artist: artist, title: l?.title ?? "", line: i + 1)
         }
         return Out(images: images, clips: clips)
     }
 }
 
-/// The file name part of a clip slot name ("<folder>/a1_slug" → "a1_slug"); shop names have no folder
+/// The file name of a clip slot (kept for the views; Rips names are plain since the flat layout)
 func clipFileName(_ name: String) -> String { (name as NSString).lastPathComponent }
+/// A shop name starts with the 5-digit SKU (0136); a Rips name never does (0218)
+func isShopName(_ name: String) -> Bool { name.range(of: #"^\d{5}_"#, options: .regularExpression) != nil }

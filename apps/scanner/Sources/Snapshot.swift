@@ -22,17 +22,17 @@ enum Snapshot {
             let dir = FileManager.default.temporaryDirectory.appendingPathComponent("zanza-archive-demo-\(UUID().uuidString)")
             try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             model.drafts.archive.folder = dir
-            let rec = ArchiveRecord(id: UUID(), folder: "", added: "2026-11-02", discogsId: 123, artist: "Gregory Isaacs", title: "Why Did You Leave",
+            let rec = ArchiveRecord(id: UUID(), added: "2026-11-02", discogsId: 123, artist: "Gregory Isaacs", title: "Why Did You Leave",
                                     label: "African Museum", catNo: "AM 01", year: 1978, format: "7\"", genres: ["Roots Reggae"],
                                     lines: [.init(position: "A", artist: "Gregory Isaacs", title: "Why Did You Leave"),
                                             .init(position: "B", artist: "Sly & Robbie", title: "Hard Drugs Dub")])
             _ = try? model.drafts.archive.add(rec)
-            let second = try? model.drafts.archive.add(rec)   // a second copy: " (2)"
+            let second = try? model.drafts.archive.add(rec)   // a second copy: names end in _2
             model.drafts.switchEnvironment(.archive)
             if let second { model.drafts.pick(second.summary) }
             if args.contains("samples") { model.tab = .samples }
             RunLoop.main.run(until: Date().addingTimeInterval(1.5))
-            print("archive folders:", model.drafts.archive.records.map(\.folder))
+            print("copies:", model.drafts.archive.records.map { $0.copy ?? 1 })
             print("images:", model.drafts.names.map(\.name))
             print("clips:", model.drafts.clips.map { "\($0.name) [\($0.label)] \($0.artist ?? "") - \($0.title ?? "")" })
             print("tags:", model.drafts.tags as Any)

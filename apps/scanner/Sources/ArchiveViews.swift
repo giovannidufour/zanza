@@ -57,7 +57,7 @@ struct ArchiveColumn: View {
                                     clips: model.clipCount(d), clipSlots: drafts.slotCounts[d.id]?.clips, selected: open,
                                     imageMedia: model.imageMedia(d), clipMedia: model.clipMedia(d), price: nil,
                                     push: .none, job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs,
-                                    kicker: rec?.kicker ?? "", thumb: rec.flatMap { model.disk.archiveThumbs[$0.folder] })
+                                    kicker: rec?.kicker ?? "", thumb: rec.flatMap { model.disk.archiveThumbs[$0.id.uuidString] })
                             .onTapGesture { drafts.pick(d); model.jobs.markSeen(d.id) }
                             .background(open ? Theme.surfaceHover : Color.clear)
                             .overlay(Rectangle().stroke(open ? Theme.divider : Color.clear, lineWidth: 1))
@@ -256,7 +256,7 @@ struct AddByHandPanel: View {
             return .init(position: t.side.trimmingCharacters(in: .whitespaces).uppercased(), artist: lineArtist, title: lineTitle)
         }
         let c = catNo.trimmingCharacters(in: .whitespaces)
-        let rec = ArchiveRecord(id: UUID(), folder: "", added: ArchiveStore.today(), discogsId: nil, artist: a,
+        let rec = ArchiveRecord(id: UUID(), added: ArchiveStore.today(), discogsId: nil, artist: a,
                                 title: title.trimmingCharacters(in: .whitespaces), label: label.trimmingCharacters(in: .whitespaces),
                                 catNo: c.lowercased() == "none" ? "" : c, year: Int(year.trimmingCharacters(in: .whitespaces)),
                                 format: format, genres: [], lines: lines)
