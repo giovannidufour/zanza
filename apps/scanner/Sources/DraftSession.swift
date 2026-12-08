@@ -39,6 +39,86 @@ final class DraftSession: ObservableObject {
 
     weak var app: AppModel?
 
+    // MARK: Environment (0218): Shop = admin drafts, Archive = Gio's own records (local, archive.json)
+
+    enum Environment: String { case shop, archive }
+    @Published private(set) var environment: Environment = Environment(rawValue: UserDefaults.standard.string(forKey: "environment") ?? "") ?? .shop
+    let archive = ArchiveStore()
+    var isArchive: Bool { environment == .archive }
+    /// the search of the environment not shown (each one keeps its own; the selection is kept in UserDefaults)
+    private var otherQuery = ""
+    private var lastKey: String { isArchive ? "lastArchiveID" : "lastDraftID" }
+
+    func switchEnvironment(_ env: Environment) {
+        guard env != environment else { return }
+        if app?.scanner.busy == true { app?.caption = "Wait for the scan to finish, then switch"; return }
+        closeNewDraft(); addByHandOpen = false
+        loadToken = UUID()
+        draft = nil; names = []; slots = []; clips = []; tags = nil; target = nil; lightbox = nil; results = []; error = nil
+        let q = otherQuery; otherQuery = query
+        environment = env
+        UserDefaults.standard.set(env.rawValue, forKey: "environment")
+        restored = false
+        query = q            // didSet searches (local filter in the Archive)
+        search()
+        if env == .archive, app?.tab == .price { app?.tab = .scans }
+        app?.syncFileName()
+        app?.caption = env == .archive ? "Archive: your own records, nothing is sent to the admin" : "Shop: admin drafts"
+    }
+
+    /// The Archive record of an id, nil for shop drafts
+    func record(_ id: String?) -> ArchiveRecord? { archive.record(id) }
+    /// Where the label scans (and, with `_original`, the whole-record originals) of a draft or record are
+    func labelsFolder(_ id: String?) -> URL? {
+        if ArchiveRecord.isArchive(id) { return record(id).map { archive.recordFolder($0) } }
+        return app?.folder
+    }
+    /// (folder, suffix) of the label and the original of an image name: shop = two folders, Archive = one folder,
+    /// the original as `<name>_original`
+    func imageFolders(_ id: String?) -> [(URL, String)] {
+        if ArchiveRecord.isArchive(id) {
+            guard let r = record(id) else { return [] }
+            let f = archive.recordFolder(r)
+            return [(f, ""), (f, Self.originalSuffix)]
+        }
+        return [app?.folder, app?.originalsFolder].compactMap { $0 }.map { ($0, "") }
+    }
+    static let originalSuffix = "_original"
+
+    // MARK: New record (Archive, 0218): from Discogs, read once, nothing written on the server; or by hand
+
+    @Published var addByHandOpen = false
+    @Published var archiveDuplicate: (release: DiscogsResult, existing: [ArchiveRecord])?
+
+    func addRecord(from r: DiscogsResult, force: Bool = false) {
+        if !force, case let list = archive.existing(discogsId: r.id), !list.isEmpty { archiveDuplicate = (r, list); return }
+        creating = r.title; archiveDuplicate = nil; error = nil
+        Task { @MainActor in
+            do {
+                let d = try await Backend.shared.discogsRelease(r.id)
+                var rec = ArchiveStore.record(fromDiscogs: d)
+                if rec.discogsId == nil { rec.discogsId = r.id }
+                let added = try self.archive.add(rec)
+                self.creating = nil
+                self.openRecord(added)
+            } catch {
+                self.creating = nil; self.error = error.localizedDescription
+            }
+        }
+    }
+
+    func addRecordByHand(_ r: ArchiveRecord) {
+        do { openRecord(try archive.add(r)) } catch { self.error = error.localizedDescription }
+    }
+
+    func openRecord(_ r: ArchiveRecord) {
+        closeNewDraft(); addByHandOpen = false
+        query = ""
+        results = archive.search("").map(\.summary)
+        app?.refreshDisk()
+        if draft?.id != r.draftID { pick(r.summary) }
+    }
+
     // MARK: New draft from Discogs (0145): pick a release, the backend makes the draft (as Memo → Create draft)
 
     @Published var newDraftOpen = false
@@ -49,8 +129,8 @@ final class DraftSession: ObservableObject {
     @Published var duplicate: (release: DiscogsResult, existing: [(id: String, sku: String, status: String)])?
     private var discogsTask: Task<Void, Never>?
 
-    func openNewDraft() { newDraftOpen = true; discogsQuery = ""; discogsResults = []; duplicate = nil; creating = nil; error = nil }
-    func closeNewDraft() { newDraftOpen = false; discogsTask?.cancel(); duplicate = nil; creating = nil }
+    func openNewDraft() { newDraftOpen = true; addByHandOpen = false; discogsQuery = ""; discogsResults = []; duplicate = nil; archiveDuplicate = nil; creating = nil; error = nil }
+    func closeNewDraft() { newDraftOpen = false; discogsTask?.cancel(); duplicate = nil; archiveDuplicate = nil; creating = nil }
 
     private func scheduleDiscogs() {
         discogsTask?.cancel()
@@ -113,7 +193,8 @@ final class DraftSession: ObservableObject {
     }
     func signOut() {
         Backend.shared.signOut()
-        signIn = .signedOut; draft = nil; names = []; slots = []; results = []; target = nil
+        signIn = .signedOut
+        if !isArchive { draft = nil; names = []; slots = []; results = []; target = nil }   // the Archive is local
     }
 
     // MARK: Search and pick
@@ -128,8 +209,14 @@ final class DraftSession: ObservableObject {
 
     func search() {
         let q = query
+        if isArchive {   // local: archive.json, never the admin
+            results = archive.search(q).map(\.summary)
+            if let open = draft, let fresh = results.first(where: { $0.id == open.id }) { draft = fresh }
+            restoreLastDraft()
+            return
+        }
         run { let found = try await Backend.shared.drafts(matching: q); return {
-            guard self.query == q else { return }
+            guard self.query == q, !self.isArchive else { return }
             self.results = found
             self.app?.backfillOriginals()   // 0202: once per launch, signed in
             if let open = self.draft, let fresh = found.first(where: { $0.id == open.id }) { self.draft = fresh }   // renamed (0196)
@@ -145,9 +232,9 @@ final class DraftSession: ObservableObject {
         if app?.scanner.busy == true { app?.caption = "Wait for the scan to finish, then pick the other draft"; return }
         loadToken = UUID()
         draft = d; names = []; slots = []; clips = []; tags = nil; target = nil; lightbox = nil
-        UserDefaults.standard.set(d.id, forKey: "lastDraftID")
+        UserDefaults.standard.set(d.id, forKey: lastKey)
         app?.syncFileName()
-        let onDisk = scannedRoles(sku: d.skuText)
+        let onDisk = scannedRoles(d)
         load(roles: max(3, onDisk.max() ?? 0))
     }
 
@@ -156,15 +243,15 @@ final class DraftSession: ObservableObject {
         if app?.scanner.busy == true { app?.caption = "Wait for the scan to finish"; return }
         loadToken = UUID()
         draft = nil; names = []; slots = []; clips = []; tags = nil; target = nil; lightbox = nil
-        UserDefaults.standard.removeObject(forKey: "lastDraftID")
+        UserDefaults.standard.removeObject(forKey: lastKey)
         app?.syncFileName()
-        app?.caption = "Free scan: no draft"
+        app?.caption = isArchive ? "Free scan: no record" : "Free scan: no draft"
     }
 
     /// The app starts on the draft selected last time (none if it was deselected)
     private var restored = false
     private func restoreLastDraft() {
-        guard !restored, draft == nil, let id = UserDefaults.standard.string(forKey: "lastDraftID") else { restored = true; return }
+        guard !restored, draft == nil, let id = UserDefaults.standard.string(forKey: lastKey) else { restored = true; return }
         restored = true
         if let d = results.first(where: { $0.id == id }) { pick(d) }
     }
@@ -179,6 +266,11 @@ final class DraftSession: ObservableObject {
     /// Update (0160): re-read the open draft (image names, clip slots, tags) and the list from the admin, for a draft
     /// edited in the admin while the app was open
     func refresh(silent: Bool = false) {
+        if isArchive {   // nothing to read from the admin: the list and the open record again from archive.json
+            search()
+            if draft != nil { load(roles: max(3, names.count)) }
+            return
+        }
         search()
         app?.pricing.reload(results.map(\.id))   // price and conditions too (0196)
         guard draft != nil else { return }
@@ -190,8 +282,16 @@ final class DraftSession: ObservableObject {
     private func load(roles: Int) {
         guard let d = draft else { return }
         let token = loadToken
+        let rec = record(d.id)
+        if ArchiveRecord.isArchive(d.id) && rec == nil { error = "This record is no longer in archive.json"; return }
         run {
-            let detail = try await Backend.shared.detail(of: d.id, roles: roles)
+            let detail: DraftInfo
+            if let rec {   // Archive (0218): the names from file-names.js, the tags from the record; nothing from the server
+                let n = try FileNamesJS.names(for: rec, roles: roles)
+                detail = DraftInfo(images: n.images, clips: n.clips, tags: rec.tags)
+            } else {
+                detail = try await Backend.shared.detail(of: d.id, roles: roles)
+            }
             let list = detail.images
             return {
                 guard token == self.loadToken, self.draft?.id == d.id else { return }   // another draft was picked
@@ -204,12 +304,23 @@ final class DraftSession: ObservableObject {
                 while s.count < list.count { s.append(Slot(scanned: false, thumb: nil)) }
                 if s.count > list.count { s = Array(s.prefix(list.count)) }
                 for (i, n) in list.enumerated() where !s[i].scanned {
-                    if let f = self.file(named: n.name, in: self.app?.folder) { s[i].scanned = true; s[i].thumb = Self.thumbnail(f) }
+                    if let f = self.file(named: n.name, in: self.labelsFolder(d.id)) { s[i].scanned = true; s[i].thumb = Self.thumbnail(f) }
                 }
                 self.slots = s
                 self.target = s.firstIndex { !$0.scanned }
                 self.app?.syncFileName()
             }
+        }
+    }
+
+    /// Roles of a draft (SKU names) or Archive record (its own folder) that have a label file
+    func scannedRoles(_ d: DraftSummary) -> [Int] {
+        guard let r = record(d.id) else { return scannedRoles(sku: d.skuText) }
+        let files = app?.disk.archive[r.folder] ?? [:]
+        return files.keys.compactMap { f -> Int? in
+            let base = (f as NSString).deletingPathExtension
+            guard !base.hasSuffix(Self.originalSuffix) else { return nil }
+            return base.split(separator: "_").first.flatMap { Int($0) }
         }
     }
 
@@ -221,7 +332,7 @@ final class DraftSession: ObservableObject {
             return p.count >= 2 && p[0] == sku ? Int(p[1]) : nil
         }
     }
-    func scannedCount(_ d: DraftSummary) -> Int { Set(scannedRoles(sku: d.skuText)).count }
+    func scannedCount(_ d: DraftSummary) -> Int { Set(scannedRoles(d)).count }
 
     // MARK: Scan, reorder, delete
 
@@ -260,8 +371,8 @@ final class DraftSession: ObservableObject {
     func remove(at i: Int) {
         guard i < slots.count, i < names.count, slots[i].scanned, ofCurrentDraft(names[i].name) else { return }
         var t = Trashed()
-        let labelFile = file(named: names[i].name, in: app?.folder)
-        for folder in folders { if let f = file(named: names[i].name, in: folder) { t.trash(f) } }
+        let labelFile = file(named: names[i].name, in: labelsFolder(draft?.id))
+        for (folder, suffix) in folders { if let f = file(named: names[i].name + suffix, in: folder) { t.trash(f) } }
         let slotID = slots[i].id, thumb = slots[i].thumb, draftID = draft?.id
         slots[i].scanned = false; slots[i].thumb = nil
         target = slots.firstIndex { !$0.scanned }
@@ -283,7 +394,7 @@ final class DraftSession: ObservableObject {
 
     /// The label file of a scanned position, full size
     func image(at i: Int) -> CGImage? {
-        guard i < names.count, let f = file(named: names[i].name, in: app?.folder),
+        guard i < names.count, let f = file(named: names[i].name, in: labelsFolder(draft?.id)),
               let src = CGImageSourceCreateWithURL(f as CFURL, nil) else { return nil }
         return CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                                             kCGImageSourceThumbnailMaxPixelSize: 2000] as CFDictionary)
@@ -296,10 +407,12 @@ final class DraftSession: ObservableObject {
         if j >= 0 && j < slots.count { lightbox = j }
     }
 
-    private var folders: [URL] { [app?.folder, app?.originalsFolder].compactMap { $0 } }
+    private var folders: [(URL, String)] { imageFolders(draft?.id) }
 
-    /// Guard: only names of the current draft's SKU are ever renamed or trashed
+    /// Guard: only names of the current draft's SKU are ever renamed or trashed (an Archive record's names all live in
+    /// its own folder)
     private func ofCurrentDraft(_ name: String) -> Bool {
+        if ArchiveRecord.isArchive(draft?.id) { return record(draft?.id) != nil && !name.isEmpty }
         guard let sku = draft?.skuText, !sku.isEmpty else { return false }
         return name.hasPrefix(sku + "_")
     }
@@ -315,14 +428,14 @@ final class DraftSession: ObservableObject {
     /// names, so swapping 1 and 2 never overwrites a file.
     private func renameFiles(from old: [Slot], to new: [Slot]) {
         let fm = FileManager.default
-        for folder in folders {
+        for (folder, suffix) in folders {
             var moved: [(URL, String)] = []   // temp file → new base name
             for (newIndex, slot) in new.enumerated() where slot.scanned {
                 guard let oldIndex = old.firstIndex(where: { $0.id == slot.id }), oldIndex != newIndex,
                       ofCurrentDraft(names[oldIndex].name), ofCurrentDraft(names[newIndex].name),
-                      let f = file(named: names[oldIndex].name, in: folder) else { continue }
+                      let f = file(named: names[oldIndex].name + suffix, in: folder) else { continue }
                 let tmp = folder.appendingPathComponent(".zanza-move-\(UUID().uuidString).\(f.pathExtension)")
-                if (try? fm.moveItem(at: f, to: tmp)) != nil { moved.append((tmp, names[newIndex].name)) }
+                if (try? fm.moveItem(at: f, to: tmp)) != nil { moved.append((tmp, names[newIndex].name + suffix)) }
             }
             for (tmp, base) in moved {
                 try? fm.moveItem(at: tmp, to: folder.appendingPathComponent(base).appendingPathExtension(tmp.pathExtension))

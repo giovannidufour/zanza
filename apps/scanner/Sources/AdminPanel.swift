@@ -111,18 +111,22 @@ struct DraftResult: View {
     var onPush: () -> Void = {}
     var job: JobQueue.Job?
     @ObservedObject var jobs: JobQueue
+    /// Archive record (0218): "7\" · added 2026-11-02" in place of "SKU · Draft", and its Label A from the disk
+    var kicker: String? = nil
+    var thumb: CGImage? = nil
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
                 Rectangle().fill(Theme.surfaceSubtle)
-                if let url = draft.photoURL {
+                if let thumb { Image(decorative: thumb, scale: 1).resizable().scaledToFill() }
+                else if let url = draft.photoURL {
                     AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
                 }
             }
             .frame(width: 40, height: 40).clipped()
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("SKU \(draft.skuText) · Draft").labelStyle(10, color: Theme.textModerate)
+                    Text(kicker ?? "SKU \(draft.skuText) · Draft").labelStyle(10, color: Theme.textModerate)
                     Spacer()
                     pushButton
                 }

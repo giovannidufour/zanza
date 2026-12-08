@@ -200,6 +200,11 @@ final class Backend {
         return (try? JSONDecoder().decode([DiscogsResult].self, from: JSONSerialization.data(withJSONObject: r["results"] ?? []))) ?? []
     }
 
+    /// discogs-lookup { releaseId } (read only): the release as the admin reads it, for an Archive record (0218)
+    func discogsRelease(_ releaseId: Int) async throws -> [String: Any] {
+        try await post("/functions/v1/discogs-lookup", ["releaseId": releaseId], auth: true)
+    }
+
     /// scanner-draft { releaseId, force? }: the draft, or 409 with the listings of that release already there
     func createDraft(releaseId: Int, force: Bool) async throws -> NewDraftResult {
         var body: [String: Any] = ["releaseId": releaseId]
