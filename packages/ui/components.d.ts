@@ -1385,6 +1385,23 @@ export interface ThumbnailProps extends HTMLAttributes<HTMLSpanElement> {
 }
 export declare function Thumbnail(props: ThumbnailProps): JSX.Element;
 
+/** Mirrors the Figma component `media status` (BACKEND → Scanner, decisions 0144, 0196, 0217): a status chip in the
+ *  Scanner's colours, used by the admin's Listings to show what a copy has at a glance. */
+export interface MediaStatusProps extends HTMLAttributes<HTMLSpanElement> {
+  /** images = icon-image + count · clips = icon-waveform + count · grading = text · price = "€" + text. @default "images" */
+  kind?: 'images' | 'clips' | 'grading' | 'price';
+  /** none = red (surface/alert, nothing there) · partial = orange (surface/warning, started, not finished) ·
+   *  some = green (surface/success, done: only when the work is finished, 0144). @default "some" */
+  state?: 'none' | 'partial' | 'some';
+  /** The count or the text (Figma `count` / `grading` / `price`). Always visible: colour is never the only cue. */
+  children: ReactNode;
+  /** What it is, for screen readers ("Photos", "Samples", "Grading"); the visible text is then hidden from them. */
+  label?: string;
+  /** What is missing or why the state (tooltip + screen reader), e.g. "Only 1 photo: both labels needed". */
+  note?: string;
+}
+export declare function MediaStatus(props: MediaStatusProps): JSX.Element;
+
 /** Mirrors the Figma component `listing row` (page `admin`, decision 0089): a row of an admin list on mobile, in a <ul>. */
 export interface ListingRowProps extends HTMLAttributes<HTMLLIElement> {
   /** The element: 'li' in a list (default), 'div' inside another row (OfferRow). @default "li" */
@@ -1403,6 +1420,8 @@ export interface ListingRowProps extends HTMLAttributes<HTMLLIElement> {
   meta?: ReactNode;
   /** Figma `price` + boolean `show price`. Omit → no price. */
   price?: ReactNode;
+  /** Figma boolean `show status` (decision 0217): MediaStatus chips under the meta (photos, samples, grading). */
+  status?: ReactNode;
 }
 export declare function ListingRow(props: ListingRowProps): JSX.Element;
 
