@@ -1849,7 +1849,7 @@
     var focusAfter = useRef(null);
 
     function load() {
-      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,bargain,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
         // decision 0129: one global order, Gio's (sort_order, lower = first); each tab shows it filtered
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
         .then(function (res) { if (res.error) setError(res.error.message); else setRows(res.data); });
@@ -2074,11 +2074,37 @@
     ['format', 'Format', false, function (r) { return (r.release || {}).format || null; }],
     // decision 0166: the year as entered, exact (1983) or a decade (1990s, releases.year_precision, decision 0082)
     ['year', 'Year', true, function (r) { var rl = r.release || {}; return yearText(rl.year, rl.year_precision) || null; }],
-    ['grading', 'Grading', false, gradingOf],
+    ['grading', 'Grading', false, gradingOf, gradingStatus],
     ['genre', 'Genre', false, function (r) { var g = (r.release || {}).genres || []; return g.length ? g.join(', ') : null; }],
-    ['photos', 'Photos', true, function (r) { var n = (r.photo_keys || []).length; return n ? String(n) : null; }],
-    ['samples', 'Samples', true, function (r) { var n = samplesOf(r); return n ? String(n) : null; }]
+    ['photos', 'Photos', true, function (r) { var n = (r.photo_keys || []).length; return n ? String(n) : null; }, photosStatus],
+    ['samples', 'Samples', true, function (r) { var n = samplesOf(r); return n ? String(n) : null; }, samplesStatus]
   ];
+  /* decision 0217: Grading, Photos and Samples as the Scanner's status chips (`media status`, 0144): red = nothing,
+     orange = started, not finished, green = done. { kind, state, text, note }, or null when the column does not apply. */
+  function photosStatus(r) {
+    var n = (r.photo_keys || []).length, need = r.bargain ? 1 : 2;   // both labels; a Bargain crate copy has one photo (0201)
+    if (!n) return { kind: 'images', state: 'none', text: '0', note: 'No photos' };
+    if (n < need) return { kind: 'images', state: 'partial', text: String(n), note: 'Only 1 photo: Label A and Label B needed' };
+    return { kind: 'images', state: 'some', text: String(n), note: n + ' photos' };
+  }
+  function samplesStatus(r) {
+    var n = samplesOf(r), tracks = ((r.release || {}).lines || []).length;
+    if (!n && r.bargain) return null;   // the Bargain crate has no audio (0201): nothing to show
+    if (!n) return { kind: 'clips', state: 'none', text: '0', note: 'No samples' };
+    if (n < tracks) return { kind: 'clips', state: 'partial', text: String(n), note: n + ' of ' + tracks + ' tracks have a sample' };
+    return { kind: 'clips', state: 'some', text: String(n), note: n === 1 ? '1 sample' : n + ' samples' };
+  }
+  function gradingStatus(r) {
+    var text = gradingOf(r);
+    if (!r.condition_media) return { kind: 'grading', state: 'none', text: text || '–', note: text === 'Unset' ? 'Published without a grading' : 'Not graded' };
+    var sleeveDone = r.sleeve_type === 'generic' || r.sleeve_type === 'none' || !!r.condition_sleeve;
+    if (!sleeveDone) return { kind: 'grading', state: 'partial', text: text, note: 'Record graded, sleeve not graded' };
+    return { kind: 'grading', state: 'some', text: text, note: 'Record and sleeve graded' };
+  }
+  function statusChip(c, r) {
+    var st = c[4](r);
+    return st ? h(Z.MediaStatus, { key: c[0], kind: st.kind, state: st.state, label: c[1], note: st.note }, st.text) : null;
+  }
   // nothing entered yet: an em dash in text/moderate, read as "Missing"
   function missingMark() {
     return h('span', { className: 'admin-table__missing' }, h('span', { 'aria-hidden': 'true' }, '—'), h('span', { className: 'hm-visually-hidden' }, 'Missing'));
@@ -2102,6 +2128,7 @@
           return h(Z.ListingRow, Object.assign({ href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r), handle: handle(r, i),
             meta: [r.sku, statusText(r), r.section].filter(Boolean).join(' · '),
             price: listPrice(r),
+            status: INFO_COLUMNS.filter(function (c) { return c[4]; }).map(function (c) { return statusChip(c, r); }),
             select: check(r) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, props.empty)), status);
     }
@@ -2115,7 +2142,10 @@
         h('td', null, h('a', { href: '#edit-' + r.id, draggable: false }, nameOf(r))),
         h('td', { className: 'status' }, statusText(r)),
         h('td', { className: 'section' }, r.section),
-        INFO_COLUMNS.map(function (c) { var v = c[3](r); return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, v || missingMark()); }),
+        INFO_COLUMNS.map(function (c) {
+          if (c[4]) return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, statusChip(c, r));
+          var v = c[3](r); return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, v || missingMark());
+        }),
         h('td', { className: 'num price' }, listPrice(r) || (missingOf(r).indexOf('price') >= 0 ? missingMark() : '')));
     }) : h('tr', null, h('td', { colSpan: 15 }, props.empty))))), status);
   }

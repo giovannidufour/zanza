@@ -31,6 +31,8 @@
      Drawn as Figma draws them (decision 0066): 1px non-scaling strokes, inside strokes = 2px clipped.
      To update an icon after it changes in Figma, replace its entry here; every component follows. */
   var ICONS = {
+    'icon-image': [24, 24, '<rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M3 17L9 11L14 16L17 13L21 17" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 8.5A1 1 0 1 0 18 8.5A1 1 0 1 0 16 8.5Z" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>'],
+    'icon-waveform': [24, 24, '<path d="M4 9V15" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M8 6V18" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M12 3V21" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M16 7V17" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M20 10V14" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/>'],
     'icon-bars-three': [24, 24, '<path d="M0 8H24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M0 12H24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M0 16H24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>'],
     'icon-check-circle': [24, 24, '<defs><clipPath id="hm-icon-check-circle-clip"><path d="M0 12A12 12 0 1 0 24 12A12 12 0 1 0 0 12Z"/></clipPath></defs><path d="M0 12A12 12 0 1 0 24 12A12 12 0 1 0 0 12Z" clip-path="url(#hm-icon-check-circle-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path transform="translate(4 5.875)" d="M 0 6.857 L 5.1 12 L 17 0" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="square"/>'],
     'icon-warning-circle': [24, 24, '<path d="M3 12A9 9 0 1 0 21 12A9 9 0 1 0 3 12Z" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M12 12.75V7.5" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M10.875 16.125A1.125 1.125 0 1 0 13.125 16.125A1.125 1.125 0 1 0 10.875 16.125Z" fill="currentColor"/>'],
@@ -1381,19 +1383,37 @@
       props.src ? h('img', { src: props.src, srcSet: props.srcSet, sizes: props.srcSet ? props.sizes || '40px' : undefined, alt: props.alt || '',
         width: 40, height: 40, loading: 'lazy', decoding: 'async' }) : null);
   }
+  /* ── MediaStatus (Figma BACKEND → Scanner → `media status`, decisions 0144, 0196, 0217) ──
+     A status chip: what a listing has, at a glance, in the Scanner's three colours. state none = surface/alert (red,
+     nothing there), partial = surface/warning (orange, started, not finished), some = surface/success (green, done).
+     kind images / clips = icon (16) + the count; grading / price = text only (price adds "€"). body/extra small.
+     The text always shows (colour is never the only cue, 1.4.1); `note` says what is missing (tooltip + screen reader). */
+  var MEDIA_ICON = { images: 'icon-image', clips: 'icon-waveform' };
+  function MediaStatus(props) {
+    var kind = props.kind || 'images', state = props.state || 'some';
+    var ic = MEDIA_ICON[kind];
+    return h('span', Object.assign({}, omit(props, ['kind', 'state', 'note', 'label', 'children', 'className']), {
+        className: cx('hm-media-status body-extra-small', props.className), 'data-kind': kind, 'data-state': state, title: props.note || undefined }),
+      ic ? h('span', { className: 'hm-media-status__icon', 'aria-hidden': 'true' }, icon(ic)) : null,
+      kind === 'price' ? h('span', { 'aria-hidden': 'true' }, '€') : null,
+      h('span', { 'aria-hidden': props.label ? 'true' : undefined }, props.children),
+      props.label ? h('span', { className: 'hm-visually-hidden' }, props.label + (props.note ? ': ' + props.note : '')) : null);
+  }
   /* ── ListingRow (Figma page `admin` → `listing row`, decision 0089) ──
      One row of an admin list on mobile (Listings, Attributes), in place of the table row. Same admin row grammar:
      select (a Checkbox, label hidden) · text (title link body/small underlined, meta body/small text/moderate, gap 4)
      · price (body/small, right). Padding 16 top/bottom, gap 16, bottom border divider/strong. */
   function ListingRow(props) {
-    return h(props.as || 'li', Object.assign({}, omit(props, ['as', 'handle', 'select', 'image', 'title', 'href', 'meta', 'price', 'className']), { className: cx('hm-listing-row', props.className) }),
+    return h(props.as || 'li', Object.assign({}, omit(props, ['as', 'handle', 'select', 'image', 'title', 'href', 'meta', 'price', 'status', 'className']), { className: cx('hm-listing-row', props.className) }),
       props.handle || null,   // Figma boolean `handle` (decision 0129): a DragHandle, first
       props.select ? h('div', { className: 'hm-listing-row__select' }, props.select) : null,
       // Figma boolean `show thumbnail` (decision 0123): an `image` object, even without src (= the empty square)
       props.image ? h(Thumbnail, Object.assign({ className: 'hm-listing-row__thumb' }, props.image)) : null,
       h('div', { className: 'hm-listing-row__text' },
         h('a', { className: 'hm-listing-row__title body-small', href: props.href }, props.title),
-        props.meta ? h('p', { className: 'hm-listing-row__meta body-small' }, props.meta) : null),
+        props.meta ? h('p', { className: 'hm-listing-row__meta body-small' }, props.meta) : null,
+        // Figma boolean `show status` (decision 0217): MediaStatus chips (photos, samples, grading)
+        props.status ? h('div', { className: 'hm-listing-row__status' }, props.status) : null),
       props.price ? h('p', { className: 'hm-listing-row__price body-small' }, props.price) : null);
   }
   /* ── OfferRow (Figma BACKEND → Offers → `offer row`, device=desktop | mobile, state=new | decided; decision 0158) ──
@@ -2246,6 +2266,6 @@
            Filter: Filter, FilterBlock: FilterBlock, Filters: Filters,
            FilterFacet: FilterFacet, FiltersLayer: FiltersLayer, PlpHeader: PlpHeader, MenuItem: MenuItem, MenuGroup: MenuGroup, MenuLayer: MenuLayer, Footer: Footer, FooterLinks: FooterLinks, FooterNewsletter: FooterNewsletter, SelectButton: SelectButton, ChevronRightIcon: ChevronRightIcon, ChevronLeftIcon: ChevronLeftIcon,
            TradeNote: TradeNote, DiscogsCard: DiscogsCard, Step: Step,
-           ReleaseOption: ReleaseOption, ReleaseList: ReleaseList, ChosenRelease: ChosenRelease, ListingNav: ListingNav, JumpTo: JumpTo, DiscogsLink: DiscogsLink, ContentGroupHead: ContentGroupHead, ContentRow: ContentRow, ContentEditorHead: ContentEditorHead, LinkRow: LinkRow, SectionRow: SectionRow, ProgressBar: ProgressBar, useDragOrder: useDragOrder, DragHandle: DragHandle, AdminBar: AdminBar, ListingsHead: ListingsHead, ListingsFilter: ListingsFilter, Stat: Stat, CratePhotoHead: CratePhotoHead, SideSwitch: SideSwitch, CameraViewer: CameraViewer, CropPreview: CropPreview, TurnBar: TurnBar, CheckLine: CheckLine, CaptureSlot: CaptureSlot, CaptureProgress: CaptureProgress, LabelReview: LabelReview, Thumbnail: Thumbnail, ListingRow: ListingRow, OfferRow: OfferRow, ActionBar: ActionBar, OrderBlock: OrderBlock, FormSectionHead: FormSectionHead, Marker: Marker, PriceFields: PriceFields,
+           ReleaseOption: ReleaseOption, ReleaseList: ReleaseList, ChosenRelease: ChosenRelease, ListingNav: ListingNav, JumpTo: JumpTo, DiscogsLink: DiscogsLink, ContentGroupHead: ContentGroupHead, ContentRow: ContentRow, ContentEditorHead: ContentEditorHead, LinkRow: LinkRow, SectionRow: SectionRow, ProgressBar: ProgressBar, useDragOrder: useDragOrder, DragHandle: DragHandle, AdminBar: AdminBar, ListingsHead: ListingsHead, ListingsFilter: ListingsFilter, Stat: Stat, CratePhotoHead: CratePhotoHead, SideSwitch: SideSwitch, CameraViewer: CameraViewer, CropPreview: CropPreview, TurnBar: TurnBar, CheckLine: CheckLine, CaptureSlot: CaptureSlot, CaptureProgress: CaptureProgress, LabelReview: LabelReview, Thumbnail: Thumbnail, MediaStatus: MediaStatus, ListingRow: ListingRow, OfferRow: OfferRow, ActionBar: ActionBar, OrderBlock: OrderBlock, FormSectionHead: FormSectionHead, Marker: Marker, PriceFields: PriceFields,
            NewsletterDialog: NewsletterDialog, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ProductTile: ProductTile, GalleryCounter: GalleryCounter, ViewToggle: ViewToggle };
 });
