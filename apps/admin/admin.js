@@ -3485,7 +3485,7 @@
       }),
       packages: (c.packages || []).map(function (p) {
         var max = {}; SHIP.FORMATS.forEach(function (f) { max[f] = (p.max || {})[f] ? String(p.max[f]) : ''; });
-        return { id: p.id, name: p.name, max: max, weight: gramsText(p.weight_g) };
+        return { id: p.id, name: p.name, max: max, weight: gramsText(p.weight_g), cost: p.cost_cents > 0 ? centsToText(p.cost_cents).replace('.', ',') : '' };
       }),
       zones: (c.zones || []).map(function (z) { return { id: z.id, name: z.name, countries: (z.countries || []).join(', ') }; }),
       rates: (c.rates || []).map(function (r) { return { key: shipKey(), zone: r.zone_id, pkg: r.package_id, upTo: kgText(r.max_weight_g), service: r.service, price: centsToText(r.price_cents) }; }),
@@ -3497,7 +3497,8 @@
       formats: f.formats.map(function (x) { return { format: x.format, weight_g: toInt(x.weight) }; }),
       packages: f.packages.map(function (p) {
         var max = {}; SHIP.FORMATS.forEach(function (fm) { var t = String(p.max[fm] || '').trim(); if (t) max[fm] = toInt(t); });
-        return { id: p.id, name: p.name.trim(), weight_g: toInt(p.weight), max: max };
+        // packaging cost (decision 0219): empty = free (null), "1" / "0,40" → cents, added to every parcel's rate
+        return { id: p.id, name: p.name.trim(), weight_g: toInt(p.weight), cost_cents: textToCents(p.cost), max: max };
       }),
       zones: f.zones.map(function (z) { return { id: z.id, name: z.name.trim(), countries: codesOf(z.countries) }; }),
       rates: f.rates.map(function (r) { return { zone_id: r.zone, package_id: r.pkg, max_weight_g: kgToGrams(r.upTo), service: r.service.trim(), price_cents: textToCents(r.price) }; }),
@@ -3607,8 +3608,10 @@
       var lines = est.parcels.map(function (pc) {
         var counts = {}; pc.items.forEach(function (it) { counts[it.format] = (counts[it.format] || 0) + 1; });
         var parts = Object.keys(counts).map(function (f) { return (counts[f] > 1 ? counts[f] + ' × ' : '') + weights[f] + ' g'; });
+        var euros = function (c) { return centsToText(c).replace('.', ',') + '€'; };
         return pc.package.name + ' · ' + parts.join(' + ') + ' + ' + pc.package.weight_g + ' g packaging = ' + pc.weight_g + ' g → ' +
-          pc.rate.service + ' · ' + centsToText(pc.rate.price_cents).replace('.', ',') + '€';
+          pc.rate.service + ' · ' + euros(pc.rate.price_cents) +
+          (pc.packaging_cents > 0 ? ' + ' + euros(pc.packaging_cents) + ' packaging = ' + euros(pc.price_cents) : '');
       });
       result = lines.join('\n') + (est.parcels.length > 1 ? '\n' + est.parcels.length + ' parcels · ' + centsToText(est.price_cents).replace('.', ',') + '€' : '');
     }
@@ -3647,9 +3650,9 @@
               h('td', null));
           }))),
 
-      section('packaging', 'Packaging', 'How many records of each format fit in a package (empty = none). A mixed order shares the space: 2 LP out of 5 leave 60% for the rest. The bag picks the cheapest way to pack an order, in more parcels if it has to. The package weight is added to the records.',
+      section('packaging', 'Packaging', 'How many records of each format fit in a package (empty = none). A mixed order shares the space: 2 LP out of 5 leave 60% for the rest. The bag picks the cheapest way to pack an order, in more parcels if it has to. The package weight is added to the records; its cost is added to the shipping price of every parcel.',
         table('shipping-packages', [{ label: 'Package' }].concat(SHIP.FORMATS.map(function (f) { return { label: 'Max ' + f }; }),
-          [{ label: 'Packaging weight' }, { label: '', className: 'admin-shipping__actions' }]),
+          [{ label: 'Packaging weight' }, { label: 'Packaging cost', className: 'admin-shipping__w-short' }, { label: '', className: 'admin-shipping__actions' }]),
           form.packages.map(function (p, i) {
             var name = p.name || 'package ' + (i + 1);
             return h('tr', { key: p.id },
@@ -3658,9 +3661,11 @@
                 return h('td', { key: f, className: 'admin-shipping__w-count' }, subField('packages', i, 'max', f, name + ': maximum ' + f + ' records', { inputMode: 'numeric' }));
               }),
               h('td', { className: 'admin-shipping__w-weight' }, field('packages', i, 'weight', name + ': packaging weight, grams', { suffix: 'g', inputMode: 'numeric' })),
+              // Figma BACKEND → Shipping → packaging → `cost` (2701:821, decision 0219)
+              h('td', { className: 'admin-shipping__w-short' }, field('packages', i, 'cost', name + ': packaging cost, euros', { suffix: '€', inputMode: 'decimal' })),
               h('td', { className: 'admin-shipping__actions' }, used('pkg', p.id) ? null : removeButton('packages', i, name)));
           })),
-        'Add package', function () { add('packages', { id: shipKey(), name: '', max: { '7"': '', '10"': '', '12"': '', 'LP': '' }, weight: '' }); }),
+        'Add package', function () { add('packages', { id: shipKey(), name: '', max: { '7"': '', '10"': '', '12"': '', 'LP': '' }, weight: '', cost: '' }); }),
 
       section('zones', 'Zones', 'Countries outside every zone can’t check out: the bag says “We don’t ship to … yet”. Countries as two-letter codes (DE, FR, GB…).',
         table('shipping-zones', [{ label: 'Zone', className: 'admin-shipping__w-name' }, { label: 'Countries' }, { label: '', className: 'admin-shipping__actions' }],

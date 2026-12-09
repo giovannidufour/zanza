@@ -6,8 +6,10 @@
    Config (public.shipping_settings.config, edited on the admin page Shipping):
      {
        formats:  [{ format: '7"', weight_g: 45 }, …],                         weight of one record with its sleeve
-       packages: [{ id, name, weight_g: 250, max: { '7"': 10, 'LP': 5 } }, …],  a mailer and how many records of each
-                                                                              format it takes (missing / 0 = none)
+       packages: [{ id, name, weight_g: 250, cost_cents: 100, max: { '7"': 10, 'LP': 5 } }, …],  a mailer, what it
+                                                                              costs Gio (decision 0219; missing / 0 = free)
+                                                                              and how many records of each format it
+                                                                              takes (missing / 0 = none)
        zones:    [{ id, name, countries: ['AT', 'BE', …] }, …],                ISO 3166-1 alpha-2, a country in one zone
        rates:    [{ zone_id, package_id, max_weight_g, service, price_cents }, …],
        min_order_cents: 2000 | null                                            minimum order (decision 0072): the
@@ -19,6 +21,8 @@
      (max 10 × 7" and 5 × LP: 2 LP + 5 × 7" = 0.4 + 0.5 = 0.9 → fits)
    · weight of a parcel = its records (the listing's own weight_g, else its format's) + the package's weight
    · rate of a parcel = for (zone of the country, package): the row with the smallest max_weight_g ≥ weight
+   · price of a parcel = its rate + its package's cost_cents (decision 0219, owner 2026-12-09: Gio pays the mailer,
+     the buyer pays it back inside the one shipping amount, no separate line)
    · the bag tries every package: one parcel if the order fits, otherwise as many parcels of that package as needed
      (largest records first); it keeps the cheapest total. Fewer parcels win a tie.
    A record whose format has no weight counts as the heaviest format (never under-charge). */
@@ -62,8 +66,12 @@
       .sort(function (a, b) { return a.max_weight_g - b.max_weight_g || a.price_cents - b.price_cents; })[0] || null;
   }
 
+  // what a package costs Gio, charged once per parcel (decision 0219); missing / 0 = nothing
+  function costOf(pkg) { return pkg.cost_cents > 0 ? pkg.cost_cents : 0; }
+
   /* items: [{ format: '12"', weight_g: null | number }] — one per record (a copy is unique: no quantity)
-     → { status: 'ok', zone, price_cents, parcels: [{ package, weight_g, rate: { service, price_cents }, items }] }
+     → { status: 'ok', zone, price_cents, parcels: [{ package, weight_g, rate: { service, price_cents }, packaging_cents,
+         price_cents (= rate + packaging), items }] }   price_cents of the result = Σ parcels' price_cents
      | { status: 'empty' } | { status: 'not-configured' } | { status: 'not-served', country }
      | { status: 'no-package' } (no package takes every format of the order)
      | { status: 'too-heavy', zone } (a parcel is heavier than every rate of its package) */
@@ -88,8 +96,10 @@
         parcels[i].items.forEach(function (it) { w += weightOf(it); });
         var rate = rateFor(config, zone, pkg, w);
         if (!rate) return;
-        total += rate.price_cents;
-        out.push({ package: pkg, weight_g: w, rate: { service: rate.service, price_cents: rate.price_cents }, items: parcels[i].items });
+        var packaging = costOf(pkg);
+        total += rate.price_cents + packaging;
+        out.push({ package: pkg, weight_g: w, rate: { service: rate.service, price_cents: rate.price_cents },
+          packaging_cents: packaging, price_cents: rate.price_cents + packaging, items: parcels[i].items });
       }
       if (!best || total < best.price_cents || (total === best.price_cents && out.length < best.parcels.length)) best = { price_cents: total, parcels: out };
     });
@@ -124,6 +134,7 @@
       if (!takes.length) errors.push('Package “' + (p.name || i + 1) + '”: give a maximum of records for at least one format.');
       FORMATS.forEach(function (f) { var m = (p.max || {})[f]; if (m !== undefined && m !== null && !(m >= 0 && m % 1 === 0)) errors.push('Package “' + (p.name || i + 1) + '”: maximum of ' + f + ' must be a whole number.'); });
       if (!(p.weight_g >= 0)) errors.push('Package “' + (p.name || i + 1) + '”: weight in grams, 0 or more.');
+      if (p.cost_cents !== undefined && p.cost_cents !== null && !(p.cost_cents >= 0 && p.cost_cents % 1 === 0)) errors.push('Package “' + (p.name || i + 1) + '”: packaging cost in euros, like 1 or 0,40 (empty = free).');
       pkgIds[p.id] = true;
     });
     (c.zones || []).forEach(function (z, i) {
