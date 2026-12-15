@@ -155,6 +155,8 @@ struct ImageSlotRow: View {
     let isTarget: Bool
     let remove: () -> Void
     let open: () -> Void
+    /// 0225: an empty position becomes the next scan (Label B without Label A)
+    var pick: () -> Void = {}
     var body: some View {
         HStack(spacing: 12) {
             if slot.scanned && !isTarget {
@@ -193,6 +195,9 @@ struct ImageSlotRow: View {
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(isTarget ? Theme.surfaceHover : Color.clear)
         .overlay(Rectangle().stroke(isTarget ? Theme.divider : Color.clear, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture { if !slot.scanned && !isTarget { pick() } }
+        .help(!slot.scanned && !isTarget ? "Scan into this position next" : "")
     }
 }
 
@@ -246,7 +251,7 @@ struct DraftDetail: View {
                     ImageSlotRow(index: i, label: i < drafts.names.count ? drafts.names[i].label : "",
                                  name: i < drafts.names.count ? drafts.names[i].name : "",
                                  slot: slot, isTarget: drafts.target == i,
-                                 remove: { drafts.remove(at: i) }, open: { drafts.lightbox = i })
+                                 remove: { drafts.remove(at: i) }, open: { drafts.lightbox = i }, pick: { drafts.pickTarget(i) })
                         .contextMenu {
                             if slot.scanned { Button("Move Scan to Trash") { drafts.remove(at: i) } }
                         }
@@ -259,7 +264,7 @@ struct DraftDetail: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .frame(minHeight: 150, idealHeight: CGFloat(drafts.slots.count) * 76, maxHeight: CGFloat(drafts.slots.count) * 76)
-            Text("Drag scanned images to change the order: files are renamed").bodyStyle(12, color: Theme.textModerate)
+            Text("Drag scanned images to change the order: files are renamed. Click an empty position to scan it next.").bodyStyle(12, color: Theme.textModerate)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

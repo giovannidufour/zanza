@@ -33,7 +33,7 @@ final class DraftSession: ObservableObject {
     var cache: [String: Cached] = [:]
     /// what is at each position (same count as names)
     @Published var slots: [Slot] = []
-    @Published var target: Int?          // the first empty position: the next Scan fills it (rows are not selectable)
+    @Published var target: Int?          // the next Scan fills it: the first empty position, or the one clicked (0225)
     /// Lightbox (Figma 2441:24959): index of the scan shown large, nil = closed
     @Published var lightbox: Int?
 
@@ -260,6 +260,13 @@ final class DraftSession: ObservableObject {
             let labels = p.photo_keys ?? [], fulls = p.original_keys ?? []
             guard !labels.isEmpty || !fulls.isEmpty, let n = try? FileNamesJS.names(for: r, roles: max(3, labels.count, fulls.count)) else { continue }
             for (keys, folder) in [(labels, archive.labels), (fulls, archive.fullScans)] {
+                // 0225: a record scanned on this Mac is not filled from the admin: its photos there are this Mac's
+                // pushed scans, gaps closed (a Label B pushed alone is the admin's photo 1, not Label A)
+                let scanned = n.images.contains { img in
+                    guard let f = file(named: img.name, in: folder) else { return false }
+                    return !archive.isFetched(folder.lastPathComponent + "/" + f.lastPathComponent)
+                }
+                if scanned { continue }
                 for (i, key) in keys.enumerated() where i < n.images.count {
                     let name = n.images[i].name
                     guard file(named: name, in: folder) == nil else { continue }
@@ -530,6 +537,12 @@ final class DraftSession: ObservableObject {
 
     // MARK: Scan, reorder, delete
 
+    /// 0225 (Gio 2026-12-15): any empty position can be the next scan, e.g. Label B of a record kept for one side only
+    func pickTarget(_ i: Int) {
+        guard i < slots.count, !slots[i].scanned else { return }
+        target = i
+        app?.syncFileName()
+    }
     var targetName: String? { target.flatMap { $0 < names.count ? names[$0].name : nil } }
 
     func saved(_ thumb: CGImage) {
