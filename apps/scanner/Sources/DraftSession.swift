@@ -164,7 +164,11 @@ final class DraftSession: ObservableObject {
                             }
                         }
                         if u != local {
-                            if !self.archive.hasFiles(local, on: disk) { try self.archive.assignCopy(&u) }
+                            if !self.archive.hasFiles(local, on: disk) {
+                                try self.archive.assignCopy(&u)
+                                // not the name cache: it is keyed by id and copy, and u has new words under the same ones
+                                if (try? FileNamesJS.names(for: u, roles: 6))?.images.map(\.name) != (try? FileNamesJS.names(for: local, roles: 6))?.images.map(\.name) { self.archive.dropFetched(&u) }
+                            }
                             try self.archive.replace(u)
                         }
                     } else {
@@ -188,7 +192,8 @@ final class DraftSession: ObservableObject {
     @MainActor private func fetchPhotos(_ fresh: [Backend.PersonalRecord]) async {
         var failed = 0, fetched = 0
         for p in fresh {
-            guard let r = archive.records.first(where: { $0.listingId == p.id }) else { continue }
+            guard var r = archive.records.first(where: { $0.listingId == p.id }) else { continue }
+            let before = r
             let labels = p.photo_keys ?? [], fulls = p.original_keys ?? []
             guard !labels.isEmpty || !fulls.isEmpty, let n = try? FileNamesJS.names(for: r, roles: max(3, labels.count, fulls.count)) else { continue }
             for (keys, folder) in [(labels, archive.labels), (fulls, archive.fullScans)] {
@@ -196,10 +201,16 @@ final class DraftSession: ObservableObject {
                     let name = n.images[i].name
                     guard file(named: name, in: folder) == nil else { continue }
                     let ext = (key as NSString).pathExtension.isEmpty ? "jpg" : (key as NSString).pathExtension
-                    do { try await Backend.shared.download(key: key, to: folder.appendingPathComponent(name).appendingPathExtension(ext)); fetched += 1 }
-                    catch { failed += 1 }
+                    let dest = folder.appendingPathComponent(name).appendingPathExtension(ext)
+                    do {
+                        try await Backend.shared.download(key: key, to: dest)
+                        let size = (try? FileManager.default.attributesOfItem(atPath: dest.path))?[.size] as? Int ?? 0
+                        r.fetched = (r.fetched ?? [:]).merging([folder.lastPathComponent + "/" + dest.lastPathComponent: size]) { $1 }
+                        fetched += 1
+                    } catch { failed += 1 }
                 }
             }
+            if r != before { try? archive.replace(r) }
         }
         if fetched > 0 { app?.caption = "\(fetched) phone photo\(fetched == 1 ? "" : "s") from the admin saved in Rips" }
         if failed > 0 { error = "\(failed) photo\(failed == 1 ? "" : "s") from the admin could not be downloaded" }

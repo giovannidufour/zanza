@@ -26,10 +26,9 @@ Records photographed from the phone did not appear in the Archive, and Archive r
 **Rule.** The admin is the catalogue of Gio's records. The Scanner's Archive is a view of it plus the local Rips files.
 
 **Open.**
-**Phone photos (Gio 2026-12-15).** Photos taken with admin → Take photos are this Mac's scans: on sync, Label photo n goes to `Rips/Label` and Full original n to `Rips/Full scan`, both with the Rips name of role n (`fetchPhotos`), only where that role has no file yet. So they fill the scan slots, are pushed like scans and become the ID3 cover. A scan made on the Mac is never replaced.
+**Phone photos (Gio 2026-12-15).** Photos taken with admin → Take photos are this Mac's scans: on sync, Label photo n goes to `Rips/Label` and Full original n to `Rips/Full scan`, both with the Rips name of role n (`fetchPhotos`), only where that role has no file yet. So they fill the scan slots, are pushed like scans and become the ID3 cover. A scan made on the Mac is never replaced. `fetched` (file → size) remembers these copies: while untouched they do not freeze the record's names (renamed and downloaded again when the admin's words change), are never pushed back and do not make a second copy ` (2)`.
 
 1. A linked record whose listing leaves the Personal collection (deleted, or moved to the Bargain crate) stays in `archive.json` as it is.
 2. The Archive row's push tooltip says "Push SKU" with no number (shop wording).
-3. A Push from Archive uploads the downloaded photos again as new keys (same images).
 
 **Where.** `apps/scanner/Sources/` → `Archive.swift` (`listingId`, `replace`, `assignCopy`, `hasFiles`), `Backend.swift` (Personal collection), `DraftSession.swift` (`syncArchive`, `linkToAdmin`, `fetchPhotos`, Shop filter), `AppModel.swift` (Archive push), `ArchiveViews.swift`, `ContentView.swift`.

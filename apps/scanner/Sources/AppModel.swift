@@ -472,7 +472,8 @@ final class AppModel: ObservableObject {
         var byBase: [String: String] = [:]
         for f in disk.rips.keys { byBase[(f as NSString).deletingPathExtension] = f }
         var items: [String] = []
-        for img in n.images { if let f = byBase[img.name] { items.append("img:\(f):\(disk.rips[f]!)") } }
+        // the admin's own photos downloaded into the Rips (0222) are already in the admin: never pushed back
+        for img in n.images { if let f = byBase[img.name], !drafts.archive.isFetched("Label/" + f) { items.append("img:\(f):\(disk.rips[f]!)") } }
         for (file, a) in session.assignments.sorted(by: { $0.value.name < $1.value.name }) where a.draftID == d.id {
             let c = session.clips.first { $0.file == file }
             items.append("clip:\(a.name):\(file):\(c?.trimStart ?? 0):\(c?.trimEnd ?? 0)")
