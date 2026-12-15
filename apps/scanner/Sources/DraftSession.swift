@@ -158,8 +158,8 @@ final class DraftSession: ObservableObject {
         Task { @MainActor in
             defer { self.infoBusy = nil }
             do {
-                if let id = old.listingId { try await Backend.shared.updatePersonal(id, new, genres: pulledGenres ? new.genres : nil) }
-                try self.archive.assignCopy(&new, ignoring: old)
+                try self.archive.assignCopy(&new, ignoring: old)   // before the admin: a failure here changes nothing anywhere
+                if let id = old.listingId { try await Backend.shared.updatePersonal(id, new, was: old, genres: pulledGenres ? new.genres : nil) }
                 let report = self.app?.renameRecord(from: old, to: &new) ?? []
                 try self.archive.replace(new)
                 self.archive.clearNames()
@@ -240,6 +240,7 @@ final class DraftSession: ObservableObject {
                 }
                 self.archive.clearNames()
                 await self.fetchPhotos(fresh)
+                if self.infoOf != nil && !self.infoChanged { self.infoOf = nil; self.loadInfo() }   // the Info form shows the synced words
                 if self.isArchive { self.search(); if self.draft != nil { self.refreshOpenRecord() } }
                 self.app?.refreshDisk()
             } catch {

@@ -291,35 +291,59 @@ final class Backend {
     }
 
     /// 0223 Info tab: the new words of a Personal collection record, through admin_save_listing like the admin's Edit
-    /// record. Everything else of the listing is read first and sent back as it is (photos, notes, conditions, samples:
-    /// the function replaces the samples as a whole). genres nil = keep the record's genres and tags.
-    func updatePersonal(_ listingId: String, _ r: ArchiveRecord, genres: [String]?) async throws {
+    /// record. Everything the Info form does not hold is read first and sent back as it is: photos, notes, conditions,
+    /// samples (the function replaces them as a whole), country, macro genre, the label's id, the year's precision,
+    /// the artist chips and credits of a line whose artist did not change, and the tags. genres nil = keep genres and
+    /// tags as they are. `was`: the record before the edit (what "did not change" compares to).
+    func updatePersonal(_ listingId: String, _ r: ArchiveRecord, was: ArchiveRecord, genres: [String]?) async throws {
         let q = "/rest/v1/listings?select=status,price_mode,notes,condition_media,condition_media_b,condition_notes,condition_sleeve,sleeve_type,photo_keys,"
-            + "release:releases(id,discogs_release_id,samples(audio_key,title,sort,line:release_lines(position)))&id=eq.\(listingId)"
+            + "release:releases(id,discogs_release_id,label,label_id,year,year_precision,country,macro_genre,"
+            + "lines:release_lines(position,artist,line_artists:release_line_artists(position,artist:artists(id,name,discogs_artist_id))),"
+            + "release_tags(position,tag:tags(id,name)),"
+            + "samples(audio_key,title,sort,line:release_lines(position)))&id=eq.\(listingId)"
         guard let row = ((try JSONSerialization.jsonObject(with: try await rest("GET", q, nil))) as? [[String: Any]])?.first else {
             throw BackendError.server("This record is no longer in the admin's Personal collection")
         }
-        let rel = row["release"] as? [String: Any]
-        let samples = ((rel?["samples"] as? [[String: Any]]) ?? []).sorted { (($0["sort"] as? Int) ?? 0) < (($1["sort"] as? Int) ?? 0) }
+        let rel = row["release"] as? [String: Any] ?? [:]
+        let samples = ((rel["samples"] as? [[String: Any]]) ?? []).sorted { (($0["sort"] as? Int) ?? 0) < (($1["sort"] as? Int) ?? 0) }
+        let oldLines = ((rel["lines"] as? [[String: Any]]) ?? []).sorted { (($0["position"] as? Int) ?? 0) < (($1["position"] as? Int) ?? 0) }
+        let tags = ((rel["release_tags"] as? [[String: Any]]) ?? []).sorted { (($0["position"] as? Int) ?? 0) < (($1["position"] as? Int) ?? 0) }
+            .compactMap { $0["tag"] as? [String: Any] }.map { ["id": $0["id"] ?? NSNull(), "name": $0["name"] ?? ""] }
         let lines = r.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: r.artist, title: r.title)] : r.lines
+        let wasLines = was.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: was.artist, title: was.title)] : was.lines
         // another pressing already in the admin: the copy would join its release and leave its own samples behind
-        if let did = r.discogsId, did != rel?["discogs_release_id"] as? Int, !samples.isEmpty {
+        if let did = r.discogsId, did != rel["discogs_release_id"] as? Int, !samples.isEmpty {
             let other = (try JSONSerialization.jsonObject(with: try await rest("GET", "/rest/v1/releases?select=id&discogs_release_id=eq.\(did)", nil))) as? [[String: Any]] ?? []
             if !other.isEmpty { throw BackendError.server("Discogs release \(did) is already in the admin and this record has clips: change the pressing in the admin") }
         }
         let joined = lines.map(\.title).filter { !$0.isEmpty }.joined(separator: " / ")
-        var release: [String: Any] = ["discogs_release_id": r.discogsId.map { $0 as Any } ?? NSNull(), "label": r.label, "label_credit": "", "pre_release": false,
-                                      "label_id": NSNull(), "cat_no": r.catNo, "year": r.year.map(String.init) ?? "", "year_precision": "year", "country": "",
-                                      "format": r.format, "macro_genre": [String]()]
-        if let genres { release["genres"] = genres.map { ["name": $0] }; release["tags"] = [[String: Any]]() }
+        let sameYear = r.year == was.year, sameLabel = r.label == was.label
+        var release: [String: Any] = [
+            "discogs_release_id": r.discogsId.map { $0 as Any } ?? NSNull(),
+            "label": r.label, "label_credit": "", "pre_release": false,
+            "label_id": sameLabel ? (rel["label_id"] ?? NSNull()) : NSNull(),
+            "cat_no": r.catNo,
+            "year": sameYear ? ((rel["year"] as? Int).map(String.init) ?? "") : (r.year.map(String.init) ?? ""),
+            "year_precision": sameYear ? ((rel["year_precision"] as? String) ?? "year") : "year",
+            "country": r.discogsId == was.discogsId ? ((rel["country"] as? String) ?? "") : "",
+            "format": r.format, "macro_genre": (rel["macro_genre"] as? [String]) ?? []]
+        if let genres { release["genres"] = genres.map { ["name": $0] }; release["tags"] = tags }
         func str(_ k: String) -> Any { (row[k] as? String).map { $0 as Any } ?? "" }
         let payload: [String: Any] = [
             "listing_id": listingId,
             "release": release,
-            "lines": lines.map { l -> [String: Any] in
+            "lines": lines.enumerated().map { i, l -> [String: Any] in
                 let title = l.title.trimmingCharacters(in: .whitespaces)
-                return ["artist": l.artist, "artist_credit": "", "title": title.isEmpty ? "Untitled record" : title,
-                        "artists": l.artist.trimmingCharacters(in: .whitespaces).isEmpty ? [[String: Any]]() : [["name": l.artist]]]
+                var out: [String: Any] = ["artist": l.artist, "artist_credit": "", "title": title.isEmpty ? "Untitled record" : title,
+                                          "artists": l.artist.trimmingCharacters(in: .whitespaces).isEmpty ? [[String: Any]]() : [["name": l.artist]]]
+                // the same artist as before on this line: its chips and printed credit stay
+                if i < wasLines.count, wasLines[i].artist == l.artist, i < oldLines.count {
+                    let chips = ((oldLines[i]["line_artists"] as? [[String: Any]]) ?? []).sorted { (($0["position"] as? Int) ?? 0) < (($1["position"] as? Int) ?? 0) }
+                        .compactMap { $0["artist"] as? [String: Any] }
+                        .map { ["id": $0["id"] ?? NSNull(), "name": $0["name"] ?? "", "discogs_id": $0["discogs_artist_id"] ?? NSNull()] }
+                    if !chips.isEmpty { out["artists"] = chips; out["artist_credit"] = (oldLines[i]["artist"] as? String) ?? "" }
+                }
+                return out
             },
             "listing": ["section": "personal", "status": (row["status"] as? String) ?? "draft", "price_mode": (row["price_mode"] as? String) ?? "fixed",
                         "price_cents": NSNull(), "condition_media": str("condition_media"), "condition_media_b": str("condition_media_b"),
