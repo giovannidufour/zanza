@@ -25,6 +25,7 @@ struct ContentView: View {
                 case .scans: ScanColumn(scanner: scanner)
                 case .samples: SessionPanel(session: model.session).padding(24)
                 case .price: PricePanel(pricing: model.pricing, drafts: model.drafts)
+                case .info: InfoPanel(drafts: model.drafts)
                 }
             }
             .frame(minWidth: 560, maxWidth: .infinity)
@@ -34,6 +35,7 @@ struct ContentView: View {
                 case .scans: RecordColumn(scanner: scanner)
                 case .samples: SamplesColumn(scanner: scanner)
                 case .price: PriceColumn(pricing: model.pricing, drafts: model.drafts)
+                case .info: InfoColumn(drafts: model.drafts)
                 }
             }
             .frame(width: 360)

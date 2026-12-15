@@ -11,7 +11,10 @@ struct ScannerTabs: View {
                 .keyboardShortcut("1", modifiers: .command)
             Button("Samples") { model.tab = .samples }.buttonStyle(ZButtonStyle(primary: model.tab == .samples))
                 .keyboardShortcut("2", modifiers: .command)
-            if !model.drafts.isArchive {   // no Price tab in the Archive (0218)
+            if model.drafts.isArchive {   // the Archive's third tab: the record's words (0223); no Price (0218)
+                Button("Info") { model.tab = .info }.buttonStyle(ZButtonStyle(primary: model.tab == .info))
+                    .keyboardShortcut("3", modifiers: .command)
+            } else {
                 Button("Price") { model.tab = .price }.buttonStyle(ZButtonStyle(primary: model.tab == .price))   // 0196
                     .keyboardShortcut("3", modifiers: .command)
             }

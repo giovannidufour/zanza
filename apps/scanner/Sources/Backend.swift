@@ -290,6 +290,53 @@ final class Backend {
         return (id, out["sku"] as? Int)
     }
 
+    /// 0223 Info tab: the new words of a Personal collection record, through admin_save_listing like the admin's Edit
+    /// record. Everything else of the listing is read first and sent back as it is (photos, notes, conditions, samples:
+    /// the function replaces the samples as a whole). genres nil = keep the record's genres and tags.
+    func updatePersonal(_ listingId: String, _ r: ArchiveRecord, genres: [String]?) async throws {
+        let q = "/rest/v1/listings?select=status,price_mode,notes,condition_media,condition_media_b,condition_notes,condition_sleeve,sleeve_type,photo_keys,"
+            + "release:releases(id,discogs_release_id,samples(audio_key,title,sort,line:release_lines(position)))&id=eq.\(listingId)"
+        guard let row = ((try JSONSerialization.jsonObject(with: try await rest("GET", q, nil))) as? [[String: Any]])?.first else {
+            throw BackendError.server("This record is no longer in the admin's Personal collection")
+        }
+        let rel = row["release"] as? [String: Any]
+        let samples = ((rel?["samples"] as? [[String: Any]]) ?? []).sorted { (($0["sort"] as? Int) ?? 0) < (($1["sort"] as? Int) ?? 0) }
+        let lines = r.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: r.artist, title: r.title)] : r.lines
+        // another pressing already in the admin: the copy would join its release and leave its own samples behind
+        if let did = r.discogsId, did != rel?["discogs_release_id"] as? Int, !samples.isEmpty {
+            let other = (try JSONSerialization.jsonObject(with: try await rest("GET", "/rest/v1/releases?select=id&discogs_release_id=eq.\(did)", nil))) as? [[String: Any]] ?? []
+            if !other.isEmpty { throw BackendError.server("Discogs release \(did) is already in the admin and this record has clips: change the pressing in the admin") }
+        }
+        let joined = lines.map(\.title).filter { !$0.isEmpty }.joined(separator: " / ")
+        var release: [String: Any] = ["discogs_release_id": r.discogsId.map { $0 as Any } ?? NSNull(), "label": r.label, "label_credit": "", "pre_release": false,
+                                      "label_id": NSNull(), "cat_no": r.catNo, "year": r.year.map(String.init) ?? "", "year_precision": "year", "country": "",
+                                      "format": r.format, "macro_genre": [String]()]
+        if let genres { release["genres"] = genres.map { ["name": $0] }; release["tags"] = [[String: Any]]() }
+        func str(_ k: String) -> Any { (row[k] as? String).map { $0 as Any } ?? "" }
+        let payload: [String: Any] = [
+            "listing_id": listingId,
+            "release": release,
+            "lines": lines.map { l -> [String: Any] in
+                let title = l.title.trimmingCharacters(in: .whitespaces)
+                return ["artist": l.artist, "artist_credit": "", "title": title.isEmpty ? "Untitled record" : title,
+                        "artists": l.artist.trimmingCharacters(in: .whitespaces).isEmpty ? [[String: Any]]() : [["name": l.artist]]]
+            },
+            "listing": ["section": "personal", "status": (row["status"] as? String) ?? "draft", "price_mode": (row["price_mode"] as? String) ?? "fixed",
+                        "price_cents": NSNull(), "condition_media": str("condition_media"), "condition_media_b": str("condition_media_b"),
+                        "condition_notes": str("condition_notes"), "sleeve_type": (row["sleeve_type"] as? String) ?? "original",
+                        "condition_sleeve": str("condition_sleeve"), "notes": str("notes"),
+                        // the record's own title when it is not just its tracks
+                        "custom_title": r.title == joined ? "" : r.title,
+                        "photo_keys": (row["photo_keys"] as? [String]) ?? []],
+            // a clip keeps its line while that line still exists
+            "samples": samples.map { s -> [String: Any] in
+                let pos = (s["line"] as? [String: Any])?["position"] as? Int
+                return ["line": pos.flatMap { $0 <= lines.count ? $0 : nil }.map { $0 as Any } ?? "", "audio_key": s["audio_key"] ?? "", "title": s["title"] ?? ""]
+            }
+        ]
+        _ = try await rest("POST", "/rest/v1/rpc/admin_save_listing", ["payload": payload])
+    }
+
     // MARK: Price and conditions (0196): the listing columns the admin's form writes, read and written directly
     // (PostgREST, the admin's own session: RLS listings_admin). No Edge Function, no copy of the data.
 

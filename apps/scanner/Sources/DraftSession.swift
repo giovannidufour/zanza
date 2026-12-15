@@ -63,6 +63,7 @@ final class DraftSession: ObservableObject {
         search()
         if env == .archive { syncArchive() }   // 0222: the Personal collection of the admin
         if env == .archive, app?.tab == .price { app?.tab = .scans }
+        if env == .shop, app?.tab == .info { app?.tab = .scans }   // Info is the Archive's (0223)
         app?.syncFileName()
         app?.caption = env == .archive ? "Archive: your records, the admin's Personal collection" : "Shop: admin drafts"
     }
@@ -110,6 +111,67 @@ final class DraftSession: ObservableObject {
             var rec = r
             try? await self.linkToAdmin(&rec)
             do { self.openRecord(try self.archive.add(rec)) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    // MARK: Info tab (0223): the words of the open Archive record, from Discogs or by hand
+
+    @Published var info = RecordForm()
+    /// the record `info` was read from (and its words then): Save is on once the form differs
+    @Published var infoOf: String?
+    @Published var infoSaved = RecordForm()
+    @Published var infoBusy: String?        // "Pulling from Discogs…", "Saving…"
+    @Published var infoStatus: String?
+    @Published var infoError: String?
+
+    /// The form of the open record (read again when another record is open)
+    func loadInfo() {
+        guard let d = draft, let r = record(d.id) else { infoOf = nil; return }
+        guard infoOf != d.id else { return }
+        info = RecordForm(r); infoSaved = info; infoOf = d.id; infoStatus = nil; infoError = nil
+    }
+    var infoChanged: Bool { infoOf != nil && info != infoSaved }
+
+    /// Fills the form from the Discogs release in its field (saved only with Save)
+    func pullFromDiscogs() {
+        guard let id = info.discogsId else { infoError = "Paste a Discogs release link or number first"; return }
+        infoBusy = "Pulling from Discogs…"; infoError = nil
+        Task { @MainActor in
+            defer { self.infoBusy = nil }
+            do {
+                let d = try await Backend.shared.discogsRelease(id)
+                var r = ArchiveStore.record(fromDiscogs: d)
+                if r.discogsId == nil { r.discogsId = id }
+                self.info = RecordForm(r)
+                self.infoStatus = "From Discogs: check and save"
+            } catch { self.infoError = "Discogs: \(error.localizedDescription)" }
+        }
+    }
+
+    /// Save: the admin's Personal collection record first (nothing changes on this Mac if it fails), then this Mac's
+    /// record and the Rips files of the record, renamed to the new names (tags rewritten by the next sync)
+    func saveInfo() {
+        guard let d = draft, let old = record(d.id), infoOf == d.id else { return }
+        var new = info.record(base: old)
+        let pulledGenres = info.genres != infoSaved.genres || new.discogsId != old.discogsId
+        infoBusy = "Saving…"; infoError = nil; infoStatus = nil
+        Task { @MainActor in
+            defer { self.infoBusy = nil }
+            do {
+                if let id = old.listingId { try await Backend.shared.updatePersonal(id, new, genres: pulledGenres ? new.genres : nil) }
+                try self.archive.assignCopy(&new, ignoring: old)
+                let report = self.app?.renameRecord(from: old, to: &new) ?? []
+                try self.archive.replace(new)
+                self.archive.clearNames()
+                self.info = RecordForm(new); self.infoSaved = self.info
+                self.infoStatus = old.listingId == nil ? "Saved on this Mac (not in the admin yet)" : "Saved, in the admin too"
+                if !report.isEmpty { self.infoError = report.joined(separator: " · ") }
+                self.results = self.archive.search(self.query).map(\.summary)
+                if let fresh = self.results.first(where: { $0.id == d.id }) { self.draft = fresh }
+                self.cache[d.id] = nil
+                self.refreshOpenRecord()
+                self.app?.refreshDisk()
+            } catch { self.infoError = "Not saved: \(error.localizedDescription)" }
         }
     }
 

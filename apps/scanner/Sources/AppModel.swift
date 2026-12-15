@@ -11,7 +11,7 @@ final class AppModel: ObservableObject {
     let session = SessionModel()
     /// Price and conditions of the drafts (0196)
     let pricing = PricingModel()
-    enum Tab { case scans, samples, price }
+    enum Tab { case scans, samples, price, info }
     @Published var tab: Tab = .scans { didSet { session.active = tab == .samples; if tab != .samples { session.stop() } } }
     /// Export and Push to admin run here, one at a time, in the background (0143)
     let jobs = JobQueue()

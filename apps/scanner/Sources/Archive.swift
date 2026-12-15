@@ -170,8 +170,10 @@ final class ArchiveStore: ObservableObject {
 
     /// The first copy number that gives names no other record has and no file in the Rips folders has. Also after
     /// the sync changed a record without files (0222): an "Untitled record (2)" named in the admin loses its " (2)".
-    func assignCopy(_ r: inout ArchiveRecord) throws {
+    /// `ignoring`: the record as it was before new words (0223): its own files are not taken, they get renamed
+    func assignCopy(_ r: inout ArchiveRecord, ignoring before: ArchiveRecord? = nil) throws {
         var taken = filesOnDisk()
+        if let before, let own = try? FileNamesJS.names(for: before, roles: 12) { taken.subtract(own.images.map(\.name) + own.clips.map(\.name)) }
         for other in records where other.id != r.id { if let n = names(other) { taken.formUnion(n.images.map(\.name) + n.clips.map(\.name)) } }
         var copy = 1
         while true {
