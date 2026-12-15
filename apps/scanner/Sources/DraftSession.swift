@@ -173,12 +173,36 @@ final class DraftSession: ObservableObject {
                     }
                 }
                 self.archive.clearNames()
+                await self.fetchPhotos(fresh)
                 if self.isArchive { self.search(); if self.draft != nil { self.refreshOpenRecord() } }
                 self.app?.refreshDisk()
             } catch {
                 self.error = "Archive not synced with the admin: \(error.localizedDescription)"
             }
         }
+    }
+
+    /// The admin's photos (Take photos on the phone, 0220) as this Mac's scans: Label photo n → Rips/Label, Full
+    /// original n → Rips/Full scan, both with the Rips name of role n, so the slots, the Push and the ID3 cover use
+    /// them like a scan. Only where that role has no file yet: a scan on the Mac is never replaced.
+    @MainActor private func fetchPhotos(_ fresh: [Backend.PersonalRecord]) async {
+        var failed = 0, fetched = 0
+        for p in fresh {
+            guard let r = archive.records.first(where: { $0.listingId == p.id }) else { continue }
+            let labels = p.photo_keys ?? [], fulls = p.original_keys ?? []
+            guard !labels.isEmpty || !fulls.isEmpty, let n = try? FileNamesJS.names(for: r, roles: max(3, labels.count, fulls.count)) else { continue }
+            for (keys, folder) in [(labels, archive.labels), (fulls, archive.fullScans)] {
+                for (i, key) in keys.enumerated() where i < n.images.count {
+                    let name = n.images[i].name
+                    guard file(named: name, in: folder) == nil else { continue }
+                    let ext = (key as NSString).pathExtension.isEmpty ? "jpg" : (key as NSString).pathExtension
+                    do { try await Backend.shared.download(key: key, to: folder.appendingPathComponent(name).appendingPathExtension(ext)); fetched += 1 }
+                    catch { failed += 1 }
+                }
+            }
+        }
+        if fetched > 0 { app?.caption = "\(fetched) phone photo\(fetched == 1 ? "" : "s") from the admin saved in Rips" }
+        if failed > 0 { error = "\(failed) photo\(failed == 1 ? "" : "s") from the admin could not be downloaded" }
     }
 
     /// The Discogs positions (A1, B…) of the lines, read once: they decide Label A / B and the clip roles

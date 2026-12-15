@@ -234,13 +234,24 @@ final class Backend {
     }
     struct PersonalRecord: Decodable {
         let id: String; let sku: Int?; let created_at: String; let custom_title: String?; let photo_keys: [String]?
+        let original_keys: [String]?
         let release: PersonalRelease?
     }
 
     /// Every Personal collection record (drafts: a personal listing is never published), newest first
     func personalRecords() async throws -> [PersonalRecord] {
-        let q = "/rest/v1/listings?select=id,sku,created_at,custom_title,photo_keys,release:releases(discogs_release_id,label,cat_no,year,year_precision,format,genres,lines:release_lines(position,artist,title))&section=eq.personal&status=eq.draft&order=created_at.desc"
+        let q = "/rest/v1/listings?select=id,sku,created_at,custom_title,photo_keys,original_keys,release:releases(discogs_release_id,label,cat_no,year,year_precision,format,genres,lines:release_lines(position,artist,title))&section=eq.personal&status=eq.draft&order=created_at.desc"
         return try JSONDecoder().decode([PersonalRecord].self, from: try await rest("GET", q, nil))
+    }
+
+    /// One media file (R2, public base URL) saved to `dest`; never overwrites
+    func download(key: String, to dest: URL) async throws {
+        guard !Config.mediaBaseURL.isEmpty, let url = URL(string: Config.mediaBaseURL + "/" + key) else { throw BackendError.notConfigured }
+        let (tmp, res) = try await URLSession.shared.download(from: url)
+        guard (res as? HTTPURLResponse)?.statusCode == 200 else { throw ScanError.message("\(key) could not be downloaded") }
+        try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: dest.path) { try? FileManager.default.removeItem(at: tmp); return }
+        try FileManager.default.moveItem(at: tmp, to: dest)
     }
 
     /// The ids of the Personal collection: the Shop list leaves them out
