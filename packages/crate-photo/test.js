@@ -62,7 +62,7 @@ function main() {
 var W = 1512, H = 2016, all = true, brown = [150, 112, 80];
 function v3(name, fmt, R, cy, keyst, turn, extra) {
   var half = R + 25, top = cy - half, bottom = 150;                      // frame: the record and the strip
-  var wide = Math.max(half, (bottom - top) * 0.75 / 2), mid = (top + bottom) / 2, tall = wide * 2 / 0.75;
+  var wide = (extra && extra.wide) || Math.max(half, (bottom - top) * 0.75 / 2), tall = wide * 2 / 0.75, mid = extra && extra.wide ? bottom - 4 - tall / 2 : (top + bottom) / 2;   // narrow frame: keep the strip in it
   var quad = [[-wide, mid - tall / 2], [wide, mid - tall / 2], [wide, mid + tall / 2], [-wide, mid + tall / 2]];
   var side = Math.abs(Math.round(turn / 90)) % 2 === 1, PW = side ? H : W, PH = side ? W : H;   // phone held sideways: landscape photo
   var v = view(W, H, quad, keyst, turn);
@@ -73,6 +73,7 @@ v3('v3 · 7"  · straight', '7', 87.5, -30, 0, 0);
 v3('v3 · 10" · keystone + 8°', '10', 127, -45, 0.04, 8);
 v3('v3 · 12" · keystone + 90° (phone sideways)', '12', 151, -60, 0.03, 90);
 v3('v3 · 10" · dark table, -170°', '10', 127, -45, 0.02, -170, { table: [40, 34, 30] });
+v3('v3 · 10" · wider than the photo (Gio 2026-12-15)', '10', 127, -45, 0.02, 2, { wide: 112 });
 v3('v3 · 7"  · too close to the strip', '7', 87.5, 20, 0.02, 3);
 // v2 (7" A4, markers around the record) must still work
 var q2 = [[-110, -150], [110, -150], [110, 150], [-110, 150]], vv = view(W, H, q2, 0.03, 4);
