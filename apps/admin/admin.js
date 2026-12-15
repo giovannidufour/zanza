@@ -734,9 +734,10 @@
      say what happens (Gio 2026-11-27).
      Take photos (decision 0220, Gio 2026-12-15; was Create bargain, #bargain still opens it): before a record, two
      switches choose where it goes (Bargain crate | Personal collection) and its size (7″ | 10″ | 12″), both remembered
-     on the device. Personal collection = a private archive record (migration 0050), no listing: Labels and Fulls go
-     to originals/ (random keys, never read by the shop). The size sets the crops (packages/crate-photo FORMATS). */
+     on the device. Personal collection (0221, migration 0051) = the same draft in section 'personal', never for sale.
+     The size sets the crops (packages/crate-photo FORMATS). */
   var BARGAIN_TITLE = 'Untitled bargain';
+  var PERSONAL_TITLE = 'Untitled record';   // decision 0221
   var PHOTO_DESTS = [['bargain', 'Bargain crate'], ['collection', 'Personal collection']];
   var PHOTO_DEST_BUTTONS = [['bargain', 'Bargain crate'], ['collection', 'Personal']];   // short: both fit 343 (Figma)
   var PHOTO_FORMATS = [['7', '7″'], ['10', '10″'], ['12', '12″']];
@@ -839,18 +840,8 @@
 
     // Save & next: the photos are made now (1600), the uploads and the draft run in the background, one record at a time
     async function saveRecord(no, made, where, size) {
-      if (where === 'collection') {   // Personal collection (0220): private archive record, no listing, no SKU
-        var labels = [], fulls = [];
-        for (var j = 0; j < made.length; j++) {
-          var c = made[j];
-          if (!c.labelKey) c.labelKey = await upload('original', c.label, null);
-          if (!c.fullKey) c.fullKey = await upload('original', c.full, null);
-          labels.push(c.labelKey); fulls.push(c.fullKey);
-        }
-        var ins = await sb.from('collection_records').insert({ format: size + '"', label_keys: labels, full_keys: fulls }).select('id').single();
-        if (ins.error) throw new Error(ins.error.message);
-        return { collection: true };
-      }
+      // Personal collection (0221): the same draft as the Bargain crate, in section 'personal' (never for sale)
+      var personal = where === 'collection';
       var keys = [], originals = [];
       for (var i = 0; i < made.length; i++) {
         var m = made[i];   // keys kept on the record: a retry uploads only what is missing
@@ -859,12 +850,12 @@
         keys.push(m.labelKey); originals.push(m.fullKey);
       }
       var f = emptyForm();
-      f.lines[0].title = BARGAIN_TITLE; f.format = size + '"'; f.section = 'sale';
+      f.lines[0].title = personal ? PERSONAL_TITLE : BARGAIN_TITLE; f.format = size + '"'; f.section = personal ? 'personal' : 'sale';
       f.images = keys.map(function (k) { return { key: k }; });
       var res = await sb.rpc('admin_save_listing', { payload: payloadOf(f, 'draft') });
       if (res.error) throw new Error(res.error.message);
-      var up = await sb.from('listings').update({ bargain: true, original_keys: originals }).eq('id', res.data.listing_id);
-      return { sku: res.data.sku, flagError: up.error ? up.error.message : null };
+      var up = await sb.from('listings').update(personal ? { original_keys: originals } : { bargain: true, original_keys: originals }).eq('id', res.data.listing_id);
+      return { sku: res.data.sku, personal: personal, flagError: up.error ? up.error.message : null };
     }
     async function saveAndNext() {
       var no = recordNo, s = shotsRef.current, made = [], where = dest, size = format;
@@ -887,7 +878,8 @@
         for (var attempt = 1; ; attempt++) {
           try {
             var out = await saveRecord(no, made, where, size);
-            setNote(out.collection ? 'Record ' + no + ' saved · in Personal collection' : out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + ', but not flagged Bargain crate: ' + out.flagError
+            setNote(out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + (out.personal ? ', but its Full photos are not saved: ' : ', but not flagged Bargain crate: ') + out.flagError
+              : out.personal ? 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Personal collection'
               : 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Drafts');
             return;
           } catch (e) {
@@ -1148,10 +1140,10 @@
       if (d.status !== 'draft' || wasPublic) setShopAt(now);
       // decision 0118: the result in a toast; the status block at the top of the side column says the new state
       toast(d.status === 'available' ? (wasPublic ? 'Updated' : 'Published') + ' · SKU ' + d.sku + '. The shop updates in about 2 minutes.'
-        : d.status === 'draft' ? 'Draft saved · SKU ' + d.sku + '.' + (andNew ? ' Next one: a new listing.' : '') : 'Saved · SKU ' + d.sku + '.');
+        : cur.section === 'personal' ? 'Saved · SKU ' + d.sku + '.' : d.status === 'draft' ? 'Draft saved · SKU ' + d.sku + '.' + (andNew ? ' Next one: a new listing.' : '') : 'Saved · SKU ' + d.sku + '.');
       if (!cur.listingId) history.replaceState(null, '', '#edit-' + d.listing_id);
       // a new history entry, so Back returns to the draft just saved; the hash changes, so the form remounts blank
-      if (andNew) { location.hash = '#new'; window.scrollTo(0, 0); }
+      if (andNew) { location.hash = cur.section === 'personal' ? '#new-personal' : '#new'; window.scrollTo(0, 0); }
     }
 
     /* decision 0171 (Memo removed, a draft is the reminder): when the photo finds no pressing, the words read become
@@ -1491,6 +1483,8 @@
     function sectionProps(id) { return { id: 'section-' + id, className: 'admin-section', 'aria-labelledby': 'section-' + id + '-title' }; }
 
     var isNew = !f.listingId;
+    // decision 0221: a Personal collection record (section 'personal'): the same form, never published, no shop price
+    var personal = f.section === 'personal';
     var locked = f.status === 'reserved' || f.status === 'sold' || f.status === 'traded' || f.status === 'archived';
 
     /* decision 0118 (Figma `listing status`, Create / Edit side · states): the listing at a glance, at the top of the side
@@ -1498,6 +1492,7 @@
     var dirty = !locked && formSnapshot(f) !== baseline.current;
     var sku = f.sku ? 'SKU ' + f.sku : null;
     var details = isNew ? 'The SKU is assigned on the first save.'
+      : personal ? [savedAt ? 'Saved ' + whenText(savedAt) : f.createdAt ? 'Created ' + whenText(f.createdAt) : null, sku, 'Never for sale']
       : f.status === 'draft' ? [savedAt ? 'Saved ' + whenText(savedAt) : f.createdAt ? 'Created ' + whenText(f.createdAt) : null, sku]
       : f.status === 'available' ? [f.publishedAt ? 'Published ' + whenText(f.publishedAt) : null, savedAt ? 'Updated ' + timeText(savedAt) : null, sku]
       : f.status === 'reserved' ? [f.checkoutUntil ? 'Checkout in progress until ' + timeText(f.checkoutUntil) : 'Held until you release it', sku]
@@ -1506,7 +1501,7 @@
     // Figma Create → `discogs link` (0150): the matched release on Discogs, in every status, while the field holds one
     var discogsLink = discogsId(f.discogs) !== null ? h(Z.DiscogsLink, { href: 'https://www.discogs.com/release/' + discogsId(f.discogs) }) : null;
     var listingStatus = h(Z.ListingStatus, {
-      status: isNew ? 'Not saved yet' : f.status === 'available' ? 'Published' : STATUS_LABEL[f.status] || f.status,
+      status: isNew ? 'Not saved yet' : personal ? 'Personal collection' : f.status === 'available' ? 'Published' : STATUS_LABEL[f.status] || f.status,
       details: typeof details === 'string' ? details : details.filter(Boolean).join(' · '),
       unsaved: !isNew && dirty,
       shopUpdate: !!shopAt
@@ -1518,11 +1513,13 @@
       : f.status === 'archived' ? ['archived', 'Archived'] : ['live', 'Live'];
     // decision 0199 (Figma `listing nav`): Back is a Button with the leading chevron; Jump to (not on Create listing)
     // opens the other listings of the same tab
-    var back = h(Z.ListingNav, { back: { href: backTab && backTab[0] !== 'live' ? '#listings/' + backTab[0] : '#listings', label: backTab ? backTab[1] : 'Listings' },
+    if (personal) backTab = isNew ? null : ['personal', 'Personal collection'];
+    var back = h(Z.ListingNav, { back: personal ? { href: '#personal', label: 'Personal collection' }
+        : { href: backTab && backTab[0] !== 'live' ? '#listings/' + backTab[0] : '#listings', label: backTab ? backTab[1] : 'Listings' },
       jumpTo: backTab ? h(ListingJump, { tab: backTab, currentId: f.listingId }) : null });
     var main = h('div', { className: 'admin-main' },
       back,
-      h('h1', { className: 'label-extra-large' }, isNew ? 'Create listing' : 'Edit listing'),
+      h('h1', { className: 'label-extra-large' }, personal ? (isNew ? 'Create record' : 'Edit record') : isNew ? 'Create listing' : 'Edit listing'),
       mobile ? listingStatus : null,
 
       // Gio 2026-11-17 (Figma Create → `form section head`): every block has a heading; Discogs match first, then the
@@ -1559,7 +1556,12 @@
         f.images.length ? h(Z.FileList, { onMove: moveIn('images') }, f.images.map(function (x, i) {
           return fileItem('images', x, { image: { src: x.url }, featured: i === 0 });
         })) : null,
-        h(Z.DropZone, { label: 'Browse image', accept: 'image/jpeg,image/png,image/webp', multiple: true, onFiles: addFiles('photo'), onTakePhoto: openCamera })),
+        h(Z.DropZone, { label: 'Browse image', accept: 'image/jpeg,image/png,image/webp', multiple: true, onFiles: addFiles('photo'), onTakePhoto: openCamera }),
+        // decision 0221: a personal record shows its Full photos (Take photos, originals/), full size in a new tab to save them
+        personal && (f.originals || []).length ? h('div', { className: 'admin-personal__photos' }, f.originals.map(function (k, i) {
+          return h(Z.CropPreview, { key: k, caption: 'Full ' + (i + 1) },
+            h('a', { href: mediaUrl(k), target: '_blank', rel: 'noopener' }, h('img', { src: mediaUrl(k), alt: 'Full photo ' + (i + 1), loading: 'lazy' })));
+        })) : null),
       h(Z.Divider),
 
       h('section', sectionProps('lines'),
@@ -1616,8 +1618,8 @@
 
       // Gio 2026-11-17: Price is a block of its own, with a "€€" Marker (Figma Create → `price fields`)
       h('section', sectionProps('price'),
-        h(Z.FormSectionHead, { id: 'section-price-title' }, FORM_SECTION_LABEL['price']),
-        h(Z.PriceFields, {
+        h(Z.FormSectionHead, { id: 'section-price-title' }, personal ? 'Paid' : FORM_SECTION_LABEL['price']),
+        personal ? h(Z.PriceFields, { paid: h(Z.Input, Object.assign({ id: 'paid', label: 'Paid', suffix: '€', inputMode: 'decimal', optional: true }, bind('paid'))) }) : h(Z.PriceFields, {
           // Best offer (decision 0158) = a sale listing with price_mode 'offers': no price, buyers send offers (#offers)
           saleType: h(Z.Input, { id: 'section', label: 'Sale type', variant: 'select', value: priceModeOf(f) === 'offers' ? 'offers' : f.section, error: errors.section,
             onChange: function (e) { var v = e.target.value; set(v === 'offers' ? { section: 'sale', priceMode: 'offers' } : { section: v, priceMode: 'fixed' }); } },
@@ -1672,10 +1674,11 @@
     var published = f.status === 'available';
     // decision 0118: Update only when something changed; a published copy leaves Save draft (Unpublish is under Change status);
     // a reserved, sold, traded or archived copy has no save at all
-    var publishBtn = locked ? null : h(Z.Button, { key: 'publish', hierarchy: 'primary', disabled: saving || (published && !dirty), onClick: function () { save('available'); } }, published ? 'Update' : 'Publish now');
-    var draftBtn = locked || published ? null : h(Z.Button, { key: 'draft', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft'); } }, 'Save draft');
+    var publishBtn = locked ? null : personal ? h(Z.Button, { key: 'publish', hierarchy: 'primary', disabled: saving, onClick: function () { save('draft'); } }, 'Save')
+      : h(Z.Button, { key: 'publish', hierarchy: 'primary', disabled: saving || (published && !dirty), onClick: function () { save('available'); } }, published ? 'Update' : 'Publish now');
+    var draftBtn = locked || published || personal ? null : h(Z.Button, { key: 'draft', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft'); } }, 'Save draft');
     // decision 0155 (Figma `action panel` → secondary 2 on Create and drafts): save, then a blank Create listing
-    var nextBtn = locked || published ? null : h(Z.Button, { key: 'next', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft', true); } }, 'Save draft and new');
+    var nextBtn = locked || published ? null : h(Z.Button, { key: 'next', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft', true); } }, personal ? 'Save and new' : 'Save draft and new');
     var shopBtn = shopUrl ? h(Z.Button, { key: 'shop', hierarchy: 'secondary', href: shopUrl, target: '_blank', rel: 'noopener' }, 'View in store') : null;
     // errors stay in an Alert under the buttons until the next save; other notes (Discogs) in a line of text
     var note = message ? (message.error ? h(Z.Alert, { role: 'alert' }, message.text) : h('p', { className: 'admin-status body-small', role: 'status' }, message.text)) : null;
@@ -1687,8 +1690,8 @@
       mobile ? null : discogsLink,
       mobile ? shopBtn : panelButtons.length ? h(Z.ActionPanel, null, panelButtons) : null,
       mobile ? null : note,
-      isNew ? null : statusPanel(),
-      shopPreview());
+      isNew || personal ? null : statusPanel(),
+      personal ? h('p', { className: 'body-small' }, 'Only you see this record: it is never in the shop. Move it to the Bargain crate from the Personal collection list.') : shopPreview());
 
     function shopPreview() {
       var title = previewName(f), tags = previewTags(f);
@@ -1779,6 +1782,7 @@
   // (the empty square). Keys without copies (older test content, outside URLs) use the photo itself.
   function thumbOf(row) {
     var url = mediaUrl((row.photo_keys || [])[0]);
+    if (!url && row.section === 'personal') { url = mediaUrl((row.original_keys || [])[0]); return url ? { src: url } : {}; }   // 0221: records moved from 0050 have only originals (no smaller copies)
     return url ? { src: IMG.smallest(url, 80) } : {};
   }
   function nameOf(row) {
@@ -1847,7 +1851,7 @@
   function pickedCount(picked) { return Object.keys(picked).reduce(function (n, k) { return n + picked[k].length; }, 0); }
   var BULK = [['publish', 'Publish'], ['unpublish', 'Unpublish'], ['archive', 'Archive'], ['delete', 'Delete']];
   var UNDO = { publish: 'unpublish', unpublish: 'publish', archive: 'restore' };
-  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted' };
+  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate' };
   var purgeAsked = false;
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   // a live Stripe checkout holds the copy (reserved with an expiry; a manual hold has none)
@@ -1864,11 +1868,21 @@
                  one: 'leaves the shop: you find it under Archived and can restore it.', many: 'leave the shop: you find them under Archived and can restore them.' },
     delete:    { ok: function (r) { return !ordered(r) && !inCheckout(r); },
                  one: 'is removed with its photos and samples, and its page leaves the shop. This cannot be undone.',
-                 many: 'are removed with their photos and samples, and their pages leave the shop. This cannot be undone.' }
+                 many: 'are removed with their photos and samples, and their pages leave the shop. This cannot be undone.' },
+    // decision 0221: Personal collection → a Bargain crate draft (section sale + bargain), priced and published from Drafts
+    bargain:   { ok: function (r) { return r.eff === 'draft'; },
+                 one: 'moves to the Bargain crate as a draft: give it a price, then publish it from Drafts.',
+                 many: 'move to the Bargain crate as drafts: give them a price, then publish them from Drafts.' }
   };
+  var PERSONAL_DELETE = { one: 'is removed with its photos and samples. This cannot be undone.',
+                          many: 'are removed with their photos and samples. This cannot be undone.' };
 
+  /* decision 0221: Personal collection = the Listings page on section 'personal' (records Gio keeps, never for sale):
+     no status tabs, no shop order, no price; bulk actions Move to Bargain crate and Delete */
+  var PERSONAL_BULK = [['bargain', 'Move to Bargain crate'], ['delete', 'Delete']];
   function Listings(props) {
     var mobile = useIsMobile();
+    var personal = !!props.personal, bulkActions = personal ? PERSONAL_BULK : BULK;
     var st = useState(null), rows = st[0], setRows = st[1];
     var er = useState(null), error = er[0], setError = er[1];
     var tb = useState(props.tab || 'live'), tab = tb[0], setTab = tb[1];
@@ -1882,7 +1896,8 @@
     var focusAfter = useRef(null);
 
     function load() {
-      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,bargain,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,original_keys,bargain,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+        [personal ? 'eq' : 'neq']('section', 'personal')
         // decision 0129: one global order, Gio's (sort_order, lower = first); each tab shows it filtered
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
         .then(function (res) { if (res.error) setError(res.error.message); else setRows(res.data); });
@@ -1908,9 +1923,9 @@
     // the search narrows every tab, and the tab counts follow it (where the matches are)
     var withStatus = all.filter(function (r) { return matches(r, words); });
     var current = TABS.filter(function (t) { return t[0] === tab; })[0];
-    var inTab = withStatus.filter(function (r) { return current[2](r.eff); });
+    var inTab = personal ? withStatus : withStatus.filter(function (r) { return current[2](r.eff); });
     // decision 0162: the filter column is on Drafts only (desktop; mobile parked in design/open.md)
-    var filtering = tab === 'draft' && !mobile;
+    var filtering = tab === 'draft' && !mobile && !personal;
     var visible = filtering ? inTab.filter(function (r) { return passes(r, facets); }) : inTab;
     var filtered = filtering && pickedCount(facets) > 0;
     var picked = visible.filter(function (r) { return selected.indexOf(r.id) >= 0; });
@@ -1976,14 +1991,32 @@
       focusAfter.current = { id: next ? 'select-' + next.id : 'select-all' };
       setSelected([]);
       await load();
-      var text = gone.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === gone[0]; })[0] || {}) + '” deleted.' : plural(gone.length, 'listing') + ' deleted.';
+      var text = gone.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === gone[0]; })[0] || {}) + '” deleted.' : plural(gone.length, personal ? 'record' : 'listing') + ' deleted.';
       if (kept) text += ' ' + plural(kept, 'listing') + ' kept (an order or a checkout holds ' + (kept === 1 ? 'it' : 'them') + ').';
       setMessage(null);
       toast(text);   // the rows are gone: a toast, no Undo (delete is final, 0025)
     }
+    // decision 0221: Personal collection → Bargain crate (and back, from the toast's Undo); stays a draft
+    async function moveSection(ids, toBargain, isUndo) {
+      setBusy(true);
+      var q = sb.from('listings').update(toBargain ? { section: 'sale', bargain: true } : { section: 'personal', bargain: false }).in('id', ids)
+        .eq('status', 'draft').eq('section', toBargain ? 'personal' : 'sale').select('id');
+      var res = await q;
+      setBusy(false);
+      setConfirm(null);
+      setSelected([]);
+      if (res.error) { setMessage({ error: true, text: 'Nothing moved: ' + res.error.message }); return; }
+      var moved = res.data.map(function (r) { return r.id; });
+      await load();
+      var text = (moved.length === 1 && byId[moved[0]] ? '“' + nameOf(byId[moved[0]]) + '”' : plural(moved.length, 'record')) +
+        (toBargain ? ' moved to the Bargain crate, in Drafts.' : ' back in the Personal collection.');
+      setMessage(null);
+      toast(isUndo ? 'Undone: ' + text : text, isUndo || !moved.length ? null : function () { moveSection(moved, false, true); });
+    }
     function confirmed() {
       var c = confirm;
       if (c.action === 'delete') { doDelete(c.ok); return; }
+      if (c.action === 'bargain') { moveSection(c.ok.map(function (r) { return r.id; }), true); return; }
       setConfirm(null);
       run(c.action, c.ok.map(function (r) { return r.id; }));
     }
@@ -1991,7 +2024,7 @@
     /* decision 0129: drag & drop (or ↑ ↓ on the handle) puts the row between its new visible neighbours; the
        database (admin_move_listing) works out the place in the global order. Off while searching (hidden rows sit
        between the results) and in Archived (not in the shop). */
-    var canOrder = !words.length && !filtered && tab !== 'archived';   // filters hide rows too (0162)
+    var canOrder = !personal && !words.length && !filtered && tab !== 'archived';   // filters hide rows too (0162)
     function moveRow(from, to) {
       var ids = visible.map(function (r) { return r.id; });
       var id = ids.splice(from, 1)[0];
@@ -2010,12 +2043,12 @@
     }
 
     var counts = {}; TABS.forEach(function (t) { counts[t[0]] = withStatus.filter(function (r) { return t[2](r.eff); }).length; });
-    var emptyText = filtered && inTab.length ? 'No drafts match these filters.' : words.length ? 'Nothing matches “' + query.trim() + '”' + (withStatus.length ? ' here: see the counts on the other tabs.' : '.') : 'No listings here.';
+    var emptyText = personal && !words.length ? 'No records yet: Menu → Take photos → Personal, or Create record.' : filtered && inTab.length ? 'No drafts match these filters.' : words.length ? 'Nothing matches “' + query.trim() + '”' + (withStatus.length ? ' here: see the counts on the other tabs.' : '.') : 'No listings here.';
     var bar = h('div', { className: 'admin-bulk' },
       h('p', { className: 'admin-bulk__count body-medium', 'aria-live': 'polite' }, picked.length + ' selected'),
       picked.length
         ? h('div', { className: 'admin-bulk__actions' },
-            BULK.map(function (b) {
+            bulkActions.map(function (b) {
               return h(Z.Button, { key: b[0], hierarchy: 'secondary', 'aria-busy': busy || undefined,
                 onClick: busy ? undefined : function () { ask(b[0]); } }, b[1]);
             }))
@@ -2052,45 +2085,49 @@
 
     var dialog = null;
     if (confirm) {
-      var n = confirm.ok.length, verb = BULK.filter(function (x) { return x[0] === confirm.action; })[0][1];
+      var n = confirm.ok.length, verb = bulkActions.filter(function (x) { return x[0] === confirm.action; })[0][1];
+      var noun = personal ? 'record' : 'listing';
       var names = confirm.ok.slice(0, 5).map(function (r) { return '“' + nameOf(r) + '”'; });
       var list = n > 5 ? names.join(', ') + ' and ' + (n - 5) + ' more'
                : names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
-      var what = n === 1 ? ACTION[confirm.action].one : ACTION[confirm.action].many;
+      var texts = personal && confirm.action === 'delete' ? PERSONAL_DELETE : ACTION[confirm.action];
+      var what = n === 1 ? texts.one : texts.many;
       var rest = confirm.rest.length;
-      var restText = !rest ? '' : ' ' + plural(rest, 'other selected listing') + ' cannot be ' + DONE_VERB[confirm.action] +
+      var restText = !rest ? '' : ' ' + plural(rest, 'other selected ' + noun) + ' cannot be ' + DONE_VERB[confirm.action] +
         (confirm.action === 'delete' ? ' (an order or a checkout holds ' + (rest === 1 ? 'it' : 'them') + ')'
           : confirm.action === 'publish' && confirm.rest.some(incomplete) ? ' (incomplete drafts, or not drafts)'
           : ' from ' + (rest === 1 ? 'its' : 'their') + ' status') + ' and stays as it is.';
       if (rest > 1) restText = restText.replace(' stays as it is.', ' stay as they are.');
       dialog = h(Z.Dialog, { open: true, busy: busy,
-        title: verb + ' ' + plural(n, 'listing') + '?', confirmLabel: verb + ' ' + plural(n, 'listing'),
+        title: confirm.action === 'bargain' ? 'Move ' + plural(n, noun) + ' to the Bargain crate?' : verb + ' ' + plural(n, noun) + '?',
+        confirmLabel: confirm.action === 'bargain' ? 'Move ' + plural(n, noun) : verb + ' ' + plural(n, noun),
         onCancel: function () { setConfirm(null); }, onConfirm: confirmed },
         h('p', null, list + ' ' + what + restText));
     } else dialog = h(Z.Dialog, { open: false, title: '', confirmLabel: '', onCancel: function () {}, onConfirm: function () {} }, '');
 
     return h('div', { className: 'admin-section admin-listings' },
       // the ways to add records live here, not in the admin bar (decision 0125)
-      h(Z.ListingsHead, { title: 'Listings', createHref: '#new' }),
+      personal ? h(Z.ListingsHead, { title: 'Personal collection', createHref: '#new-personal', createLabel: 'Create record' })
+        : h(Z.ListingsHead, { title: 'Listings', createHref: '#new' }),
       // Figma BACKEND → Listings → `listings filter` (decision 0128): status tabs + search
       h(Z.ListingsFilter, {
-        tabs: h(Z.Tabs, { value: tab, onValueChange: pickTab, 'aria-label': 'Filter by status' },
+        tabs: personal ? null : h(Z.Tabs, { value: tab, onValueChange: pickTab, 'aria-label': 'Filter by status' },
           TABS.map(function (t) { return h(Z.Tab, { key: t[0], value: t[0], suffix: String(counts[t[0]]), 'aria-controls': 'listings-table' }, t[1]); })),
-        search: h(Z.Input, { variant: 'search', 'aria-label': 'Search listings', placeholder: 'Search SKU, artist, title, label',
+        search: h(Z.Input, { variant: 'search', 'aria-label': personal ? 'Search records' : 'Search listings', placeholder: 'Search SKU, artist, title, label',
           value: query, autoComplete: 'off', 'aria-controls': 'listings-table', clearLabel: 'Clear search',
           onClear: function () { setQuery(''); setSelected([]); },
           onChange: function (e) { setQuery(e.target.value); setSelected([]); } }) }),
       // mobile (Figma page `admin` → Listings - mobile, decision 0089): rows instead of the table, the bulk bar after them
       // (sticky at the bottom while something is selected); desktop: bulk bar + table, after the Drafts filter column (0162)
-      mobile ? h(OrderedRows, { mobile: true, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText }) : null,
-      mobile ? bar : h(filterColumn ? 'div' : React.Fragment, filterColumn ? { className: 'admin-listings__body' } : null, filterColumn, h('div', { className: 'admin-listings__list' }, bar, h(OrderedRows, { rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText,
+      mobile ? h(OrderedRows, { mobile: true, personal: personal, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText }) : null,
+      mobile ? bar : h(filterColumn ? 'div' : React.Fragment, filterColumn ? { className: 'admin-listings__body' } : null, filterColumn, h('div', { className: 'admin-listings__list' }, bar, h(OrderedRows, { personal: personal, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText,
         head: h('thead', null, h('tr', null,
           canOrder ? h('th', { className: 'handle' }, h('span', { className: 'hm-visually-hidden' }, 'Order')) : null,
           h('th', { className: 'select' }, visible.length ? h(Z.Checkbox, { id: 'select-all', hideLabel: true, label: 'Select all', checked: allOn, indeterminate: someOn, onChange: toggleAll }) : null),
           h('th', { className: 'thumb' }, h('span', { className: 'hm-visually-hidden' }, 'Photo')),
-          ['SKU', 'Record', 'Status', 'Section'].map(function (t) { return h('th', { key: t, className: t === 'SKU' ? 'num' : t.toLowerCase() }, t); }),
+          (personal ? ['SKU', 'Record'] : ['SKU', 'Record', 'Status', 'Section']).map(function (t) { return h('th', { key: t, className: t === 'SKU' ? 'num' : t.toLowerCase() }, t); }),
           INFO_COLUMNS.map(function (c) { return h('th', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, c[1]); }),
-          h('th', { className: 'num price' }, 'Price'))) }))),
+          personal ? null : h('th', { className: 'num price' }, 'Price'))) }))),
       dialog);
   }
 
@@ -2159,8 +2196,8 @@
       return h(React.Fragment, null,
         h('ul', Object.assign({ id: 'listings-table', className: 'admin-rows admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
           return h(Z.ListingRow, Object.assign({ href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r), handle: handle(r, i),
-            meta: [r.sku, statusText(r), r.section].filter(Boolean).join(' · '),
-            price: listPrice(r),
+            meta: (props.personal ? [r.sku, r.eff === 'archived' ? 'Archived' : null] : [r.sku, statusText(r), r.section]).filter(Boolean).join(' · '),
+            price: props.personal ? null : listPrice(r),
             status: INFO_COLUMNS.filter(function (c) { return c[4]; }).map(function (c) { return statusChip(c, r); }),
             select: check(r) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, props.empty)), status);
@@ -2173,13 +2210,13 @@
         h('td', { className: 'thumb' }, h(Z.Thumbnail, thumbOf(r))),
         h('td', { className: 'num' }, r.sku),
         h('td', null, h('a', { href: '#edit-' + r.id, draggable: false }, nameOf(r))),
-        h('td', { className: 'status' }, statusText(r)),
-        h('td', { className: 'section' }, r.section),
+        props.personal ? null : h('td', { className: 'status' }, statusText(r)),
+        props.personal ? null : h('td', { className: 'section' }, r.section),
         INFO_COLUMNS.map(function (c) {
           if (c[4]) return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, statusChip(c, r));
           var v = c[3](r); return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, v || missingMark());
         }),
-        h('td', { className: 'num price' }, listPrice(r) || (missingOf(r).indexOf('price') >= 0 ? missingMark() : '')));
+        props.personal ? null : h('td', { className: 'num price' }, listPrice(r) || (missingOf(r).indexOf('price') >= 0 ? missingMark() : '')));
     }) : h('tr', null, h('td', { colSpan: 15 }, props.empty))))), status);
   }
 
@@ -2188,10 +2225,12 @@
   function ListingJump(props) {
     var st = useState(null), items = st[0], setItems = st[1];
     var er = useState(false), failed = er[0], setFailed = er[1];
-    var tab = TABS.filter(function (t) { return t[0] === props.tab[0]; })[0];
+    var personal = props.tab[0] === 'personal';   // decision 0221: the Personal collection, all its records
+    var tab = personal ? ['personal', 'Personal collection', function () { return true; }] : TABS.filter(function (t) { return t[0] === props.tab[0]; })[0];
     function load() {
       setFailed(false);
-      sb.from('listings').select('id,sku,slug,status,reserved_until,price_mode,price_cents,condition_media,archived_from,custom_title,photo_keys,sort_order,created_at,release:releases(label_entity:labels(name),lines:release_lines(position,artist,title))')
+      var q = sb.from('listings').select('id,sku,slug,status,reserved_until,price_mode,price_cents,condition_media,archived_from,custom_title,photo_keys,sort_order,created_at,release:releases(label_entity:labels(name),lines:release_lines(position,artist,title))');
+      (personal ? q.eq('section', 'personal') : q.neq('section', 'personal'))
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
         .then(function (res) {
           if (res.error) { setFailed(true); setItems([]); return; }
@@ -2922,7 +2961,7 @@
   function loadCatalogForCollections() {
     return sb.from('listings').select('id,sku,slug,status,reserved_until,section,custom_title,photo_keys,sort_order,created_at,' +
       'release:releases(year,year_precision,genres,lines:release_lines(position,artist,title),tag_rows:release_tags(tag:tags(name)))')
-      .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+      .neq('status', 'archived').neq('section', 'personal').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
   function recordOf(row) {
     var r = row.release || {};
@@ -3128,122 +3167,6 @@
       h('p', null, '“' + f.name + '” and its page are removed. Its records do not change.'));
     return h('div', { className: 'admin-page admin-page--attribute admin-page--records' }, main, side, records,
       mobile ? h(Z.ActionBar, { status: statusLine }, saveBtn, otherBtn) : null, dialog);
-  }
-
-  /* ── Personal collection (decision 0220, migration 0050; Figma BACKEND → Crate photo → Personal collection screens) ──
-     Records Gio keeps (e.g. 10" acetates that do not go in the Scanner), photographed with Take photos → Personal
-     collection: his archive, never a listing, never read by the shop. The list shows the newest first; a record
-     opens its photos (Label and Full of each side, full size in a new tab to save them) and a few plain fields. */
-  function personalName(r) { return [r.artist, r.title].map(function (x) { return (x || '').trim(); }).filter(Boolean).join(' – ') || 'Untitled record'; }
-  function personalMeta(r) { return [r.format, [r.label, r.cat_no].filter(Boolean).join(' '), r.year, 'Added ' + dayText(r.created_at)].filter(Boolean).join(' · '); }
-  function personalThumb(r) { var url = mediaUrl((r.label_keys || [])[0]); return url ? { src: url } : {}; }   // originals have no smaller copies
-  function PersonalCollection() {
-    var mobile = useIsMobile();
-    var st = useState(null), rows = st[0], setRows = st[1];
-    var er = useState(null), error = er[0], setError = er[1];
-    useEffect(function () {
-      sb.from('collection_records').select('*').order('created_at', { ascending: false }).then(function (res) {
-        if (res.error) setError(res.error.message); else setRows(res.data);
-      });
-    }, []);
-    if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not load the personal collection: ' + error);
-    if (!rows) return h('p', { className: 'body-medium' }, 'Loading…');
-    var empty = 'No records yet. Take photos → Personal collection adds them here.';
-    var list = mobile
-      ? h('ul', { className: 'admin-rows' }, rows.length ? rows.map(function (r) {
-          return h(Z.ListingRow, { key: r.id, href: '#personal/' + r.id, title: personalName(r), image: personalThumb(r), meta: personalMeta(r) });
-        }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
-      : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-personal body-small' },
-          h('thead', null, h('tr', null,
-            h('th', { className: 'thumb' }, h('span', { className: 'hm-visually-hidden' }, 'Photo')),
-            h('th', { className: 'name' }, 'Record'), h('th', null, 'Format'), h('th', null, 'Label'), h('th', null, 'Added'))),
-          h('tbody', null, rows.length ? rows.map(function (r) {
-            return h('tr', { key: r.id },
-              h('td', { className: 'thumb' }, h(Z.Thumbnail, personalThumb(r))),
-              h('td', { className: 'name' }, h('a', { href: '#personal/' + r.id }, personalName(r))),
-              h('td', null, r.format),
-              h('td', null, [r.label, r.cat_no].filter(Boolean).join(' ') || missingMark()),
-              h('td', null, dayText(r.created_at)));
-          }) : h('tr', null, h('td', { colSpan: 5 }, empty)))));
-    return h('div', { className: 'admin-section admin-listings' },
-      h('h1', { className: 'label-extra-large' }, 'Personal collection'),
-      h('div', { className: 'admin-toolbar admin-toolbar--support' },
-        h('p', { className: 'body-small' }, 'Records you keep, photographed for your archive. Never in the shop.'),
-        h(Z.Button, { hierarchy: 'secondary', href: '#photos' }, 'Take photos')),
-      list);
-  }
-  var PERSONAL_FIELDS = [['artist', 'Artist'], ['title', 'Title'], ['label', 'Label'], ['cat_no', 'Cat no'], ['year', 'Year']];
-  function PersonalRecord(props) {
-    var mobile = useIsMobile();
-    var st = useState(null), f = st[0], setF = st[1];
-    var row = useRef(null);
-    var er = useState(null), error = er[0], setError = er[1];
-    var ms = useState(null), message = ms[0], setMessage = ms[1];
-    var sv = useState(false), saving = sv[0], setSaving = sv[1];
-    var cf = useState(false), confirm = cf[0], setConfirm = cf[1];
-    useEffect(function () {
-      sb.from('collection_records').select('*').eq('id', props.id).single().then(function (res) {
-        if (res.error) { setError(res.error.message); return; }
-        row.current = res.data; setF(res.data);
-      });
-    }, []);
-    if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not open this record: ' + error);
-    if (!f) return h('p', { className: 'body-medium' }, 'Loading…');
-    function set(patch) { setF(function (cur) { return Object.assign({}, cur, patch); }); }
-    async function save() {
-      setSaving(true); setMessage(null);
-      var patch = { format: f.format, notes: (f.notes || '').trim() };
-      PERSONAL_FIELDS.forEach(function (x) { patch[x[0]] = (f[x[0]] || '').trim(); });
-      var res = await sb.from('collection_records').update(patch).eq('id', props.id);
-      setSaving(false);
-      setMessage(res.error ? { error: true, text: 'Not saved: ' + res.error.message } : { error: false, text: 'Saved.' });
-    }
-    async function doDelete() {
-      setSaving(true);
-      var res = await sb.from('collection_records').delete().eq('id', props.id);
-      setSaving(false); setConfirm(false);
-      if (res.error) { setMessage({ error: true, text: 'Not deleted: ' + res.error.message }); return; }
-      toast('“' + personalName(row.current) + '” deleted.');
-      location.hash = '#personal';
-    }
-    // the photos: Label then Full of each side (A, B), each opens full size in a new tab (to save it)
-    var photos = [];
-    (f.label_keys || []).forEach(function (k, i) {
-      var side = i === 0 ? 'A' : 'B';
-      photos.push(['Label ' + side, k]);
-      if ((f.full_keys || [])[i]) photos.push(['Full ' + side, f.full_keys[i]]);
-    });
-    var main = h('div', { className: 'admin-main' },
-      h('h1', { className: 'label-extra-large' }, personalName(f)),
-      h('p', { className: 'body-small' }, 'Added ' + dayText(f.created_at) + '. Tap a photo to open it full size.'),
-      h('div', { className: 'admin-personal__photos' }, photos.map(function (p) {
-        return h(Z.CropPreview, { key: p[1], caption: p[0] },
-          h('a', { href: mediaUrl(p[1]), target: '_blank', rel: 'noopener' }, h('img', { src: mediaUrl(p[1]), alt: p[0] + ' of ' + personalName(f), loading: 'lazy' })));
-      })),
-      h(Z.Divider),
-      h('section', { className: 'admin-section' },
-        PERSONAL_FIELDS.map(function (x) {
-          return h('div', { key: x[0], className: 'admin-row' },
-            h(Z.Input, { className: 'span-8', id: 'personal-' + x[0], label: x[1], value: f[x[0]] || '', onChange: function (e) { var p = {}; p[x[0]] = e.target.value; set(p); } }));
-        }),
-        h('div', { className: 'admin-row' },
-          h(Z.Input, Object.assign({ className: 'span-4', id: 'personal-format', label: 'Format', variant: 'select', placeholder: '',
-            value: f.format, onChange: function (e) { set({ format: e.target.value }); } }), ['7"', '10"', '12"'].map(function (v) { return h('option', { key: v, value: v }, v); }))),
-        h('div', { className: 'admin-row' },
-          h(Z.Input, { className: 'span-8', id: 'personal-notes', variant: 'text-area', label: 'Notes', rows: 4, value: f.notes || '',
-            onChange: function (e) { set({ notes: e.target.value }); } }))));
-    var saveBtn = h(Z.Button, { key: 'save', hierarchy: 'primary', disabled: saving, onClick: save }, 'Save');
-    var delBtn = h(Z.Button, { key: 'delete', hierarchy: 'secondary', disabled: saving, onClick: function () { setConfirm(true); } }, 'Delete');
-    var statusLine = h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : '');
-    var side = h('aside', { className: 'admin-side' },
-      mobile ? null : h(Z.ActionPanel, null, saveBtn, delBtn),
-      h('p', { className: 'body-small' }, 'Only you see this record. It is never in the shop.'),
-      mobile ? null : statusLine);
-    var dialog = h(Z.Dialog, { open: !!confirm, busy: saving, title: 'Delete 1 record?', confirmLabel: 'Delete 1 record',
-      onCancel: function () { setConfirm(false); }, onConfirm: doDelete },
-      h('p', null, '“' + personalName(f) + '” and its photos are removed from your personal collection.'));
-    return h('div', { className: 'admin-page admin-page--attribute' }, main, side,
-      mobile ? h(Z.ActionBar, { status: statusLine }, saveBtn, delBtn) : null, dialog);
   }
 
   // ── Sign-in ───────────────────────────────────────────────────────────────
@@ -4104,7 +4027,7 @@
     function pickPeriod(v) { setPeriod(v); tabToUrl('#dashboard', v, 'month'); }
     useEffect(function () {
       Promise.all([
-        sb.from('listings').select('id,status,reserved_until,section,price_mode,price_cents,published_at,sold_at,condition_media,release:releases(format,lines:release_lines(position,artist))'),
+        sb.from('listings').select('id,status,reserved_until,section,price_mode,price_cents,published_at,sold_at,condition_media,release:releases(format,lines:release_lines(position,artist))').neq('section', 'personal'),
         sb.from('orders').select('id,status,created_at,shipping_cents,items:order_items(listing_id,price_cents)'),
         sb.from('admin_offers').select('id,state'),
         sb.from('listing_status_log').select('listing_id,changed_by,changed_at').eq('to_status', 'sold').order('changed_at', { ascending: true })
@@ -4190,8 +4113,9 @@
     else if (!isAdmin) body = h('p', { className: 'body-medium', role: 'alert' }, 'This account has no admin access.');
     else if (hash === '#new') body = h(ListingForm, { key: 'new-' + route.visit, initial: emptyForm() });
     else if (hash === '#photos' || hash === '#bargain') body = h(BargainCapture, { key: 'photos-' + route.visit });   // decisions 0203, 0220
-    else if (/^#personal\/[^/]+$/.test(hash)) body = h(PersonalRecord, { key: hash + route.visit, id: hash.split('/')[1] });   // decision 0220
-    else if (hash === '#personal') body = h(PersonalCollection, { key: 'personal-' + route.visit });
+    // decision 0221: the Personal collection = listings of section 'personal' (records open in Edit record, #edit-<id>)
+    else if (hash === '#new-personal') body = h(ListingForm, { key: 'new-personal-' + route.visit, initial: Object.assign(emptyForm(), { section: 'personal' }) });
+    else if (hash === '#personal') body = h(Listings, { key: 'personal-' + route.visit, personal: true });
     else if (/^#edit-/.test(hash)) body = h(EditLoader, { key: hash + route.visit, id: hash.slice(6) });
     else if (/^#attributes\/[a-z]+\/[^/]+$/.test(hash)) body = h(AttributeForm, { key: hash + route.visit, kind: hash.split('/')[1], id: hash.split('/')[2] });
     else if (/^#attributes/.test(hash)) body = h(Attributes, { key: 'attributes', kind: hash.split('/')[1] || 'artist' });
@@ -4220,7 +4144,7 @@
   function sectionOf(hash) {
     if (!hash || hash === '#' || /^#dashboard/.test(hash)) return 'dashboard';
     if (hash === '#bargain' || hash === '#photos') return 'photos';   // Take photos (0203, 0220): an action, no section lit
-    if (/^#personal/.test(hash)) return 'personal';
+    if (/^#personal/.test(hash) || hash === '#new-personal') return 'personal';
     if (/^#orders/.test(hash)) return 'orders';
     if (/^#offers/.test(hash)) return 'offers';
     if (/^#attributes/.test(hash)) return 'attributes';
