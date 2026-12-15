@@ -46,6 +46,7 @@ photos/<uuid>.webp     (foto del listing, la prima è la featured; lato lungo 16
 photos/<uuid>-w200.webp, -w400.webp, -w800.webp   (copie più piccole della stessa foto, decisione 0108)
 samples/<uuid>.mp3     (sample; lato e ordine stanno nel DB)
 originals/<uuid>.webp  (foto Full di admin → Take photo, 1600 px, 180 mm: tenute con lo SKU in listings.original_keys, mai mostrate; decisione 0200)
+                       (anche le foto Label e Full della Personal collection, admin → Take photos → Personal: collection_records.label_keys / full_keys, migrazione 0050, decisione 0220; archivio privato, mai letto dal negozio)
 originals/<uuid>.jpg   (scansioni intere dello Scanner, il file com'è, ~4252 px: stesso posto; decisione 0202)
 ```
 Chiavi casuali e immutabili (2026-11-10): l'upload avviene prima che il listing esista, e un file non viene mai sovrascritto (cache sicura).

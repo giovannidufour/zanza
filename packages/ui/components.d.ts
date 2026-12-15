@@ -1280,7 +1280,8 @@ export interface SideSwitchProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
   /** The chosen side, e.g. "A". */
   value: string;
   onChange?: (side: string) => void;
-  /** [value, label] pairs. @default [["A", "Label A"], ["B", "Label B"]] */
+  /** [value, label] pairs. @default [["A", "Label A"], ["B", "Label B"]]
+   *  Three pairs = Figma boolean `third option` on (decision 0220, Take photos: 7″ · 10″ · 12″). */
   sides?: [string, ReactNode][];
 }
 export declare function SideSwitch(props: SideSwitchProps): JSX.Element;
