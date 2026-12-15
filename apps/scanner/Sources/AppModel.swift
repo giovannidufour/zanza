@@ -27,7 +27,8 @@ final class AppModel: ObservableObject {
         let store = drafts.archive
         let ripsLabels = store.labels, ripsAudio = [store.mp3, store.wav]
         // Label A's name of each record (file-names.js runs here, on the main thread, cached)
-        let labelA: [(String, String)] = store.records.compactMap { r in store.names(r).flatMap { $0.images.first }.map { (r.id.uuidString, $0.name) } }
+        // 0225: Label A, else Label B (a record kept for side B only)
+        let labelA: [(String, [String])] = store.records.compactMap { r in store.names(r).map { (r.id.uuidString, Array($0.images.prefix(2).map(\.name))) } }
         let oldThumbs = disk.archiveThumbs, oldRips = disk.rips
         DispatchQueue.global(qos: .utility).async {
             let fm = FileManager.default
@@ -43,8 +44,8 @@ final class AppModel: ObservableObject {
                 }
             }
             let byBase = Dictionary(idx.rips.keys.map { (($0 as NSString).deletingPathExtension, $0) }, uniquingKeysWith: { a, _ in a })
-            for (id, name) in labelA {   // the row thumbnail, made again only when that file changed
-                guard let file = byBase[name] else { continue }
+            for (id, names) in labelA {   // the row thumbnail, made again only when that file changed
+                guard let file = names.lazy.compactMap({ byBase[$0] }).first else { continue }
                 if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t }
                 else if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
             }
@@ -420,10 +421,16 @@ final class AppModel: ObservableObject {
 
     func imageMedia(_ d: DraftSummary) -> Media {
         let roles = Set(drafts.scannedRoles(d))
-        let missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
+        var missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
         if roles.isEmpty { return Media(count: 0, state: .none, note: "No scans yet") }
+        // 0225: an Archive record may keep one side only: a label is missing only when that side has a clip
+        if let r = drafts.record(d.id), let n = drafts.archive.names(r) {
+            let assigned = Set(session.assignments.values.filter { $0.draftID == d.id }.map(\.name))
+            let sides = Set(n.clips.filter { assigned.contains($0.name) || disk.ripsExported.contains($0.name) }.map { $0.role.lowercased().first == "b" ? 2 : 1 })
+            missing = sides.subtracting(roles).sorted().map { $0 == 1 ? "Label A" : "Label B" }
+        }
         return Media(count: roles.count, state: missing.isEmpty ? .complete : .partial,
-                     note: missing.isEmpty ? "\(roles.count) scans, both labels" : "Missing: " + missing.joined(separator: ", "))
+                     note: missing.isEmpty ? "\(roles.count) scan\(roles.count == 1 ? "" : "s")" + (roles.isSuperset(of: [1, 2]) ? ", both labels" : "") : "Missing: " + missing.joined(separator: ", "))
     }
 
     func clipMedia(_ d: DraftSummary) -> Media {

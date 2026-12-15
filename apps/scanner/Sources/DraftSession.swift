@@ -33,7 +33,7 @@ final class DraftSession: ObservableObject {
     var cache: [String: Cached] = [:]
     /// what is at each position (same count as names)
     @Published var slots: [Slot] = []
-    @Published var target: Int?          // the first empty position: the next Scan fills it (rows are not selectable)
+    @Published var target: Int?          // the next Scan fills it: the first empty position, or the one clicked (0225)
     /// Lightbox (Figma 2441:24959): index of the scan shown large, nil = closed
     @Published var lightbox: Int?
 
@@ -530,6 +530,12 @@ final class DraftSession: ObservableObject {
 
     // MARK: Scan, reorder, delete
 
+    /// 0225 (Gio 2026-12-15): any empty position can be the next scan, e.g. Label B of a record kept for one side only
+    func pickTarget(_ i: Int) {
+        guard i < slots.count, !slots[i].scanned else { return }
+        target = i
+        app?.syncFileName()
+    }
     var targetName: String? { target.flatMap { $0 < names.count ? names[$0].name : nil } }
 
     func saved(_ thumb: CGImage) {
