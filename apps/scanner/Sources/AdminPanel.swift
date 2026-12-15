@@ -126,7 +126,7 @@ struct DraftResult: View {
             .frame(width: 40, height: 40).clipped()
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(kicker ?? "SKU \(draft.skuText) · Draft").labelStyle(10, color: Theme.textModerate)
+                    Text(kicker ?? "SKU \(draft.skuText) · \(draft.statusText)").labelStyle(10, color: Theme.textModerate)
                     Spacer()
                     pushButton
                 }
@@ -234,7 +234,7 @@ struct DraftDetail: View {
 
     func draftHead(_ d: DraftSummary) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("SKU \(d.skuText) · Draft").labelStyle(12, color: Theme.textModerate)
+            Text("SKU \(d.skuText) · \(d.statusText)").labelStyle(12, color: Theme.textModerate)
             Text(d.title).labelStyle(16).lineLimit(3).help(d.title)
         }
     }

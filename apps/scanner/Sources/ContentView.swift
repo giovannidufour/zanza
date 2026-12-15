@@ -144,7 +144,7 @@ struct DraftHead: View {
             let rec = drafts.record(d.id)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(rec?.kicker ?? "SKU \(d.skuText) · Draft").labelStyle(12, color: Theme.textModerate)
+                    Text(rec?.kicker ?? "SKU \(d.skuText) · \(d.statusText)").labelStyle(12, color: Theme.textModerate)
                     Text(d.title).labelStyle(16).lineLimit(3).help(d.title)
                 }
                 Spacer(minLength: 8)

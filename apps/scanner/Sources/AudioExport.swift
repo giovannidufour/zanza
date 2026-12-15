@@ -24,6 +24,8 @@ enum AudioExport {
 
     struct Tags {
         var title = "", artist = "", album = "", albumArtist = "", label = "", year = "", genre = "", track = "", comment = ""
+        /// 0226: what was done to the volume, in a TXXX frame "HIGHMUZIK level" (Gio: a note in the file itself)
+        var level = ""
         var cover: Data?   // JPEG
     }
 
@@ -53,7 +55,11 @@ enum AudioExport {
         let count = AVAudioFrameCount(max(0, stop - file.framePosition))
         guard let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: max(count, 1)) else { throw ScanError.message("Out of memory") }
         try file.read(into: buf, frameCount: count)
-        let gain = boost(buf)
+        // 0226: a source that already carries our level note (an exported file used again) is never boosted twice
+        let marked = levelNote(of: source)
+        let gain: Float = marked == nil ? boost(buf) : 1
+        var tags = tags
+        tags.level = marked ?? String(format: "+%.1f dB plain gain, peak max -2 dBFS (0157)", 20 * log10(Double(gain)))
         let tag = id3(tags)
         try FileManager.default.createDirectory(at: mp3Folder, withIntermediateDirectories: true)
         if let wavFolder {   // optional (Gio: not always an archive / DJ copy)
@@ -89,13 +95,39 @@ enum AudioExport {
         let tmpOut = tmpIn.deletingPathExtension().appendingPathExtension("mp3")
         defer { try? FileManager.default.removeItem(at: tmpIn); try? FileManager.default.removeItem(at: tmpOut) }
         if web { try WebLevel.apply(buf) }
-        try wavData(buf, bits: 16, rate: Int(rate), gain: web ? 1 : boost(buf), id3: nil).write(to: tmpIn)
+        let marked = levelNote(of: source)
+        let gain: Float = web || marked != nil ? 1 : boost(buf)
+        try wavData(buf, bits: 16, rate: Int(rate), gain: gain, id3: nil).write(to: tmpIn)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: lame)
         p.arguments = ["--quiet", "-b", "\(kbps)", "--cbr", "--resample", "44.1", tmpIn.path, tmpOut.path]
         try p.run(); p.waitUntilExit()
         guard p.terminationStatus == 0 else { throw ScanError.message("LAME could not make the MP3") }
-        return try Data(contentsOf: tmpOut)
+        // 0226: the level note only (the admin keeps the record's own data)
+        var t = Tags()
+        t.level = web ? "web level -11 LUFS, limiter at -2 dBFS (0192)" + (marked.map { "; source: " + $0 } ?? "")
+                      : (marked ?? String(format: "+%.1f dB plain gain, peak max -2 dBFS (0157)", 20 * log10(Double(gain))))
+        return id3(t) + (try Data(contentsOf: tmpOut))
+    }
+
+    /// 0226: the "HIGHMUZIK level" note of a file we wrote (ID3 at the start of an MP3, "id3 " chunk at the end of a
+    /// WAV), or nil: only the first and last 256 KB are read
+    static let levelKey = "HIGHMUZIK level"
+    static func levelNote(of url: URL) -> String? {
+        guard let h = try? FileHandle(forReadingFrom: url) else { return nil }
+        defer { try? h.close() }
+        let size = (try? h.seekToEnd()) ?? 0
+        var chunks: [Data] = []
+        try? h.seek(toOffset: 0); if let d = try? h.read(upToCount: 262_144) { chunks.append(d) }
+        if size > 262_144 { try? h.seek(toOffset: size - 262_144); if let d = try? h.read(upToCount: 262_144) { chunks.append(d) } }
+        let key = Data(levelKey.utf8) + Data([0])
+        for d in chunks {
+            guard let r = d.range(of: key) else { continue }
+            let rest = d[r.upperBound...]
+            let end = rest.firstIndex(where: { $0 == 0 }) ?? min(rest.endIndex, rest.startIndex + 200)
+            return String(data: d[r.upperBound..<end], encoding: .utf8)
+        }
+        return nil
     }
 
     /// WebP for the admin (0108): long side `long` (or exact `width`), quality 0.86, through Homebrew cwebp
@@ -183,6 +215,7 @@ enum AudioExport {
         for f in [text("TIT2", t.title), text("TPE1", t.artist), text("TALB", t.album), text("TPE2", t.albumArtist), text("TPUB", t.label),
                   text("TDRC", t.year), text("TCON", t.genre), text("TRCK", t.track)].compactMap({ $0 }) { frames += f }
         if !t.comment.isEmpty { frames += frame("COMM", Data([3]) + Data("eng".utf8) + Data([0]) + Data(t.comment.utf8)) }
+        if !t.level.isEmpty { frames += frame("TXXX", Data([3]) + Data(levelKey.utf8) + Data([0]) + Data(t.level.utf8) + Data([0])) }   // 0226 (ends with 0: read back by levelNote)
         if let jpg = t.cover {   // front cover
             frames += frame("APIC", Data([3]) + Data("image/jpeg".utf8) + Data([0, 3, 0]) + jpg)
         }

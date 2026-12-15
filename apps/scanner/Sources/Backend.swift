@@ -17,6 +17,11 @@ struct DraftSummary: Codable, Identifiable, Equatable {
     let title: String
     let cat_no: String?
     let photo_key: String?
+    /// 0227: draft, available or reserved (scan-targets lists live listings too); nil = a draft (older function, Archive)
+    var status: String? = nil
+    /// "Draft", "Live" or "Reserved"
+    var statusText: String { status == "available" ? "Live" : status == "reserved" ? "Reserved" : "Draft" }
+    var isLive: Bool { status == "available" || status == "reserved" }
     var skuText: String { sku.map { String(format: "%05d", $0) } ?? "" }
     var photoURL: URL? {
         guard let k = photo_key, !Config.mediaBaseURL.isEmpty else { return nil }
