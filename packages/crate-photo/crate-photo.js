@@ -257,20 +257,62 @@
   }
 
   // straighten the sheet at 2 px/mm (±105 × ±114 mm, inside the markers) and find the vinyl there
-  // (v3: `box` = [x0, y0, x1, y1] mm and `ppm` px per mm: the plane above the strip, the record may run off the sheet)
-  function findRecordOnSheet(sd, sheetToPx, box, ppm) {
+  // (v3: `box` = [x0, y0, x1, y1] mm and `ppm` px per mm: the plane above the strip, the record may run off the sheet
+  // and off the photo. `cut`: the parts of the box outside the photo are painted as paper, not stretched from the
+  // photo's edge, so a record cut by the frame stays a disc of its own (Gio 2026-12-15: a 10" wider than the photo
+  // came out as a grey square); its circle is then fitted on the outline points that lie inside the photo.)
+  function findRecordOnSheet(sd, sheetToPx, box, ppm, cut) {
     box = box || [-105, -114, 105, 114]; ppm = ppm || 2;
     var W = Math.round((box[2] - box[0]) * ppm), H = Math.round((box[3] - box[1]) * ppm);
-    var d = new Uint8ClampedArray(W * H * 4), lum = new Uint8Array(W * H);
-    for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+    var d = new Uint8ClampedArray(W * H * 4), lum = new Uint8Array(W * H), out = new Uint8Array(W * H), x, y;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++) {
       var q = sheetToPx(box[0] + (x + 0.5) / ppm, box[1] + (y + 0.5) / ppm);
+      if (cut && !(q[0] >= 0 && q[1] >= 0 && q[0] < sd.width && q[1] < sd.height)) { out[y * W + x] = 1; continue; }
       var X = Math.min(sd.width - 1, Math.max(0, q[0] | 0)), Y = Math.min(sd.height - 1, Math.max(0, q[1] | 0));
       var i = (Y * sd.width + X) * 4, o = (y * W + x) * 4;
       d[o] = sd.data[i]; d[o + 1] = sd.data[i + 1]; d[o + 2] = sd.data[i + 2]; d[o + 3] = 255;
       lum[y * W + x] = lumAt(d, o) | 0;
     }
+    if (cut) {   // paper = the 90th percentile of what the photo shows
+      var seen = []; for (var p = 0; p < W * H; p += 7) if (!out[p]) seen.push(lum[p]);
+      seen.sort(function (a, b) { return a - b; });
+      var paper = seen.length ? seen[Math.floor(seen.length * 0.9)] : 230;
+      for (p = 0; p < W * H; p++) if (out[p]) { var o2 = p * 4; d[o2] = d[o2 + 1] = d[o2 + 2] = paper; d[o2 + 3] = 255; lum[p] = paper; }
+    }
     var f = detectEllipse({ width: W, height: H, data: d, lum: lum, thr: otsu(lum) });
-    return f ? { x: box[0] + (f.cx + 0.5) / ppm, y: box[1] + (f.cy + 0.5) / ppm, r: (f.a + f.b) / 2 / ppm } : null;
+    if (!f) return null;
+    var c = { x: f.cx + 0.5, y: f.cy + 0.5, r: (f.a + f.b) / 2 };
+    if (cut) c = fitOutline(lum, out, W, H, c) || c;
+    return { x: box[0] + c.x / ppm, y: box[1] + c.y / ppm, r: c.r / ppm };
+  }
+  // the record's circle from its outline: along 240 rays from the centre, the step from dark (record) to light
+  // (paper) near the radius; rays that meet the photo's edge first are left out; least-squares circle (Kåsa), twice
+  function fitOutline(lum, out, W, H, c) {
+    for (var it = 0; it < 2; it++) {
+      var pts = [], inner = 0, outer = 0, n = 0;
+      for (var t = 0; t < 240; t++) {
+        var ca = Math.cos(t * Math.PI / 120), sa = Math.sin(t * Math.PI / 120), prev = null, hit = null, blocked = false;
+        for (var r = c.r * 0.75; r <= c.r * 1.25; r += 0.5) {
+          var X = Math.round(c.x + ca * r), Y = Math.round(c.y + sa * r);
+          if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1 || out[Y * W + X]) { blocked = true; break; }
+          var v = lum[Y * W + X];
+          if (prev !== null && !hit && v - prev > 25) hit = [c.x + ca * (r - 0.25), c.y + sa * (r - 0.25)];
+          prev = v;
+        }
+        if (hit && !blocked) pts.push(hit);
+      }
+      if (pts.length < 40) return null;   // too little outline in the photo: keep the blob's own circle
+      // Kåsa: x² + y² + D x + E y + F = 0
+      var A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], b = [0, 0, 0];
+      pts.forEach(function (p) {
+        var row = [p[0], p[1], 1], z = -(p[0] * p[0] + p[1] * p[1]);
+        for (var i = 0; i < 3; i++) { for (var j = 0; j < 3; j++) A[i][j] += row[i] * row[j]; b[i] += row[i] * z; }
+      });
+      var s = solve(A, b), cx = -s[0] / 2, cy = -s[1] / 2, rr = Math.sqrt(Math.max(0, cx * cx + cy * cy - s[2]));
+      if (!(rr > 0) || Math.abs(rr - c.r) > c.r * 0.3) return null;
+      c = { x: cx, y: cy, r: rr };
+    }
+    return c;
   }
 
   // Hough circle search for the hole within ±10 mm of the outline centre, on a straightened patch at 8 px/mm,
@@ -389,7 +431,7 @@
         var Hs = homography(STRIP, strip);
         var stripToPx = function (x, y) { return applyH(Hs, x, y); };
         // the plane above the strip at 1 px/mm: room for a 12" anywhere above it, also off the sheet
-        var found = findRecordOnSheet(sd, stripToPx, [-330, -420, 330, STRIP_TOP - 4], 1);
+        var found = findRecordOnSheet(sd, stripToPx, [-330, -420, 330, STRIP_TOP - 4], 1, true);
         if (!found || !plausible(found.r)) return null;
         // the crops' "up" = the photo's up: turn the sheet's axes by the quarter turn closest to the photo's
         var p0 = stripToPx(found.x, found.y), p1 = stripToPx(found.x + 10, found.y);
@@ -430,8 +472,12 @@
     if (!got) return null;
     var toPx = got.toPx, hole = findHole(sd, toPx);
     if (hole) { var base = toPx; toPx = function (x, y) { return base(x + hole.x, y + hole.y); }; }
-    var a = toPx(-10, 0), b = toPx(10, 0);
-    return { toPx: toPx, sheet: got.sheet, hole: hole ? { r: hole.r } : null, offCentre: got.offCentre,
+    var a = toPx(-10, 0), b = toPx(10, 0), cut = false;
+    for (var e = 0; e < 32; e++) {   // the record's edge leaves the photo: the Full crop shows grey there
+      var q = toPx(fmt.r * Math.cos(e * Math.PI / 16), fmt.r * Math.sin(e * Math.PI / 16));
+      if (q[0] < 0 || q[1] < 0 || q[0] >= sd.width || q[1] >= sd.height) cut = true;
+    }
+    return { toPx: toPx, sheet: got.sheet, hole: hole ? { r: hole.r } : null, offCentre: got.offCentre, cut: cut,
              pxPerMm: Math.hypot(b[0] - a[0], b[1] - a[1]) / 20,
              format: String(format || '7').replace(/["″]/g, ''), fullMm: fmt.full, labelMm: fmt.label, recordR: fmt.r, measured: got.measured };
   }
@@ -629,6 +675,7 @@
     if (an.offCentre) out.push({ state: 'warning', text: an.offCentre === 'strip' ? 'Record too close to the strip: the strip shows in Full'
                                                        : an.offCentre === 'vertical' ? 'Record too far up or down on the sheet: a marker shows in Full'
                                                                                       : 'Record too far to the side: the sheet edge shows in Full' });
+    if (an.cut) out.push({ state: 'warning', text: 'Record runs off the photo: Full is incomplete (the Label is fine)' });
     // the sheet measures the record: a size far from the chosen one is probably the wrong format (or the label alone)
     if (an.measured && an.recordR && Math.abs(an.measured / 2 - an.recordR) > an.recordR * 0.12)
       out.push({ state: 'warning', text: 'Record measures Ø ' + Math.round(an.measured) + ' mm: is the format right (' + an.format + '″)?' });
