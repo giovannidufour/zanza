@@ -2,9 +2,12 @@
    two Scanner-style crops (decision 0153), both centred on the spindle hole:
      Full  180 mm square   → kept with the SKU, not shown in the shop (listings.original_keys, migration 0045)
      Label 96.52 mm (3.8") → photo 1 (Label A) or 2 (Label B) of the listing
+   Any size since decision 0220 (7", 10", 12": FORMATS; Personal collection and Bargain crate): the Full crop follows
+   the record, the Label stays 3.8".
    Steps (all automatic):
-     1. perspective: the 4 black squares of the optional A4 sheet (crate-photo-sheet-7in.pdf) → exact homography;
-        no sheet → the record outline (an ellipse) is made a circle
+     1. perspective: the 4 black squares of the optional sheet → exact homography. Sheet v3 (photo-sheet-v3-any-size.pdf,
+        0220): all in one strip at the bottom of an A4, the record above it, also off the sheet; sheet v2
+        (crate-photo-sheet-7in-v2.pdf, 0200): markers around a 7". No sheet → the record outline is made a circle
      2. centre: the spindle hole (7.24 mm, or 38.2 mm for a large-hole 7"), else the record outline
      3. light: a plane per channel fitted on the paper around the record is divided out (paper → 240)
      4. the Scanner look: an affine colour transform per camera (live | phone) + softening for the phone camera
@@ -22,6 +25,20 @@
   var MARKERS = [[-80, -120], [80, -120], [80, 120], [-80, 120]];
   var RECORD_R = 87.5;                     // 7" record radius (175 mm)
   var FULL_MM = 180, LABEL_MM = 96.52;     // decision 0153
+  /* record sizes (decision 0220, Gio 2026-12-15: 10" acetates and 12" for the Personal collection). r = the record's
+     radius in mm (used only without a sheet, to give the outline its size), full = the Full crop (record + a few mm),
+     label = the Label crop (3.8" for every size until Gio says otherwise). */
+  var FORMATS = {
+    '7':  { r: 87.5, full: 180, label: 96.52 },
+    '10': { r: 127,  full: 260, label: 96.52 },
+    '12': { r: 151,  full: 310, label: 96.52 }
+  };
+  function formatOf(f) { return FORMATS[String(f || '7').replace(/["″]/g, '')] || FORMATS['7']; }
+  /* sheet v3 (photo-sheet-v3-any-size.pdf, prototypes/crate-camera/sheet-v3.html, decision 0220): A4 portrait, every
+     reference in one strip at the bottom; the record lies above it and may run off the sheet. Marker centres (mm from
+     the sheet centre, y down), clockwise; the grey scale between the two rows, black → paper, left → right. */
+  var STRIP = [[-92, 108], [92, 108], [92, 136], [-92, 136]];
+  var STRIP_GREYS = [-50, -30, -10, 10, 30, 50], STRIP_GREY_Y = 122, STRIP_TOP = 104;   // nothing printed above y 104
   var OUT = 1600;                          // px, as every listing photo (backend.md → Storage)
   var PAPER = 240;                         // the paper ends up this white in every photo
 
@@ -171,31 +188,89 @@
     // the sheet is portrait (160 × 240 mm between markers): if the photo shows it sideways, turn the order
     function dist(a, b) { return Math.hypot(a.cx - b.cx, a.cy - b.cy); }
     if (dist(quad[0], quad[1]) > dist(quad[1], quad[2])) quad = [quad[3], quad[0], quad[1], quad[2]];
-    // refine each centre on the full photo: centroid of the dark pixels in its box
-    var k = sd.width / W, D = sd.data, SW = sd.width;
-    return quad.map(function (c) {
-      var pad = (c.x1 - c.x0 + 1) * 0.4;
-      var X0 = Math.max(0, Math.floor((c.x0 - pad) * k)), X1 = Math.min(SW - 1, Math.ceil((c.x1 + 1 + pad) * k));
-      var Y0 = Math.max(0, Math.floor((c.y0 - pad) * k)), Y1 = Math.min(sd.height - 1, Math.ceil((c.y1 + 1 + pad) * k));
-      var n = 0, sx = 0, sy = 0;
-      for (var y = Y0; y <= Y1; y++) for (var x = X0; x <= X1; x++) if (lumAt(D, (y * SW + x) * 4) <= thr) { n++; sx += x; sy += y; }
-      return n ? [sx / n + 0.5, sy / n + 0.5] : [(c.cx + 0.5) * k, (c.cy + 0.5) * k];
-    });
+    var k = sd.width / W;
+    return quad.map(function (c) { return refineMarker(c, sd, k, thr); });
+  }
+
+  /* sheet v3: the strip's 4 markers. Every set of 4 compact dark squares is tried; a set is kept when it is a long,
+     thin convex quad whose short side is ~4 markers and long side ~26 markers, and when the 6 grey patches between
+     its rows read black → paper in order (that also tells which way round the strip is: the wrong way reads paper →
+     black). The best grey ramp wins. Returns the 4 marker centres in the order of STRIP, or null. */
+  function findStrip(s, sd) {
+    var W = s.width, H = s.height, lum = s.lum, thr = s.thr, N = W * H;
+    var dark = new Uint8Array(N); for (var p = 0; p < N; p++) dark[p] = lum[p] <= thr ? 1 : 0;
+    var cand = components(dark, W, H, Math.max(12, N * 0.00008)).filter(function (c) {
+      if (c.edge || c.n > N * 0.01) return false;
+      var w = c.x1 - c.x0 + 1, h = c.y1 - c.y0 + 1;
+      return w >= 4 && h >= 4 && w / h > 0.5 && w / h < 2 && c.n / (w * h) > 0.7;
+    }).sort(function (a, b) { return b.n - a.n; }).slice(0, 30);
+    if (cand.length < 4) return null;
+    var k = sd.width / W, best = null;
+    function dist(a, b) { return Math.hypot(a.cx - b.cx, a.cy - b.cy); }
+    function greyRamp(pts) {
+      var Hm = homography(STRIP, pts), v = [];
+      for (var g = 0; g < STRIP_GREYS.length; g++) {
+        var sum = 0, n = 0;
+        for (var dy = -2; dy <= 2; dy++) for (var dx = -6; dx <= 6; dx += 2) {
+          var q = applyH(Hm, STRIP_GREYS[g] + dx, STRIP_GREY_Y + dy), X = q[0] | 0, Y = q[1] | 0;
+          if (X < 0 || Y < 0 || X >= sd.width || Y >= sd.height) return -1;
+          sum += lumAt(sd.data, (Y * sd.width + X) * 4); n++;
+        }
+        v.push(sum / n);
+      }
+      var step = Infinity; for (g = 1; g < v.length; g++) step = Math.min(step, v[g] - v[g - 1]);
+      return v[v.length - 1] - v[0] > 60 ? step : -1;
+    }
+    for (var a = 0; a < cand.length; a++) for (var b = a + 1; b < cand.length; b++)
+    for (var c = b + 1; c < cand.length; c++) for (var d = c + 1; d < cand.length; d++) {
+      var q4 = [cand[a], cand[b], cand[c], cand[d]];
+      var ns = q4.map(function (o) { return o.n; }), nMin = Math.min.apply(null, ns), nMax = Math.max.apply(null, ns);
+      if (nMin < nMax * 0.35) continue;
+      var mx = (q4[0].cx + q4[1].cx + q4[2].cx + q4[3].cx) / 4, my = (q4[0].cy + q4[1].cy + q4[2].cy + q4[3].cy) / 4;
+      q4.sort(function (u, v) { return Math.atan2(u.cy - my, u.cx - mx) - Math.atan2(v.cy - my, v.cx - mx); });   // clockwise (y down)
+      var convex = true;
+      for (var i = 0; i < 4 && convex; i++) {
+        var o0 = q4[i], o1 = q4[(i + 1) % 4], o2 = q4[(i + 2) % 4];
+        if ((o1.cx - o0.cx) * (o2.cy - o1.cy) - (o1.cy - o0.cy) * (o2.cx - o1.cx) <= 0) convex = false;
+      }
+      if (!convex) continue;
+      var side = Math.sqrt((nMin + nMax) / 2), s0 = dist(q4[0], q4[1]), s1 = dist(q4[1], q4[2]), s2 = dist(q4[2], q4[3]), s3 = dist(q4[3], q4[0]);
+      var long0 = s0 + s2 > s1 + s3, L = long0 ? (s0 + s2) / 2 : (s1 + s3) / 2, S = long0 ? (s1 + s3) / 2 : (s0 + s2) / 2;
+      if (S / side < 2.3 || S / side > 7 || L / side < 14 || L / side > 42 || L / S < 3 || L / S > 16) continue;
+      var pts = q4.map(function (o) { return refineMarker(o, sd, k, thr); });
+      var orders = long0 ? [[0, 1, 2, 3], [2, 3, 0, 1]] : [[1, 2, 3, 0], [3, 0, 1, 2]];
+      orders.forEach(function (ord) {
+        var o = ord.map(function (j) { return pts[j]; }), score = greyRamp(o);
+        if (score > 3 && (!best || score > best.score)) best = { score: score, pts: o };
+      });
+    }
+    return best ? best.pts : null;
+  }
+  // a marker's centre on the full photo: centroid of the dark pixels in its box
+  function refineMarker(c, sd, k, thr) {
+    var D = sd.data, SW = sd.width, pad = (c.x1 - c.x0 + 1) * 0.4;
+    var X0 = Math.max(0, Math.floor((c.x0 - pad) * k)), X1 = Math.min(SW - 1, Math.ceil((c.x1 + 1 + pad) * k));
+    var Y0 = Math.max(0, Math.floor((c.y0 - pad) * k)), Y1 = Math.min(sd.height - 1, Math.ceil((c.y1 + 1 + pad) * k));
+    var n = 0, sx = 0, sy = 0;
+    for (var y = Y0; y <= Y1; y++) for (var x = X0; x <= X1; x++) if (lumAt(D, (y * SW + x) * 4) <= thr) { n++; sx += x; sy += y; }
+    return n ? [sx / n + 0.5, sy / n + 0.5] : [(c.cx + 0.5) * k, (c.cy + 0.5) * k];
   }
 
   // straighten the sheet at 2 px/mm (±105 × ±114 mm, inside the markers) and find the vinyl there
-  function findRecordOnSheet(sd, sheetToPx) {
-    var hx = 105, hy = 114, W = hx * 4, H = hy * 4;
+  // (v3: `box` = [x0, y0, x1, y1] mm and `ppm` px per mm: the plane above the strip, the record may run off the sheet)
+  function findRecordOnSheet(sd, sheetToPx, box, ppm) {
+    box = box || [-105, -114, 105, 114]; ppm = ppm || 2;
+    var W = Math.round((box[2] - box[0]) * ppm), H = Math.round((box[3] - box[1]) * ppm);
     var d = new Uint8ClampedArray(W * H * 4), lum = new Uint8Array(W * H);
     for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
-      var q = sheetToPx(x / 2 - hx, y / 2 - hy);
+      var q = sheetToPx(box[0] + (x + 0.5) / ppm, box[1] + (y + 0.5) / ppm);
       var X = Math.min(sd.width - 1, Math.max(0, q[0] | 0)), Y = Math.min(sd.height - 1, Math.max(0, q[1] | 0));
       var i = (Y * sd.width + X) * 4, o = (y * W + x) * 4;
       d[o] = sd.data[i]; d[o + 1] = sd.data[i + 1]; d[o + 2] = sd.data[i + 2]; d[o + 3] = 255;
       lum[y * W + x] = lumAt(d, o) | 0;
     }
     var f = detectEllipse({ width: W, height: H, data: d, lum: lum, thr: otsu(lum) });
-    return f ? { x: f.cx / 2 - hx, y: f.cy / 2 - hy, r: (f.a + f.b) / 4 } : null;
+    return f ? { x: box[0] + (f.cx + 0.5) / ppm, y: box[1] + (f.cy + 0.5) / ppm, r: (f.a + f.b) / 2 / ppm } : null;
   }
 
   // Hough circle search for the hole within ±10 mm of the outline centre, on a straightened patch at 8 px/mm,
@@ -288,22 +363,44 @@
     return m.map(function (r, i) { return r[n] / r[i]; });
   }
 
-  /* ── analyse: one photo (ImageData-like) → where the record is ──────────────
+  /* ── analyse: one photo (ImageData-like) of a record of `format` ('7' default | '10' | '12', decision 0220) ──────
      Returns null when no record is found, else { toPx(x mm, y mm) → [px, py] centred on the hole (or the outline),
-     sheet: true|false, hole: { r mm } | null, offCentre: 'vertical'|'side'|null, pxPerMm }. */
-  function analyse(sd) {
-    var toPx = null, sheet = false, offCentre = null;
+     sheet: false | 'v2' | 'v3', hole: { r mm } | null, offCentre: 'vertical'|'side'|'strip'|null, pxPerMm, format,
+     fullMm, labelMm, measured: the record's diameter in mm when a sheet gives the scale (else null) }.
+     Order: sheet v3 (strip, any size) → sheet v2 (7" A4, markers around the record) → the record outline alone. */
+  function analyse(sd, format) {
+    var fmt = formatOf(format), toPx = null, sheet = false, offCentre = null, measured = null;
     var small = downscale(sd, 800);
-    var marks = findMarkers(small, sd);
-    if (marks) {
-      var H = homography(MARKERS, marks);
-      var sheetToPx = function (x, y) { return applyH(H, x, y); };
-      var det = findRecordOnSheet(sd, sheetToPx);
-      if (det) {
-        sheet = true;
-        toPx = function (x, y) { return sheetToPx(x + det.x, y + det.y); };
-        if (Math.abs(det.y) + FULL_MM / 2 > 116.5) offCentre = 'vertical';     // a marker falls inside the Full crop
-        else if (Math.abs(det.x) + FULL_MM / 2 > 105) offCentre = 'side';       // the sheet edge falls inside it
+    var strip = findStrip(small, sd);
+    if (strip) {
+      var Hs = homography(STRIP, strip);
+      var stripToPx = function (x, y) { return applyH(Hs, x, y); };
+      // the plane above the strip at 1 px/mm: room for a 12" anywhere above it, also off the sheet
+      var found = findRecordOnSheet(sd, stripToPx, [-330, -420, 330, STRIP_TOP - 4], 1);
+      if (found) {
+        sheet = 'v3'; measured = found.r * 2;
+        // the crops' "up" = the photo's up: turn the sheet's axes by the quarter turn closest to the photo's
+        var p0 = stripToPx(found.x, found.y), p1 = stripToPx(found.x + 10, found.y);
+        var q = Math.round(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) / (Math.PI / 2));
+        var co = Math.round(Math.cos(-q * Math.PI / 2)), si = Math.round(Math.sin(-q * Math.PI / 2));
+        toPx = function (x, y) { return stripToPx(found.x + x * co - y * si, found.y + x * si + y * co); };
+        // the Full crop (at 0°) must not reach the strip
+        var cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (c) { var u = c[0] * fmt.full / 2, v = c[1] * fmt.full / 2; return found.y + u * si + v * co; });
+        if (Math.max.apply(null, cs) > STRIP_TOP) offCentre = 'strip';
+      }
+    }
+    if (!toPx) {
+      var marks = findMarkers(small, sd);
+      if (marks) {
+        var H = homography(MARKERS, marks);
+        var sheetToPx = function (x, y) { return applyH(H, x, y); };
+        var det = findRecordOnSheet(sd, sheetToPx);
+        if (det) {
+          sheet = 'v2'; measured = det.r * 2;
+          toPx = function (x, y) { return sheetToPx(x + det.x, y + det.y); };
+          if (Math.abs(det.y) + fmt.full / 2 > 116.5) offCentre = 'vertical';     // a marker falls inside the Full crop
+          else if (Math.abs(det.x) + fmt.full / 2 > 105) offCentre = 'side';       // the sheet edge falls inside it
+        }
       }
     }
     if (!toPx) {
@@ -311,17 +408,18 @@
       var f = detectEllipse(s4);
       if (!f) return null;
       var k = sd.width / s4.width, cx = f.cx * k, cy = f.cy * k;
-      var sa = f.a * k / RECORD_R, sb = f.b * k / RECORD_R, co = Math.cos(f.theta), si = Math.sin(f.theta);
+      var sa = f.a * k / fmt.r, sb = f.b * k / fmt.r, c2 = Math.cos(f.theta), s2 = Math.sin(f.theta);
       toPx = function (x, y) {               // circle (mm) → ellipse (px)
-        var u = x * co + y * si, v = -x * si + y * co, U = u * sa, V = v * sb;
-        return [cx + U * co - V * si, cy + U * si + V * co];
+        var u = x * c2 + y * s2, v = -x * s2 + y * c2, U = u * sa, V = v * sb;
+        return [cx + U * c2 - V * s2, cy + U * s2 + V * c2];
       };
     }
     var hole = findHole(sd, toPx);
     if (hole) { var base = toPx; toPx = function (x, y) { return base(x + hole.x, y + hole.y); }; }
     var a = toPx(-10, 0), b = toPx(10, 0);
     return { toPx: toPx, sheet: sheet, hole: hole ? { r: hole.r } : null, offCentre: offCentre,
-             pxPerMm: Math.hypot(b[0] - a[0], b[1] - a[1]) / 20 };
+             pxPerMm: Math.hypot(b[0] - a[0], b[1] - a[1]) / 20,
+             format: String(format || '7').replace(/["″]/g, ''), fullMm: fmt.full, labelMm: fmt.label, recordR: fmt.r, measured: measured };
   }
 
   // a square crop of `mm` millimetres centred on the hole, turned by `angle` degrees (clockwise), bilinear
@@ -343,18 +441,19 @@
 
   // the paper around the record (outside 89 mm) on the Full crop, near the median brightness only (skips shadows,
   // the table): one plane per channel. null = no paper there (dark table): the light stays as shot.
-  function fitPaper(img) {
+  function fitPaper(img, fullMm, recordR, pct) {
+    fullMm = fullMm || FULL_MM; var edge = (recordR || RECORD_R) + 1.5;
     var S = img.width, d = img.data, samples = [];
-    function toMM(v) { return (v / S - 0.5) * FULL_MM; }
+    function toMM(v) { return (v / S - 0.5) * fullMm; }
     var step = Math.max(1, Math.round(S / 266));
     for (var y = 0; y < S; y += step) for (var x = 0; x < S; x += step) {
       var u = toMM(x), v = toMM(y);
-      if (u * u + v * v < 89 * 89) continue;
+      if (u * u + v * v < edge * edge) continue;
       var i = (y * S + x) * 4;
       samples.push([u, v, d[i], d[i + 1], d[i + 2]]);
     }
-    if (samples.length < 200) return null;
-    var Ls = samples.map(function (s) { return s[2] + s[3] + s[4]; }).sort(function (a, b) { return a - b; }), med = Ls[Ls.length >> 1];
+    if (samples.length < 200) return null;   // (a 10" / 12" Full has paper only in its corners: still ~5000 samples)
+    var Ls = samples.map(function (s) { return s[2] + s[3] + s[4]; }).sort(function (a, b) { return a - b; }), med = Ls[Math.floor(Ls.length * (pct || 0.5))];
     if (med < 3 * 110) return null;
     var A = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], bv = [[0, 0, 0], [0, 0, 0], [0, 0, 0]], n = 0;
     samples.forEach(function (s) {
@@ -490,14 +589,19 @@
   // then the Scanner look of the camera that took the photo (`camera`: 'live' default | 'phone' | 'none') and, with a
   // look, the hole's shadow softened and the hole toned like the Scanner's
   function render(sd, an, size, angle, camera) {
-    var full = crop(sd, an, FULL_MM, size, angle), label = crop(sd, an, LABEL_MM, size, angle);
-    var planes = fitPaper(full);
-    if (planes) { evenOut(full, FULL_MM, planes); evenOut(label, LABEL_MM, planes); }
+    var FM = an.fullMm || FULL_MM, LM = an.labelMm || LABEL_MM;
+    var full = crop(sd, an, FM, size, angle), label = crop(sd, an, LM, size, angle);
+    var planes = fitPaper(full, FM, an.recordR);
+    // a 10" / 12" overhangs the sheet: the Full's corners may be table. Then the paper is looked for in a wider square
+    // (Full + 120 mm, low resolution): the sheet between the record and the strip, and its sides
+    // (there the table may be most of the square: the paper is the brightest 15 %, so the reference is the 85th percentile)
+    if (!planes && FM > FULL_MM) planes = fitPaper(crop(sd, an, FM + 120, 360, angle), FM + 120, an.recordR, 0.85);
+    if (planes) { evenOut(full, FM, planes); evenOut(label, LM, planes); }
     var look = LOOK[camera || 'live'];
     if (look) {
       var a = an.toPx(-10, 0), b = an.toPx(10, 0), pxPerMm = Math.hypot(b[0] - a[0], b[1] - a[1]) / 20;
-      scannerLook(full, FULL_MM, look, pxPerMm); scannerLook(label, LABEL_MM, look, pxPerMm);
-      if (an.hole) { softenHole(full, FULL_MM, an.hole.r); softenHole(label, LABEL_MM, an.hole.r); }
+      scannerLook(full, FM, look, pxPerMm); scannerLook(label, LM, look, pxPerMm);
+      if (an.hole) { softenHole(full, FM, an.hole.r); softenHole(label, LM, an.hole.r); }
     }
     return { full: full, label: label, light: !!planes };
   }
@@ -507,24 +611,29 @@
     var out = [];
     out.push(an.sheet ? { state: 'done', text: 'Sheet found: tilt fixed exactly' }
                       : { state: 'warning', text: 'No sheet: tilt guessed from the record outline' });
-    if (an.offCentre) out.push({ state: 'warning', text: an.offCentre === 'vertical' ? 'Record too far up or down on the sheet: a marker shows in Full'
+    if (an.offCentre) out.push({ state: 'warning', text: an.offCentre === 'strip' ? 'Record too close to the strip: the strip shows in Full'
+                                                       : an.offCentre === 'vertical' ? 'Record too far up or down on the sheet: a marker shows in Full'
                                                                                       : 'Record too far to the side: the sheet edge shows in Full' });
+    // the sheet measures the record: a size far from the chosen one is probably the wrong format (or the label alone)
+    if (an.measured && an.recordR && Math.abs(an.measured / 2 - an.recordR) > an.recordR * 0.12)
+      out.push({ state: 'warning', text: 'Record measures Ø ' + Math.round(an.measured) + ' mm: is the format right (' + an.format + '″)?' });
     out.push(an.hole ? { state: 'done', text: 'Centred on the ' + (an.hole.r > 10 ? 'large' : 'small') + ' hole (Ø ' + (an.hole.r * 2).toFixed(1) + ' mm)' }
                      : { state: 'warning', text: 'Hole not found: centred on the record edge' });
     out.push(light ? { state: 'done', text: 'Light evened out on the paper' }
                    : { state: 'warning', text: 'No paper around the record: light as shot' });
-    var labelPx = Math.round(LABEL_MM * an.pxPerMm);
-    if (labelPx < OUT * 0.9) out.push({ state: 'warning', text: 'Label enlarged ' + Math.round(OUT / labelPx * 100 - 100) + ' %: shoot a little closer' });
+    // a 10" / 12" with the strip fills the frame: its label cannot be shot closer, only a much smaller one is flagged
+    var labelPx = Math.round((an.labelMm || LABEL_MM) * an.pxPerMm);
+    if (labelPx < OUT * (an.format && an.format !== '7' ? 0.6 : 0.9)) out.push({ state: 'warning', text: 'Label enlarged ' + Math.round(OUT / labelPx * 100 - 100) + ' %: shoot a little closer' });
     return out;
   }
 
   // the live status of the camera: are the sheet's 4 markers in this (small) frame?
-  function sheetIn(frame) { return !!findMarkers(downscale(frame, frame.width), frame); }
+  function sheetIn(frame) { var s = downscale(frame, frame.width); return !!(findStrip(s, frame) || findMarkers(s, frame)); }
 
   // the angle as the turn bar shows it: −180…+180, one decimal, sign
   function angleText(d) { var v = (((d % 360) + 540) % 360) - 180; v = Math.round(v * 10) / 10; return (v > 0 ? '+' : '') + v.toFixed(1) + '°'; }
 
-  return { FULL_MM: FULL_MM, LABEL_MM: LABEL_MM, OUT: OUT, MARKERS: MARKERS, RECORD_R: RECORD_R,
+  return { FULL_MM: FULL_MM, LABEL_MM: LABEL_MM, OUT: OUT, MARKERS: MARKERS, RECORD_R: RECORD_R, FORMATS: FORMATS, STRIP: STRIP,
            analyse: analyse, render: render, LOOK: LOOK, sheetIn: sheetIn, checks: checks, angleText: angleText,
-           _internal: { downscale: downscale, homography: homography, applyH: applyH, findHole: findHole, detectEllipse: detectEllipse } };
+           _internal: { findStrip: findStrip, downscale: downscale, homography: homography, applyH: applyH, findHole: findHole, detectEllipse: detectEllipse } };
 });

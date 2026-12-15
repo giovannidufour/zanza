@@ -302,5 +302,9 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-crate__crops { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .admin-crate__turn { touch-action: none; cursor: grab; }
 .admin-crate__turn:active { cursor: grabbing; }
-.admin-crate__checks, .admin-crate__keep { display: flex; flex-direction: column; gap: 8px; }
+.admin-crate__checks, .admin-crate__keep, .admin-crate__choose { display: flex; flex-direction: column; gap: 8px; }   /* choose: Take photos, 0220 */
 @media (--mobile) { .admin-crate > .hm-action-bar { margin: 0 -16px -16px; } }
+
+/* Personal collection (decision 0220): a record's photos, two per row */
+.admin-personal__photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }   /* as the crops of Take photos */
+.admin-personal__photos img { display: block; width: 100%; height: 100%; object-fit: cover; }

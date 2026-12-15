@@ -731,8 +731,19 @@
      a draft that already has its SKU, flagged Bargain crate (0201), line 1 "Untitled bargain", 7", For sale,
      Label A → photo 1, Label B → photo 2, both Fulls → original_keys (0045). Photos come from the phone's own camera
      (Open camera) or the library; no live viewer (0205). No toasts: the line above the slots and the note under them
-     say what happens (Gio 2026-11-27). */
+     say what happens (Gio 2026-11-27).
+     Take photos (decision 0220, Gio 2026-12-15; was Create bargain, #bargain still opens it): before a record, two
+     switches choose where it goes (Bargain crate | Personal collection) and its size (7″ | 10″ | 12″), both remembered
+     on the device. Personal collection = a private archive record (migration 0050), no listing: Labels and Fulls go
+     to originals/ (random keys, never read by the shop). The size sets the crops (packages/crate-photo FORMATS). */
   var BARGAIN_TITLE = 'Untitled bargain';
+  var PHOTO_DESTS = [['bargain', 'Bargain crate'], ['collection', 'Personal collection']];
+  var PHOTO_DEST_BUTTONS = [['bargain', 'Bargain crate'], ['collection', 'Personal']];   // short: both fit 343 (Figma)
+  var PHOTO_FORMATS = [['7', '7″'], ['10', '10″'], ['12', '12″']];
+  function storedChoice(key, list) {
+    try { var v = localStorage.getItem(key); return list.some(function (x) { return x[0] === v; }) ? v : list[0][0]; } catch (e) { return list[0][0]; }
+  }
+  function storeChoice(key, v) { try { localStorage.setItem(key, v); } catch (e) { /* private mode: not remembered */ } }
   var PREVIEW = 600;   // px of the check-screen canvases (the saved photos are CP.OUT = 1600)
   function BargainCapture() {
     var videoRef = useRef(null), fileRef = useRef(null), canvasRefs = { A: useRef(null), B: useRef(null) }, thumbRef = useRef(null);
@@ -748,14 +759,19 @@
     var ck = useState([]), checks = ck[0], setChecks = ck[1];
     var shotsRef = useRef(shots); shotsRef.current = shots;
     var queue = useRef(Promise.resolve());
+    var ds = useState(function () { return storedChoice('hm-photos-dest', PHOTO_DESTS); }), dest = ds[0], setDestState = ds[1];
+    var fm = useState(function () { return storedChoice('hm-photos-format', PHOTO_FORMATS); }), format = fm[0], setFormatState = fm[1];
+    function setDest(v) { setDestState(v); storeChoice('hm-photos-dest', v); }
+    function setFormat(v) { setFormatState(v); storeChoice('hm-photos-format', v); }
+    var formatRef = useRef(format); formatRef.current = format;
 
     function nextStep(s) { return !s.A ? 'A' : !s.B ? 'B' : 'review'; }
     function process(pixels, camera) {   // camera: 'phone' (Open camera, From library): its colour fix
       setWorking(true);
       setTimeout(function () {    // let "Working…" paint first: the analysis takes a second or two on a phone
-        var a = CP.analyse(pixels);
+        var a = CP.analyse(pixels, formatRef.current);
         setWorking(false);
-        if (!a) { cam.flash('Record not found: lay it on the sheet'); return; }
+        if (!a) { cam.flash('Record not found: lay it above the sheet\u2019s strip'); return; }
         var s = Object.assign({}, shotsRef.current); s[step] = { sd: pixels, an: a, angle: 0, camera: camera };
         setShots(s); setStep(nextStep(s));
       }, 30);
@@ -822,7 +838,19 @@
     }
 
     // Save & next: the photos are made now (1600), the uploads and the draft run in the background, one record at a time
-    async function saveRecord(no, made) {
+    async function saveRecord(no, made, where, size) {
+      if (where === 'collection') {   // Personal collection (0220): private archive record, no listing, no SKU
+        var labels = [], fulls = [];
+        for (var j = 0; j < made.length; j++) {
+          var c = made[j];
+          if (!c.labelKey) c.labelKey = await upload('original', c.label, null);
+          if (!c.fullKey) c.fullKey = await upload('original', c.full, null);
+          labels.push(c.labelKey); fulls.push(c.fullKey);
+        }
+        var ins = await sb.from('collection_records').insert({ format: size + '"', label_keys: labels, full_keys: fulls }).select('id').single();
+        if (ins.error) throw new Error(ins.error.message);
+        return { collection: true };
+      }
       var keys = [], originals = [];
       for (var i = 0; i < made.length; i++) {
         var m = made[i];   // keys kept on the record: a retry uploads only what is missing
@@ -831,7 +859,7 @@
         keys.push(m.labelKey); originals.push(m.fullKey);
       }
       var f = emptyForm();
-      f.lines[0].title = BARGAIN_TITLE; f.format = '7"'; f.section = 'sale';
+      f.lines[0].title = BARGAIN_TITLE; f.format = size + '"'; f.section = 'sale';
       f.images = keys.map(function (k) { return { key: k }; });
       var res = await sb.rpc('admin_save_listing', { payload: payloadOf(f, 'draft') });
       if (res.error) throw new Error(res.error.message);
@@ -839,7 +867,7 @@
       return { sku: res.data.sku, flagError: up.error ? up.error.message : null };
     }
     async function saveAndNext() {
-      var no = recordNo, s = shotsRef.current, made = [];
+      var no = recordNo, s = shotsRef.current, made = [], where = dest, size = format;
       setWorking(true);
       await new Promise(function (r) { setTimeout(r, 30); });
       try {
@@ -858,8 +886,8 @@
       queue.current = queue.current.then(async function () {
         for (var attempt = 1; ; attempt++) {
           try {
-            var out = await saveRecord(no, made);
-            setNote(out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + ', but not flagged Bargain crate: ' + out.flagError
+            var out = await saveRecord(no, made, where, size);
+            setNote(out.collection ? 'Record ' + no + ' saved · in Personal collection' : out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + ', but not flagged Bargain crate: ' + out.flagError
               : 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Drafts');
             return;
           } catch (e) {
@@ -879,7 +907,12 @@
         'aria-label': v && v !== 'skip' ? 'Label ' + side + ' taken: retake it' : undefined },
         side === 'A' && state === 'taken' ? h('canvas', { ref: thumbRef }) : null);
     }
-    var head = h(Z.CratePhotoHead, { title: 'Create bargain', listing: 'Record ' + recordNo + ' · 7″ · ' + (review ? 'check and save' : 'side ' + step) });
+    var destName = PHOTO_DESTS.filter(function (x) { return x[0] === dest; })[0][1];
+    var head = h(Z.CratePhotoHead, { title: 'Take photos', listing: 'Record ' + recordNo + ' · ' + destName + ' · ' + format + '″ · ' + (review ? 'check and save' : 'side ' + step) });
+    // where the record goes and its size: chosen before a record starts (the size sets the crops of both sides)
+    var choose = !review && !shots.A && !working ? h('div', { className: 'admin-crate__choose' },
+      h(Z.SideSwitch, { sides: PHOTO_DEST_BUTTONS, value: dest, onChange: setDest, 'aria-label': 'Where the record goes' }),
+      h(Z.SideSwitch, { sides: PHOTO_FORMATS, value: format, onChange: setFormat, 'aria-label': 'Record size' })) : null;
     var body = review
       ? h(React.Fragment, null,
           h('div', { className: 'admin-crate__crops' }, ['A', 'B'].map(function (side) {
@@ -902,7 +935,7 @@
            ? h(Z.Button, { key: 'skip', hierarchy: 'secondary', disabled: working, onClick: noSideB }, 'No side B')
            : h(Z.Button, { key: 'library', hierarchy: 'secondary', disabled: working, onClick: function () { fileRef.current.click(); } }, 'From library')];
     return h('div', { className: 'admin-crate' },
-      h('div', { className: 'admin-crate__body' }, head, body),
+      h('div', { className: 'admin-crate__body' }, head, choose, body),
       h('input', { ref: fileRef, type: 'file', accept: 'image/*', hidden: true, tabIndex: -1, onChange: fromLibrary }),
       h('input', { ref: nativeRef, type: 'file', accept: 'image/*', capture: 'environment', hidden: true, tabIndex: -1, onChange: fromLibrary }),
       h(Z.ActionBar, null, actions));
@@ -3097,6 +3130,122 @@
       mobile ? h(Z.ActionBar, { status: statusLine }, saveBtn, otherBtn) : null, dialog);
   }
 
+  /* ── Personal collection (decision 0220, migration 0050; Figma BACKEND → Crate photo → Personal collection screens) ──
+     Records Gio keeps (e.g. 10" acetates that do not go in the Scanner), photographed with Take photos → Personal
+     collection: his archive, never a listing, never read by the shop. The list shows the newest first; a record
+     opens its photos (Label and Full of each side, full size in a new tab to save them) and a few plain fields. */
+  function personalName(r) { return [r.artist, r.title].map(function (x) { return (x || '').trim(); }).filter(Boolean).join(' – ') || 'Untitled record'; }
+  function personalMeta(r) { return [r.format, [r.label, r.cat_no].filter(Boolean).join(' '), r.year, 'Added ' + dayText(r.created_at)].filter(Boolean).join(' · '); }
+  function personalThumb(r) { var url = mediaUrl((r.label_keys || [])[0]); return url ? { src: url } : {}; }   // originals have no smaller copies
+  function PersonalCollection() {
+    var mobile = useIsMobile();
+    var st = useState(null), rows = st[0], setRows = st[1];
+    var er = useState(null), error = er[0], setError = er[1];
+    useEffect(function () {
+      sb.from('collection_records').select('*').order('created_at', { ascending: false }).then(function (res) {
+        if (res.error) setError(res.error.message); else setRows(res.data);
+      });
+    }, []);
+    if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not load the personal collection: ' + error);
+    if (!rows) return h('p', { className: 'body-medium' }, 'Loading…');
+    var empty = 'No records yet. Take photos → Personal collection adds them here.';
+    var list = mobile
+      ? h('ul', { className: 'admin-rows' }, rows.length ? rows.map(function (r) {
+          return h(Z.ListingRow, { key: r.id, href: '#personal/' + r.id, title: personalName(r), image: personalThumb(r), meta: personalMeta(r) });
+        }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
+      : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-personal body-small' },
+          h('thead', null, h('tr', null,
+            h('th', { className: 'thumb' }, h('span', { className: 'hm-visually-hidden' }, 'Photo')),
+            h('th', { className: 'name' }, 'Record'), h('th', null, 'Format'), h('th', null, 'Label'), h('th', null, 'Added'))),
+          h('tbody', null, rows.length ? rows.map(function (r) {
+            return h('tr', { key: r.id },
+              h('td', { className: 'thumb' }, h(Z.Thumbnail, personalThumb(r))),
+              h('td', { className: 'name' }, h('a', { href: '#personal/' + r.id }, personalName(r))),
+              h('td', null, r.format),
+              h('td', null, [r.label, r.cat_no].filter(Boolean).join(' ') || missingMark()),
+              h('td', null, dayText(r.created_at)));
+          }) : h('tr', null, h('td', { colSpan: 5 }, empty)))));
+    return h('div', { className: 'admin-section admin-listings' },
+      h('h1', { className: 'label-extra-large' }, 'Personal collection'),
+      h('div', { className: 'admin-toolbar admin-toolbar--support' },
+        h('p', { className: 'body-small' }, 'Records you keep, photographed for your archive. Never in the shop.'),
+        h(Z.Button, { hierarchy: 'secondary', href: '#photos' }, 'Take photos')),
+      list);
+  }
+  var PERSONAL_FIELDS = [['artist', 'Artist'], ['title', 'Title'], ['label', 'Label'], ['cat_no', 'Cat no'], ['year', 'Year']];
+  function PersonalRecord(props) {
+    var mobile = useIsMobile();
+    var st = useState(null), f = st[0], setF = st[1];
+    var row = useRef(null);
+    var er = useState(null), error = er[0], setError = er[1];
+    var ms = useState(null), message = ms[0], setMessage = ms[1];
+    var sv = useState(false), saving = sv[0], setSaving = sv[1];
+    var cf = useState(false), confirm = cf[0], setConfirm = cf[1];
+    useEffect(function () {
+      sb.from('collection_records').select('*').eq('id', props.id).single().then(function (res) {
+        if (res.error) { setError(res.error.message); return; }
+        row.current = res.data; setF(res.data);
+      });
+    }, []);
+    if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not open this record: ' + error);
+    if (!f) return h('p', { className: 'body-medium' }, 'Loading…');
+    function set(patch) { setF(function (cur) { return Object.assign({}, cur, patch); }); }
+    async function save() {
+      setSaving(true); setMessage(null);
+      var patch = { format: f.format, notes: (f.notes || '').trim() };
+      PERSONAL_FIELDS.forEach(function (x) { patch[x[0]] = (f[x[0]] || '').trim(); });
+      var res = await sb.from('collection_records').update(patch).eq('id', props.id);
+      setSaving(false);
+      setMessage(res.error ? { error: true, text: 'Not saved: ' + res.error.message } : { error: false, text: 'Saved.' });
+    }
+    async function doDelete() {
+      setSaving(true);
+      var res = await sb.from('collection_records').delete().eq('id', props.id);
+      setSaving(false); setConfirm(false);
+      if (res.error) { setMessage({ error: true, text: 'Not deleted: ' + res.error.message }); return; }
+      toast('“' + personalName(row.current) + '” deleted.');
+      location.hash = '#personal';
+    }
+    // the photos: Label then Full of each side (A, B), each opens full size in a new tab (to save it)
+    var photos = [];
+    (f.label_keys || []).forEach(function (k, i) {
+      var side = i === 0 ? 'A' : 'B';
+      photos.push(['Label ' + side, k]);
+      if ((f.full_keys || [])[i]) photos.push(['Full ' + side, f.full_keys[i]]);
+    });
+    var main = h('div', { className: 'admin-main' },
+      h('h1', { className: 'label-extra-large' }, personalName(f)),
+      h('p', { className: 'body-small' }, 'Added ' + dayText(f.created_at) + '. Tap a photo to open it full size.'),
+      h('div', { className: 'admin-personal__photos' }, photos.map(function (p) {
+        return h(Z.CropPreview, { key: p[1], caption: p[0] },
+          h('a', { href: mediaUrl(p[1]), target: '_blank', rel: 'noopener' }, h('img', { src: mediaUrl(p[1]), alt: p[0] + ' of ' + personalName(f), loading: 'lazy' })));
+      })),
+      h(Z.Divider),
+      h('section', { className: 'admin-section' },
+        PERSONAL_FIELDS.map(function (x) {
+          return h('div', { key: x[0], className: 'admin-row' },
+            h(Z.Input, { className: 'span-8', id: 'personal-' + x[0], label: x[1], value: f[x[0]] || '', onChange: function (e) { var p = {}; p[x[0]] = e.target.value; set(p); } }));
+        }),
+        h('div', { className: 'admin-row' },
+          h(Z.Input, Object.assign({ className: 'span-4', id: 'personal-format', label: 'Format', variant: 'select', placeholder: '',
+            value: f.format, onChange: function (e) { set({ format: e.target.value }); } }), ['7"', '10"', '12"'].map(function (v) { return h('option', { key: v, value: v }, v); }))),
+        h('div', { className: 'admin-row' },
+          h(Z.Input, { className: 'span-8', id: 'personal-notes', variant: 'text-area', label: 'Notes', rows: 4, value: f.notes || '',
+            onChange: function (e) { set({ notes: e.target.value }); } }))));
+    var saveBtn = h(Z.Button, { key: 'save', hierarchy: 'primary', disabled: saving, onClick: save }, 'Save');
+    var delBtn = h(Z.Button, { key: 'delete', hierarchy: 'secondary', disabled: saving, onClick: function () { setConfirm(true); } }, 'Delete');
+    var statusLine = h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : '');
+    var side = h('aside', { className: 'admin-side' },
+      mobile ? null : h(Z.ActionPanel, null, saveBtn, delBtn),
+      h('p', { className: 'body-small' }, 'Only you see this record. It is never in the shop.'),
+      mobile ? null : statusLine);
+    var dialog = h(Z.Dialog, { open: !!confirm, busy: saving, title: 'Delete 1 record?', confirmLabel: 'Delete 1 record',
+      onCancel: function () { setConfirm(false); }, onConfirm: doDelete },
+      h('p', null, '“' + personalName(f) + '” and its photos are removed from your personal collection.'));
+    return h('div', { className: 'admin-page admin-page--attribute' }, main, side,
+      mobile ? h(Z.ActionBar, { status: statusLine }, saveBtn, delBtn) : null, dialog);
+  }
+
   // ── Sign-in ───────────────────────────────────────────────────────────────
   function SignIn() {
     var st = useState(''), email = st[0], setEmail = st[1];
@@ -4040,7 +4189,9 @@
     else if (isAdmin === null) body = h('p', { className: 'body-medium' }, 'Checking access…');
     else if (!isAdmin) body = h('p', { className: 'body-medium', role: 'alert' }, 'This account has no admin access.');
     else if (hash === '#new') body = h(ListingForm, { key: 'new-' + route.visit, initial: emptyForm() });
-    else if (hash === '#bargain') body = h(BargainCapture, { key: 'bargain-' + route.visit });   // decision 0203
+    else if (hash === '#photos' || hash === '#bargain') body = h(BargainCapture, { key: 'photos-' + route.visit });   // decisions 0203, 0220
+    else if (/^#personal\/[^/]+$/.test(hash)) body = h(PersonalRecord, { key: hash + route.visit, id: hash.split('/')[1] });   // decision 0220
+    else if (hash === '#personal') body = h(PersonalCollection, { key: 'personal-' + route.visit });
     else if (/^#edit-/.test(hash)) body = h(EditLoader, { key: hash + route.visit, id: hash.slice(6) });
     else if (/^#attributes\/[a-z]+\/[^/]+$/.test(hash)) body = h(AttributeForm, { key: hash + route.visit, kind: hash.split('/')[1], id: hash.split('/')[2] });
     else if (/^#attributes/.test(hash)) body = h(Attributes, { key: 'attributes', kind: hash.split('/')[1] || 'artist' });
@@ -4065,10 +4216,11 @@
   /* Admin navigation (Figma page `admin`, decision 0089): AdminBar (desktop buttons / mobile Menu · title)
      + the mobile menu, a full-screen native modal <dialog> with a MenuLayer, like the shop's (0060): Esc, × or
      following a link closes it, focus goes back to the Menu button. */
-  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content']];
+  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content'], ['personal', 'Personal collection', '#personal']];
   function sectionOf(hash) {
     if (!hash || hash === '#' || /^#dashboard/.test(hash)) return 'dashboard';
-    if (hash === '#bargain') return 'bargain';   // Create bargain (0203): an action, no section lit
+    if (hash === '#bargain' || hash === '#photos') return 'photos';   // Take photos (0203, 0220): an action, no section lit
+    if (/^#personal/.test(hash)) return 'personal';
     if (/^#orders/.test(hash)) return 'orders';
     if (/^#offers/.test(hash)) return 'offers';
     if (/^#attributes/.test(hash)) return 'attributes';
@@ -4101,8 +4253,8 @@
       h('dialog', { id: 'admin-menu', className: 'admin-menu', 'aria-label': 'Menu', tabIndex: -1, ref: dialogRef,
         onClick: function (e) { if (e.target.closest && e.target.closest('a[href]')) closeMenu(); } },
         h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', onClose: closeMenu },
-          // Create bargain (Gio 2026-11-27, decision 0203; Figma `admin menu` → actions): the phone's shortcut to Take photo
-          h(Z.MenuGroup, null, h(Z.MenuItem, { href: '#bargain', label: 'Create bargain', current: props.hash === '#bargain' })),
+          // Take photos (was Create bargain, decisions 0203, 0220; Figma `admin menu` → actions): the phone's camera page
+          h(Z.MenuGroup, null, h(Z.MenuItem, { href: '#photos', label: 'Take photos', current: props.hash === '#photos' || props.hash === '#bargain' })),
           h(Z.MenuGroup, null, SECTIONS.map(function (x) { return h(Z.MenuItem, { key: x[0], href: x[2], label: x[1], current: x[0] === current }); })),
           h(Z.MenuGroup, null, h(Z.MenuItem, { label: 'Sign out', detail: props.email, onClick: signOut })))));
   }
