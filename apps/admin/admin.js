@@ -1849,9 +1849,9 @@
   function facetOk(r, f, picked) { var on = picked[f[0]] || []; if (!on.length) return true; var v = f[2](r); return on.some(function (x) { return v.indexOf(x) >= 0; }); }
   function passes(r, picked, skip) { return DRAFT_FACETS.every(function (f) { return f[0] === skip || facetOk(r, f, picked); }); }
   function pickedCount(picked) { return Object.keys(picked).reduce(function (n, k) { return n + picked[k].length; }, 0); }
-  var BULK = [['publish', 'Publish'], ['unpublish', 'Unpublish'], ['archive', 'Archive'], ['delete', 'Delete']];
+  var BULK = [['publish', 'Publish'], ['unpublish', 'Unpublish'], ['archive', 'Archive'], ['personal', 'Move to Personal collection'], ['delete', 'Delete']];
   var UNDO = { publish: 'unpublish', unpublish: 'publish', archive: 'restore' };
-  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate' };
+  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate', sale: 'moved to the shop', personal: 'moved to the Personal collection' };
   var purgeAsked = false;
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   // a live Stripe checkout holds the copy (reserved with an expiry; a manual hold has none)
@@ -1872,14 +1872,22 @@
     // decision 0221: Personal collection → a Bargain crate draft (section sale + bargain), priced and published from Drafts
     bargain:   { ok: function (r) { return r.eff === 'draft'; },
                  one: 'moves to the Bargain crate as a draft: give it a price, then publish it from Drafts.',
-                 many: 'move to the Bargain crate as drafts: give them a price, then publish them from Drafts.' }
+                 many: 'move to the Bargain crate as drafts: give them a price, then publish them from Drafts.' },
+    // decision 0224: between the Personal collection and the shop, drafts only (a personal record is never public)
+    sale:      { ok: function (r) { return r.eff === 'draft'; },
+                 one: 'moves to the shop as a draft: give it a price, then publish it from Drafts.',
+                 many: 'move to the shop as drafts: give them a price, then publish them from Drafts.' },
+    personal:  { ok: function (r) { return r.eff === 'draft'; },
+                 one: 'moves to the Personal collection: never for sale, its price stays saved.',
+                 many: 'move to the Personal collection: never for sale, their prices stay saved.' }
   };
+  var MOVE_TO = { bargain: 'the Bargain crate', sale: 'the shop', personal: 'the Personal collection' };
   var PERSONAL_DELETE = { one: 'is removed with its photos and samples. This cannot be undone.',
                           many: 'are removed with their photos and samples. This cannot be undone.' };
 
   /* decision 0221: Personal collection = the Listings page on section 'personal' (records Gio keeps, never for sale):
      no status tabs, no shop order, no price; bulk actions Move to Bargain crate and Delete */
-  var PERSONAL_BULK = [['bargain', 'Move to Bargain crate'], ['delete', 'Delete']];
+  var PERSONAL_BULK = [['sale', 'Move to Shop'], ['bargain', 'Move to Bargain crate'], ['delete', 'Delete']];
   function Listings(props) {
     var mobile = useIsMobile();
     var personal = !!props.personal, bulkActions = personal ? PERSONAL_BULK : BULK;
@@ -1996,12 +2004,13 @@
       setMessage(null);
       toast(text);   // the rows are gone: a toast, no Undo (delete is final, 0025)
     }
-    // decision 0221: Personal collection → Bargain crate (and back, from the toast's Undo); stays a draft
-    async function moveSection(ids, toBargain, isUndo) {
+    // decisions 0221, 0224: Personal collection → shop or Bargain crate, shop draft → Personal collection (and back,
+    // from the toast's Undo); always a draft. to = 'sale' | 'bargain' | 'personal'; back = where Undo returns them
+    async function moveSection(ids, to, isUndo, back) {
       setBusy(true);
-      var q = sb.from('listings').update(toBargain ? { section: 'sale', bargain: true } : { section: 'personal', bargain: false }).in('id', ids)
-        .eq('status', 'draft').eq('section', toBargain ? 'personal' : 'sale').select('id');
-      var res = await q;
+      var patch = to === 'personal' ? { section: 'personal', bargain: false } : { section: 'sale', bargain: to === 'bargain' };
+      var res = await sb.from('listings').update(patch).in('id', ids).eq('status', 'draft')
+        [to === 'personal' ? 'neq' : 'eq']('section', 'personal').select('id');
       setBusy(false);
       setConfirm(null);
       setSelected([]);
@@ -2009,14 +2018,19 @@
       var moved = res.data.map(function (r) { return r.id; });
       await load();
       var text = (moved.length === 1 && byId[moved[0]] ? '“' + nameOf(byId[moved[0]]) + '”' : plural(moved.length, 'record')) +
-        (toBargain ? ' moved to the Bargain crate, in Drafts.' : ' back in the Personal collection.');
+        (to === 'bargain' ? ' moved to the Bargain crate, in Drafts.' : to === 'sale' ? ' moved to the shop, in Drafts.' : ' moved to the Personal collection.');
       setMessage(null);
-      toast(isUndo ? 'Undone: ' + text : text, isUndo || !moved.length ? null : function () { moveSection(moved, false, true); });
+      var undoTo = back || (to === 'personal' ? 'sale' : 'personal');
+      toast(isUndo ? 'Undone: ' + text : text, isUndo || !moved.length ? null : function () { moveSection(moved, undoTo, true); });
     }
     function confirmed() {
       var c = confirm;
       if (c.action === 'delete') { doDelete(c.ok); return; }
-      if (c.action === 'bargain') { moveSection(c.ok.map(function (r) { return r.id; }), true); return; }
+      if (c.action === 'bargain' || c.action === 'sale' || c.action === 'personal') {
+        // Undo of a shop draft that was in the Bargain crate puts it back there
+        var wasBargain = c.action === 'personal' && c.ok.every(function (r) { return r.bargain; });
+        moveSection(c.ok.map(function (r) { return r.id; }), c.action, false, wasBargain ? 'bargain' : null); return;
+      }
       setConfirm(null);
       run(c.action, c.ok.map(function (r) { return r.id; }));
     }
@@ -2099,8 +2113,8 @@
           : ' from ' + (rest === 1 ? 'its' : 'their') + ' status') + ' and stays as it is.';
       if (rest > 1) restText = restText.replace(' stays as it is.', ' stay as they are.');
       dialog = h(Z.Dialog, { open: true, busy: busy,
-        title: confirm.action === 'bargain' ? 'Move ' + plural(n, noun) + ' to the Bargain crate?' : verb + ' ' + plural(n, noun) + '?',
-        confirmLabel: confirm.action === 'bargain' ? 'Move ' + plural(n, noun) : verb + ' ' + plural(n, noun),
+        title: MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) + ' to ' + MOVE_TO[confirm.action] + '?' : verb + ' ' + plural(n, noun) + '?',
+        confirmLabel: MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) : verb + ' ' + plural(n, noun),
         onCancel: function () { setConfirm(null); }, onConfirm: confirmed },
         h('p', null, list + ' ' + what + restText));
     } else dialog = h(Z.Dialog, { open: false, title: '', confirmLabel: '', onCancel: function () {}, onConfirm: function () {} }, '');
