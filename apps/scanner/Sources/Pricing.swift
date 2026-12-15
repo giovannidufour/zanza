@@ -300,6 +300,9 @@ struct PriceColumn: View {
                             .keyboardShortcut(.return, modifiers: .command)
                     }
                     .disabled(pricing.saving != nil || pricing.saved[d.id] == nil)
+                    // 0224: a shop draft (the Scanner lists drafts only) can become a Personal collection record
+                    Button { model.moveToArchive(d) } label: { Text("Move to Archive").frame(maxWidth: .infinity) }
+                        .buttonStyle(ZButtonStyle(primary: false)).disabled(drafts.busy)
                     Text(status(d.id)).bodyStyle(12, color: pricing.error == nil ? Theme.textModerate : Theme.alert)
                         .fixedSize(horizontal: false, vertical: true)
                 }

@@ -351,6 +351,7 @@ struct InfoPanel: View {
 /// Info tab, right column (0223): the record head, Save (admin + this Mac, files renamed), status
 struct InfoColumn: View {
     @ObservedObject var drafts: DraftSession
+    @EnvironmentObject var model: AppModel
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             DraftHead(drafts: drafts)
@@ -362,6 +363,10 @@ struct InfoColumn: View {
                         .buttonStyle(ZButtonStyle())
                         .keyboardShortcut("s", modifiers: .command)
                         .disabled(drafts.infoBusy != nil || !drafts.infoChanged || drafts.info.isEmpty)
+                    if let d = drafts.draft, let r = drafts.record(d.id) {   // 0224
+                        Button { model.moveToShop(r) } label: { Text(drafts.infoBusy == "Moving…" ? "Moving…" : "Move to Shop").frame(maxWidth: .infinity) }
+                            .buttonStyle(ZButtonStyle(primary: false)).disabled(drafts.infoBusy != nil || r.listingId == nil)
+                    }
                     if let e = drafts.infoError { Text(e).bodyStyle(12, color: Theme.alert).fixedSize(horizontal: false, vertical: true) }
                     else if let s = drafts.infoStatus { Text(s).bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true) }
                 }

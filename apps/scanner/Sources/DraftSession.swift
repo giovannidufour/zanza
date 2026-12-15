@@ -280,7 +280,7 @@ final class DraftSession: ObservableObject {
     }
 
     /// The Discogs positions (A1, B…) of the lines, read once: they decide Label A / B and the clip roles
-    @MainActor private func withPositions(_ lines: [ArchiveRecord.Line], discogsId: Int?) async -> [ArchiveRecord.Line] {
+    @MainActor func withPositions(_ lines: [ArchiveRecord.Line], discogsId: Int?) async -> [ArchiveRecord.Line] {
         guard let did = discogsId, let d = try? await Backend.shared.discogsRelease(did) else { return lines }
         let tracks = ArchiveStore.record(fromDiscogs: d).lines
         guard tracks.count == lines.count else { return lines }

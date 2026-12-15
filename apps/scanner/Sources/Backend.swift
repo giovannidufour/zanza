@@ -261,6 +261,13 @@ final class Backend {
     }
 
     /// A draft made by scanner-draft (from Discogs) becomes a Personal collection record
+    /// 0224: a draft moves between the shop (section sale, out of the Bargain crate) and the Personal collection
+    func setSection(_ id: String, to section: String) async throws {
+        let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&status=eq.draft&select=id", ["section": section, "bargain": false])
+        let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        if rows.isEmpty { throw BackendError.server("Only a draft can move: publish nothing, or unpublish it first in the admin") }
+    }
+
     func makePersonal(_ id: String) async throws {
         let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&status=eq.draft&select=id", ["section": "personal", "bargain": false])
         let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
