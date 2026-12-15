@@ -61,9 +61,11 @@ final class DraftSession: ObservableObject {
         restored = false
         query = q            // didSet searches (local filter in the Archive)
         search()
+        if env == .archive { syncArchive() }   // 0222: the Personal collection of the admin
         if env == .archive, app?.tab == .price { app?.tab = .scans }
+        if env == .shop, app?.tab == .info { app?.tab = .scans }   // Info is the Archive's (0223)
         app?.syncFileName()
-        app?.caption = env == .archive ? "Archive: your own records, nothing is sent to the admin" : "Shop: admin drafts"
+        app?.caption = env == .archive ? "Archive: your records, the admin's Personal collection" : "Shop: admin drafts"
     }
 
     /// The Archive record of an id, nil for shop drafts
@@ -84,6 +86,8 @@ final class DraftSession: ObservableObject {
     @Published var addByHandOpen = false
     @Published var archiveDuplicate: (release: DiscogsResult, existing: [ArchiveRecord])?
 
+    /// 0222: a new record is made in the admin's Personal collection (scanner-draft, then section personal), then
+    /// added to archive.json with its listing; signed out it stays local and goes to the admin at the next sync
     func addRecord(from r: DiscogsResult, force: Bool = false) {
         if !force, case let list = archive.existing(discogsId: r.id), !list.isEmpty { archiveDuplicate = (r, list); return }
         creating = r.title; archiveDuplicate = nil; error = nil
@@ -92,6 +96,7 @@ final class DraftSession: ObservableObject {
                 let d = try await Backend.shared.discogsRelease(r.id)
                 var rec = ArchiveStore.record(fromDiscogs: d)
                 if rec.discogsId == nil { rec.discogsId = r.id }
+                try? await self.linkToAdmin(&rec)   // a failure leaves it local: the next sync tries again
                 let added = try self.archive.add(rec)
                 self.creating = nil
                 self.openRecord(added)
@@ -102,8 +107,200 @@ final class DraftSession: ObservableObject {
     }
 
     func addRecordByHand(_ r: ArchiveRecord) {
-        do { openRecord(try archive.add(r)) } catch { self.error = error.localizedDescription }
+        Task { @MainActor in
+            var rec = r
+            try? await self.linkToAdmin(&rec)
+            do { self.openRecord(try self.archive.add(rec)) } catch { self.error = error.localizedDescription }
+        }
     }
+
+    // MARK: Info tab (0223): the words of the open Archive record, from Discogs or by hand
+
+    @Published var info = RecordForm()
+    /// the record `info` was read from (and its words then): Save is on once the form differs
+    @Published var infoOf: String?
+    @Published var infoSaved = RecordForm()
+    @Published var infoBusy: String?        // "Pulling from Discogs…", "Saving…"
+    @Published var infoStatus: String?
+    @Published var infoError: String?
+
+    /// The form of the open record (read again when another record is open)
+    func loadInfo() {
+        guard let d = draft, let r = record(d.id) else { infoOf = nil; return }
+        guard infoOf != d.id else { return }
+        info = RecordForm(r); infoSaved = info; infoOf = d.id; infoStatus = nil; infoError = nil
+    }
+    var infoChanged: Bool { infoOf != nil && info != infoSaved }
+
+    /// Fills the form from the Discogs release in its field (saved only with Save)
+    func pullFromDiscogs() {
+        guard let id = info.discogsId else { infoError = "Paste a Discogs release link or number first"; return }
+        infoBusy = "Pulling from Discogs…"; infoError = nil
+        Task { @MainActor in
+            defer { self.infoBusy = nil }
+            do {
+                let d = try await Backend.shared.discogsRelease(id)
+                var r = ArchiveStore.record(fromDiscogs: d)
+                if r.discogsId == nil { r.discogsId = id }
+                self.info = RecordForm(r)
+                self.infoStatus = "From Discogs: check and save"
+            } catch { self.infoError = "Discogs: \(error.localizedDescription)" }
+        }
+    }
+
+    /// Save: the admin's Personal collection record first (nothing changes on this Mac if it fails), then this Mac's
+    /// record and the Rips files of the record, renamed to the new names (tags rewritten by the next sync)
+    func saveInfo() {
+        guard let d = draft, let old = record(d.id), infoOf == d.id else { return }
+        var new = info.record(base: old)
+        let pulledGenres = info.genres != infoSaved.genres || new.discogsId != old.discogsId
+        infoBusy = "Saving…"; infoError = nil; infoStatus = nil
+        Task { @MainActor in
+            defer { self.infoBusy = nil }
+            do {
+                try self.archive.assignCopy(&new, ignoring: old)   // before the admin: a failure here changes nothing anywhere
+                if let id = old.listingId { try await Backend.shared.updatePersonal(id, new, was: old, genres: pulledGenres ? new.genres : nil) }
+                let report = self.app?.renameRecord(from: old, to: &new) ?? []
+                try self.archive.replace(new)
+                self.archive.clearNames()
+                self.info = RecordForm(new); self.infoSaved = self.info
+                self.infoStatus = old.listingId == nil ? "Saved on this Mac (not in the admin yet)" : "Saved, in the admin too"
+                if !report.isEmpty { self.infoError = report.joined(separator: " · ") }
+                self.results = self.archive.search(self.query).map(\.summary)
+                if let fresh = self.results.first(where: { $0.id == d.id }) { self.draft = fresh }
+                self.cache[d.id] = nil
+                self.refreshOpenRecord()
+                self.app?.refreshDisk()
+            } catch { self.infoError = "Not saved: \(error.localizedDescription)" }
+        }
+    }
+
+    // MARK: Personal collection sync (0222): archive.json ↔ the admin's listings of section `personal`
+
+    @Published var archiveSyncing = false
+
+    /// Makes the admin listing of a record not in the admin yet: from its Discogs release (scanner-draft, as a shop
+    /// draft, then section personal) or by hand (admin_save_listing)
+    @MainActor func linkToAdmin(_ r: inout ArchiveRecord) async throws {
+        guard r.listingId == nil, Backend.shared.signedIn else { return }
+        if let did = r.discogsId, case let .created(id, sku) = try await Backend.shared.createDraft(releaseId: did, force: true) {
+            r.listingId = id; r.sku = Int(sku)
+            try await Backend.shared.makePersonal(id)
+        } else {
+            let made = try await Backend.shared.createPersonal(r)
+            r.listingId = made.id; r.sku = made.sku
+        }
+    }
+
+    /// Signed in: local records go to the admin once; the admin's Personal collection comes into archive.json (new
+    /// records added with their Rips names; a record without files in the Rips takes the admin's artist, titles,
+    /// label… so a photo-made "Untitled record" gets its names once Gio fills it in the admin)
+    func syncArchive() {
+        guard Backend.shared.signedIn, !archiveSyncing else { return }
+        archiveSyncing = true
+        Task { @MainActor in
+            defer { self.archiveSyncing = false }
+            do {
+                // 1. records of this Mac not in the admin yet (a linked record whose listing left the Personal collection,
+                //    deleted or moved to the Bargain crate, stays as it is on this Mac)
+                for rec in self.archive.records where rec.listingId == nil {
+                    var r = rec
+                    try await self.linkToAdmin(&r)
+                    try self.archive.replace(r)
+                }
+                // 2. the admin's records
+                let fresh = try await Backend.shared.personalRecords()
+                let disk = self.archive.filesOnDisk()
+                for p in fresh {
+                    var r = Self.record(from: p)
+                    if let local = self.archive.records.first(where: { $0.listingId == p.id }) {
+                        var u = local
+                        u.sku = r.sku; u.photoKey = r.photoKey
+                        if !self.archive.hasFiles(local, on: disk) {
+                            u.discogsId = r.discogsId; u.artist = r.artist; u.title = r.title; u.label = r.label; u.catNo = r.catNo
+                            u.year = r.year; u.format = r.format; u.genres = r.genres
+                            if local.discogsId == r.discogsId && local.lines.count == r.lines.count {   // same pressing: keep its positions
+                                u.lines = zip(r.lines, local.lines).map { ArchiveRecord.Line(position: $1.position, artist: $0.artist, title: $0.title) }
+                            } else {
+                                u.lines = await self.withPositions(r.lines, discogsId: r.discogsId)
+                            }
+                        }
+                        if u != local {
+                            if !self.archive.hasFiles(local, on: disk) {
+                                try self.archive.assignCopy(&u)
+                                // not the name cache: it is keyed by id and copy, and u has new words under the same ones
+                                if (try? FileNamesJS.names(for: u, roles: 6))?.images.map(\.name) != (try? FileNamesJS.names(for: local, roles: 6))?.images.map(\.name) { self.archive.dropFetched(&u) }
+                            }
+                            try self.archive.replace(u)
+                        }
+                    } else {
+                        r.lines = await self.withPositions(r.lines, discogsId: r.discogsId)
+                        _ = try self.archive.add(r)
+                    }
+                }
+                self.archive.clearNames()
+                await self.fetchPhotos(fresh)
+                if self.infoOf != nil && !self.infoChanged { self.infoOf = nil; self.loadInfo() }   // the Info form shows the synced words
+                if self.isArchive { self.search(); if self.draft != nil { self.refreshOpenRecord() } }
+                self.app?.refreshDisk()
+            } catch {
+                self.error = "Archive not synced with the admin: \(error.localizedDescription)"
+            }
+        }
+    }
+
+    /// The admin's photos (Take photos on the phone, 0220) as this Mac's scans: Label photo n → Rips/Label, Full
+    /// original n → Rips/Full scan, both with the Rips name of role n, so the slots, the Push and the ID3 cover use
+    /// them like a scan. Only where that role has no file yet: a scan on the Mac is never replaced.
+    @MainActor private func fetchPhotos(_ fresh: [Backend.PersonalRecord]) async {
+        var failed = 0, fetched = 0
+        for p in fresh {
+            guard var r = archive.records.first(where: { $0.listingId == p.id }) else { continue }
+            let before = r
+            let labels = p.photo_keys ?? [], fulls = p.original_keys ?? []
+            guard !labels.isEmpty || !fulls.isEmpty, let n = try? FileNamesJS.names(for: r, roles: max(3, labels.count, fulls.count)) else { continue }
+            for (keys, folder) in [(labels, archive.labels), (fulls, archive.fullScans)] {
+                for (i, key) in keys.enumerated() where i < n.images.count {
+                    let name = n.images[i].name
+                    guard file(named: name, in: folder) == nil else { continue }
+                    let ext = (key as NSString).pathExtension.isEmpty ? "jpg" : (key as NSString).pathExtension
+                    let dest = folder.appendingPathComponent(name).appendingPathExtension(ext)
+                    do {
+                        try await Backend.shared.download(key: key, to: dest)
+                        let size = (try? FileManager.default.attributesOfItem(atPath: dest.path))?[.size] as? Int ?? 0
+                        r.fetched = (r.fetched ?? [:]).merging([folder.lastPathComponent + "/" + dest.lastPathComponent: size]) { $1 }
+                        fetched += 1
+                    } catch { failed += 1 }
+                }
+            }
+            if r != before { try? archive.replace(r) }
+        }
+        if fetched > 0 { app?.caption = "\(fetched) phone photo\(fetched == 1 ? "" : "s") from the admin saved in Rips" }
+        if failed > 0 { error = "\(failed) photo\(failed == 1 ? "" : "s") from the admin could not be downloaded" }
+    }
+
+    /// The Discogs positions (A1, B…) of the lines, read once: they decide Label A / B and the clip roles
+    @MainActor private func withPositions(_ lines: [ArchiveRecord.Line], discogsId: Int?) async -> [ArchiveRecord.Line] {
+        guard let did = discogsId, let d = try? await Backend.shared.discogsRelease(did) else { return lines }
+        let tracks = ArchiveStore.record(fromDiscogs: d).lines
+        guard tracks.count == lines.count else { return lines }
+        return zip(lines, tracks).map { ArchiveRecord.Line(position: $1.position, artist: $0.artist, title: $0.title) }
+    }
+
+    /// An admin record as an Archive record (added = the day it was made in the admin)
+    static func record(from p: Backend.PersonalRecord) -> ArchiveRecord {
+        let rel = p.release
+        let lines = (rel?.lines ?? []).sorted { $0.position < $1.position }
+            .map { ArchiveRecord.Line(position: "", artist: ($0.artist ?? "").trimmingCharacters(in: .whitespaces), title: ($0.title ?? "").trimmingCharacters(in: .whitespaces)) }
+        let custom = (p.custom_title ?? "").trimmingCharacters(in: .whitespaces)
+        let title = custom.isEmpty ? lines.map(\.title).filter { !$0.isEmpty }.joined(separator: " / ") : custom
+        return ArchiveRecord(id: UUID(), added: String(p.created_at.prefix(10)), discogsId: rel?.discogs_release_id,
+                             artist: lines.first?.artist ?? "", title: title, label: rel?.label ?? "", catNo: rel?.cat_no ?? "",
+                             year: rel?.year_precision == "decade" ? nil : rel?.year, format: rel?.format ?? "", genres: rel?.genres ?? [],
+                             lines: lines, listingId: p.id, sku: p.sku, photoKey: p.photo_keys?.first)
+    }
+
+    private func refreshOpenRecord() { load(roles: max(3, names.count)) }
 
     func openRecord(_ r: ArchiveRecord) {
         closeNewDraft(); addByHandOpen = false
@@ -182,7 +379,7 @@ final class DraftSession: ObservableObject {
         guard case .codeSent(let email) = signIn else { return }
         run {
             try await Backend.shared.verify(email: email, code: code.trimmingCharacters(in: .whitespaces))
-            return { self.signIn = .signedIn; self.search() }
+            return { self.signIn = .signedIn; self.search(); if self.isArchive { self.syncArchive() } }
         }
     }
     func signOut() {
@@ -209,7 +406,12 @@ final class DraftSession: ObservableObject {
             restoreLastDraft()
             return
         }
-        run { let found = try await Backend.shared.drafts(matching: q); return {
+        run {
+            async let all = Backend.shared.drafts(matching: q)
+            async let personal = Backend.shared.personalIDs()
+            let skip = (try? await personal) ?? []   // 0222: the Personal collection is the Archive
+            let found = (try await all).filter { !skip.contains($0.id) }
+            return {
             guard self.query == q, !self.isArchive else { return }
             self.results = found
             self.app?.backfillOriginals()   // 0202: once per launch, signed in
@@ -260,9 +462,10 @@ final class DraftSession: ObservableObject {
     /// Update (0160): re-read the open draft (image names, clip slots, tags) and the list from the admin, for a draft
     /// edited in the admin while the app was open
     func refresh(silent: Bool = false) {
-        if isArchive {   // nothing to read from the admin: the list and the open record again from archive.json
+        if isArchive {   // the list and the open record again from archive.json, then the admin's Personal collection (0222)
             search()
             if draft != nil { load(roles: max(3, names.count)) }
+            syncArchive()
             return
         }
         search()

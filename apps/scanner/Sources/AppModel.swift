@@ -11,7 +11,7 @@ final class AppModel: ObservableObject {
     let session = SessionModel()
     /// Price and conditions of the drafts (0196)
     let pricing = PricingModel()
-    enum Tab { case scans, samples, price }
+    enum Tab { case scans, samples, price, info }
     @Published var tab: Tab = .scans { didSet { session.active = tab == .samples; if tab != .samples { session.stop() } } }
     /// Export and Push to admin run here, one at a time, in the background (0143)
     let jobs = JobQueue()
@@ -464,11 +464,29 @@ final class AppModel: ObservableObject {
         return items
     }
 
+    /// 0222: an Archive record pushes to its Personal collection listing: its Rips label scans (by its own names) and
+    /// the clips assigned to it
+    func pushItems(_ d: DraftSummary) -> [String] {
+        guard ArchiveRecord.isArchive(d.id) else { return pushItems(sku: d.skuText) }
+        guard let rec = drafts.record(d.id), rec.listingId != nil, let n = drafts.archive.names(rec, roles: 12) else { return [] }
+        var byBase: [String: String] = [:]
+        for f in disk.rips.keys { byBase[(f as NSString).deletingPathExtension] = f }
+        var items: [String] = []
+        // the admin's own photos downloaded into the Rips (0222) are already in the admin: never pushed back
+        for img in n.images { if let f = byBase[img.name], !drafts.archive.isFetched("Label/" + f) { items.append("img:\(f):\(disk.rips[f]!)") } }
+        for (file, a) in session.assignments.sorted(by: { $0.value.name < $1.value.name }) where a.draftID == d.id {
+            let c = session.clips.first { $0.file == file }
+            items.append("clip:\(a.name):\(file):\(c?.trimStart ?? 0):\(c?.trimEnd ?? 0)")
+        }
+        return items
+    }
+
     enum PushState { case none, push, pushing, synced, failed(String) }
     func pushState(_ d: DraftSummary) -> PushState {
-        if ArchiveRecord.isArchive(d.id) { return .none }   // the Archive is never pushed (0218)
+        // 0222: an Archive record is pushed once it has its listing in the admin (Personal collection)
+        if ArchiveRecord.isArchive(d.id) && drafts.record(d.id)?.listingId == nil { return .none }
         if jobs.isActive(d.id, .push) { return .pushing }
-        let now = pushItems(sku: d.skuText)
+        let now = pushItems(d)
         if now.isEmpty { return .none }
         if let j = jobs.jobs.last(where: { $0.draftID == d.id && $0.kind == .push }), case .failed(let m) = j.state, pushed[d.id] != now { return .failed(m) }
         return pushed[d.id] == now ? .synced : .push
@@ -477,6 +495,8 @@ final class AppModel: ObservableObject {
     /// What one push sends: the draft's scanned images by role and its assigned clips by line (0142)
     struct PushPlan {
         let draft: DraftSummary
+        /// the admin listing the files go to: the draft itself, or the Archive record's Personal collection listing (0222)
+        let target: String
         let images: [(role: Int, url: URL)]
         let clips: [(line: Int, url: URL, trim: Double, trimEnd: Double, label: String)]
         let missingLines: Int
@@ -511,14 +531,21 @@ final class AppModel: ObservableObject {
     /// The plan of a draft. The open draft uses what the app shows; any other draft reads its image names and clip
     /// lines from scan-targets, so it never has to be opened first (0165).
     @MainActor func pushPlan(_ d: DraftSummary) async throws -> PushPlan {
-        guard !ArchiveRecord.isArchive(d.id) else { throw ScanError.message("Archive records are never pushed") }
         let sku = d.skuText
         var names = drafts.names, slots = drafts.clips
-        if drafts.draft?.id != d.id || names.isEmpty {
+        let rec = drafts.record(d.id)
+        if ArchiveRecord.isArchive(d.id) {   // 0222: the Rips names of the record, its Rips Label folder
+            guard let rec, rec.listingId != nil else { throw ScanError.message("This record is not in the admin yet: open the Archive signed in to sync it") }
+            if drafts.draft?.id != d.id || names.isEmpty {
+                let n = try FileNamesJS.names(for: rec, roles: max(3, drafts.scannedRoles(d).max() ?? 0))
+                names = n.images; slots = n.clips
+            }
+        } else if drafts.draft?.id != d.id || names.isEmpty {
             let detail = try await Backend.shared.detail(of: d.id, roles: max(3, drafts.scannedRoles(sku: sku).max() ?? 0))
             names = detail.images; slots = detail.clips
         }
-        let found: [(role: Int, url: URL)] = names.compactMap { n in drafts.file(named: n.name, in: folder).map { (n.role, $0) } }
+        let labels = rec != nil ? drafts.archive.labels : folder
+        let found: [(role: Int, url: URL)] = names.compactMap { n in drafts.file(named: n.name, in: labels).map { (n.role, $0) } }
         let clips: [(line: Int, url: URL, trim: Double, trimEnd: Double, label: String)] = slots.compactMap { slot in
             guard let line = slot.line, let c = session.clip(assignedTo: slot.name) else { return nil }
             // "Clip A1 · Artist - Title" for the confirm dialog, never a bare "A"
@@ -527,16 +554,16 @@ final class AppModel: ObservableObject {
         }
         let missingLines = slots.filter { $0.line == nil && session.clip(assignedTo: $0.name) != nil }.count
         // snapshot and copies in the same main-actor step: no rename or rescan can fall between them
-        let snapshot = pushItems(sku: sku)
+        let snapshot = pushItems(d)
         let (images, copies) = try Self.copyScans(found)
-        return PushPlan(draft: d, images: images, clips: clips, missingLines: missingLines, snapshot: snapshot, copies: copies)
+        return PushPlan(draft: d, target: rec?.listingId ?? d.id, images: images, clips: clips, missingLines: missingLines, snapshot: snapshot, copies: copies)
     }
 
     /// What a push would replace in the admin, as readable names ("Label A", "Clip A1 · …")
     struct PushCheck { let replaced: [String]; let added: [String]; let has: (photos: [Int], clips: [Int]) }
     static func photoName(_ r: Int) -> String { r == 1 ? "Label A" : r == 2 ? "Label B" : "Other photo \(r)" }
     func check(_ plan: PushPlan) async throws -> PushCheck {
-        let has = try await Backend.shared.adminHas(plan.draft.id)
+        let has = try await Backend.shared.adminHas(plan.target)
         let replaced = plan.images.map(\.role).filter { has.photos.contains($0) }.map(Self.photoName)
             + plan.clips.filter { has.clips.contains($0.line) }.map(\.label)
         let added = plan.images.map(\.role).filter { !has.photos.contains($0) }.map(Self.photoName)
@@ -605,12 +632,14 @@ final class AppModel: ObservableObject {
         }
         if !photoKeys.isEmpty || !clipKeys.isEmpty {
             progress(0.98, "attaching")
-            try await Backend.shared.attach(plan.draft.id, photos: photoKeys, clips: clipKeys, mode: fill ? "fill" : "replace")
+            try await Backend.shared.attach(plan.target, photos: photoKeys, clips: clipKeys, mode: fill ? "fill" : "replace")
         }
         await MainActor.run { self.pushed[plan.draft.id] = plan.snapshot }
         var r = "Pushed \(photoKeys.count) image\(photoKeys.count == 1 ? "" : "s") and \(clipKeys.count) clip\(clipKeys.count == 1 ? "" : "s")"
         // the whole-record originals of this SKU (0202): kept with the listing, never shown; a failure never fails the push
         // (the backfill at the next launch sends them)
+        // an Archive record's Full scans stay in the Rips (no SKU in their names, 0218)
+        if ArchiveRecord.isArchive(plan.draft.id) { return r }
         progress(0.99, "originals")
         let originals = await MainActor.run { self.originalsFolder }
         do {
@@ -628,8 +657,10 @@ final class AppModel: ObservableObject {
     /// attach. Works on any listed draft, open or not (0165).
     func push(_ d: DraftSummary) {
         guard !jobs.isActive(d.id, .push) else { return }
-        let sku = d.skuText, recordTitle = d.title
-        jobs.enqueue(draftID: d.id, sku: sku, kind: .push, files: Set(session.assignments.filter { $0.value.sku == sku }.map(\.key))) { progress in
+        let archive = ArchiveRecord.isArchive(d.id)
+        let sku = archive ? (drafts.record(d.id)?.sku).map { String(format: "%05d", $0) } ?? "" : d.skuText, recordTitle = d.title
+        let files = Set(session.assignments.filter { archive ? $0.value.draftID == d.id : $0.value.sku == sku }.map(\.key))
+        jobs.enqueue(draftID: d.id, sku: archive ? "Archive" : sku, kind: .push, files: files) { progress in
             progress(0, "reading the draft")
             let plan = try await self.pushPlan(d)
             guard !plan.isEmpty else { plan.discard(); return ("Nothing to push", nil) }

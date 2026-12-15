@@ -224,6 +224,143 @@ final class Backend {
         return .created(id: id, sku: sku)
     }
 
+    // MARK: Personal collection (0221, 0222): the Archive's records are listings of section `personal`, read and written
+    // directly (PostgREST, the admin's own session: RLS listings_admin), as Price and conditions
+
+    struct PersonalLine: Decodable { let position: Int; let artist: String?; let title: String? }
+    struct PersonalRelease: Decodable {
+        let discogs_release_id: Int?; let label: String?; let cat_no: String?; let year: Int?; let year_precision: String?
+        let format: String?; let genres: [String]?; let lines: [PersonalLine]?
+    }
+    struct PersonalRecord: Decodable {
+        let id: String; let sku: Int?; let created_at: String; let custom_title: String?; let photo_keys: [String]?
+        let original_keys: [String]?
+        let release: PersonalRelease?
+    }
+
+    /// Every Personal collection record (drafts: a personal listing is never published), newest first
+    func personalRecords() async throws -> [PersonalRecord] {
+        let q = "/rest/v1/listings?select=id,sku,created_at,custom_title,photo_keys,original_keys,release:releases(discogs_release_id,label,cat_no,year,year_precision,format,genres,lines:release_lines(position,artist,title))&section=eq.personal&status=eq.draft&order=created_at.desc"
+        return try JSONDecoder().decode([PersonalRecord].self, from: try await rest("GET", q, nil))
+    }
+
+    /// One media file (R2, public base URL) saved to `dest`; never overwrites
+    func download(key: String, to dest: URL) async throws {
+        guard !Config.mediaBaseURL.isEmpty, let url = URL(string: Config.mediaBaseURL + "/" + key) else { throw BackendError.notConfigured }
+        let (tmp, res) = try await URLSession.shared.download(from: url)
+        guard (res as? HTTPURLResponse)?.statusCode == 200 else { throw ScanError.message("\(key) could not be downloaded") }
+        try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if FileManager.default.fileExists(atPath: dest.path) { try? FileManager.default.removeItem(at: tmp); return }
+        try FileManager.default.moveItem(at: tmp, to: dest)
+    }
+
+    /// The ids of the Personal collection: the Shop list leaves them out
+    func personalIDs() async throws -> Set<String> {
+        let rows = (try JSONSerialization.jsonObject(with: try await rest("GET", "/rest/v1/listings?select=id&section=eq.personal", nil))) as? [[String: Any]] ?? []
+        return Set(rows.compactMap { $0["id"] as? String })
+    }
+
+    /// A draft made by scanner-draft (from Discogs) becomes a Personal collection record
+    func makePersonal(_ id: String) async throws {
+        let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&status=eq.draft&select=id", ["section": "personal", "bargain": false])
+        let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        if rows.isEmpty { throw BackendError.server("The draft is no longer in the admin") }
+    }
+
+    /// A record by hand (no Discogs release) as a Personal collection record: admin_save_listing, as the admin's Save
+    func createPersonal(_ r: ArchiveRecord) async throws -> (id: String, sku: Int?) {
+        let lines = r.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: r.artist, title: r.title)] : r.lines
+        let payload: [String: Any] = [
+            "release": ["discogs_release_id": r.discogsId.map { $0 as Any } ?? NSNull(), "label": r.label, "label_credit": "", "pre_release": false,
+                        "label_id": NSNull(), "cat_no": r.catNo, "year": r.year.map(String.init) ?? "", "year_precision": "year", "country": "",
+                        "format": r.format, "macro_genre": [String](), "genres": r.genres.map { ["name": $0] }, "tags": [[String: Any]]()],
+            "lines": lines.map { l -> [String: Any] in
+                let title = l.title.trimmingCharacters(in: .whitespaces)
+                return ["artist": l.artist, "artist_credit": "", "title": title.isEmpty ? "Untitled record" : title,
+                        "artists": l.artist.trimmingCharacters(in: .whitespaces).isEmpty ? [[String: Any]]() : [["name": l.artist]]]
+            },
+            "listing": ["section": "personal", "status": "draft", "price_mode": "fixed", "price_cents": NSNull(), "condition_media": "",
+                        "condition_media_b": "", "condition_notes": "", "sleeve_type": "original", "condition_sleeve": "", "notes": "",
+                        "custom_title": "", "photo_keys": [String]()],
+            "samples": [[String: Any]]()
+        ]
+        let data = try await rest("POST", "/rest/v1/rpc/admin_save_listing", ["payload": payload])
+        let out = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard let id = out["listing_id"] as? String else { throw BackendError.server("The admin did not save the record") }
+        return (id, out["sku"] as? Int)
+    }
+
+    /// 0223 Info tab: the new words of a Personal collection record, through admin_save_listing like the admin's Edit
+    /// record. Everything the Info form does not hold is read first and sent back as it is: photos, notes, conditions,
+    /// samples (the function replaces them as a whole), country, macro genre, the label's id, the year's precision,
+    /// the artist chips and credits of a line whose artist did not change, and the tags. genres nil = keep genres and
+    /// tags as they are. `was`: the record before the edit (what "did not change" compares to).
+    func updatePersonal(_ listingId: String, _ r: ArchiveRecord, was: ArchiveRecord, genres: [String]?) async throws {
+        let q = "/rest/v1/listings?select=status,price_mode,notes,condition_media,condition_media_b,condition_notes,condition_sleeve,sleeve_type,photo_keys,"
+            + "release:releases(id,discogs_release_id,label,label_id,year,year_precision,country,macro_genre,"
+            + "lines:release_lines(position,artist,line_artists:release_line_artists(position,artist:artists(id,name,discogs_artist_id))),"
+            + "release_tags(position,tag:tags(id,name)),"
+            + "samples(audio_key,title,sort,line:release_lines(position)))&id=eq.\(listingId)"
+        guard let row = ((try JSONSerialization.jsonObject(with: try await rest("GET", q, nil))) as? [[String: Any]])?.first else {
+            throw BackendError.server("This record is no longer in the admin's Personal collection")
+        }
+        let rel = row["release"] as? [String: Any] ?? [:]
+        let samples = ((rel["samples"] as? [[String: Any]]) ?? []).sorted { (($0["sort"] as? Int) ?? 0) < (($1["sort"] as? Int) ?? 0) }
+        let oldLines = ((rel["lines"] as? [[String: Any]]) ?? []).sorted { (($0["position"] as? Int) ?? 0) < (($1["position"] as? Int) ?? 0) }
+        let tags = ((rel["release_tags"] as? [[String: Any]]) ?? []).sorted { (($0["position"] as? Int) ?? 0) < (($1["position"] as? Int) ?? 0) }
+            .compactMap { $0["tag"] as? [String: Any] }.map { ["id": $0["id"] ?? NSNull(), "name": $0["name"] ?? ""] }
+        let lines = r.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: r.artist, title: r.title)] : r.lines
+        let wasLines = was.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: was.artist, title: was.title)] : was.lines
+        // another pressing already in the admin: the copy would join its release and leave its own samples behind
+        if let did = r.discogsId, did != rel["discogs_release_id"] as? Int, !samples.isEmpty {
+            let other = (try JSONSerialization.jsonObject(with: try await rest("GET", "/rest/v1/releases?select=id&discogs_release_id=eq.\(did)", nil))) as? [[String: Any]] ?? []
+            if !other.isEmpty { throw BackendError.server("Discogs release \(did) is already in the admin and this record has clips: change the pressing in the admin") }
+        }
+        let joined = lines.map(\.title).filter { !$0.isEmpty }.joined(separator: " / ")
+        let sameYear = r.year == was.year, sameLabel = r.label == was.label
+        var release: [String: Any] = [
+            "discogs_release_id": r.discogsId.map { $0 as Any } ?? NSNull(),
+            "label": r.label, "label_credit": "", "pre_release": false,
+            "label_id": sameLabel ? (rel["label_id"] ?? NSNull()) : NSNull(),
+            "cat_no": r.catNo,
+            "year": sameYear ? ((rel["year"] as? Int).map(String.init) ?? "") : (r.year.map(String.init) ?? ""),
+            "year_precision": sameYear ? ((rel["year_precision"] as? String) ?? "year") : "year",
+            "country": r.discogsId == was.discogsId ? ((rel["country"] as? String) ?? "") : "",
+            "format": r.format, "macro_genre": (rel["macro_genre"] as? [String]) ?? []]
+        if let genres { release["genres"] = genres.map { ["name": $0] }; release["tags"] = tags }
+        func str(_ k: String) -> Any { (row[k] as? String).map { $0 as Any } ?? "" }
+        let payload: [String: Any] = [
+            "listing_id": listingId,
+            "release": release,
+            "lines": lines.enumerated().map { i, l -> [String: Any] in
+                let title = l.title.trimmingCharacters(in: .whitespaces)
+                var out: [String: Any] = ["artist": l.artist, "artist_credit": "", "title": title.isEmpty ? "Untitled record" : title,
+                                          "artists": l.artist.trimmingCharacters(in: .whitespaces).isEmpty ? [[String: Any]]() : [["name": l.artist]]]
+                // the same artist as before on this line: its chips and printed credit stay
+                if i < wasLines.count, wasLines[i].artist == l.artist, i < oldLines.count {
+                    let chips = ((oldLines[i]["line_artists"] as? [[String: Any]]) ?? []).sorted { (($0["position"] as? Int) ?? 0) < (($1["position"] as? Int) ?? 0) }
+                        .compactMap { $0["artist"] as? [String: Any] }
+                        .map { ["id": $0["id"] ?? NSNull(), "name": $0["name"] ?? "", "discogs_id": $0["discogs_artist_id"] ?? NSNull()] }
+                    if !chips.isEmpty { out["artists"] = chips; out["artist_credit"] = (oldLines[i]["artist"] as? String) ?? "" }
+                }
+                return out
+            },
+            "listing": ["section": "personal", "status": (row["status"] as? String) ?? "draft", "price_mode": (row["price_mode"] as? String) ?? "fixed",
+                        "price_cents": NSNull(), "condition_media": str("condition_media"), "condition_media_b": str("condition_media_b"),
+                        "condition_notes": str("condition_notes"), "sleeve_type": (row["sleeve_type"] as? String) ?? "original",
+                        "condition_sleeve": str("condition_sleeve"), "notes": str("notes"),
+                        // the record's own title when it is not just its tracks
+                        "custom_title": r.title == joined ? "" : r.title,
+                        "photo_keys": (row["photo_keys"] as? [String]) ?? []],
+            // a clip keeps its line while that line still exists
+            "samples": samples.map { s -> [String: Any] in
+                let pos = (s["line"] as? [String: Any])?["position"] as? Int
+                return ["line": pos.flatMap { $0 <= lines.count ? $0 : nil }.map { $0 as Any } ?? "", "audio_key": s["audio_key"] ?? "", "title": s["title"] ?? ""]
+            }
+        ]
+        _ = try await rest("POST", "/rest/v1/rpc/admin_save_listing", ["payload": payload])
+    }
+
     // MARK: Price and conditions (0196): the listing columns the admin's form writes, read and written directly
     // (PostgREST, the admin's own session: RLS listings_admin). No Edge Function, no copy of the data.
 
