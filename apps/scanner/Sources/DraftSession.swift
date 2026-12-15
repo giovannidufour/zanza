@@ -260,6 +260,13 @@ final class DraftSession: ObservableObject {
             let labels = p.photo_keys ?? [], fulls = p.original_keys ?? []
             guard !labels.isEmpty || !fulls.isEmpty, let n = try? FileNamesJS.names(for: r, roles: max(3, labels.count, fulls.count)) else { continue }
             for (keys, folder) in [(labels, archive.labels), (fulls, archive.fullScans)] {
+                // 0225: a record scanned on this Mac is not filled from the admin: its photos there are this Mac's
+                // pushed scans, gaps closed (a Label B pushed alone is the admin's photo 1, not Label A)
+                let scanned = n.images.contains { img in
+                    guard let f = file(named: img.name, in: folder) else { return false }
+                    return !archive.isFetched(folder.lastPathComponent + "/" + f.lastPathComponent)
+                }
+                if scanned { continue }
                 for (i, key) in keys.enumerated() where i < n.images.count {
                     let name = n.images[i].name
                     guard file(named: name, in: folder) == nil else { continue }
