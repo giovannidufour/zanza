@@ -369,58 +369,73 @@
      fullMm, labelMm, measured: the record's diameter in mm when a sheet gives the scale (else null) }.
      Order: sheet v3 (strip, any size) → sheet v2 (7" A4, markers around the record) → the record outline alone. */
   function analyse(sd, format) {
-    var fmt = formatOf(format), toPx = null, sheet = false, offCentre = null, measured = null;
-    var small = downscale(sd, 800);
-    var strip = findStrip(small, sd);
-    if (strip) {
-      var Hs = homography(STRIP, strip);
-      var stripToPx = function (x, y) { return applyH(Hs, x, y); };
-      // the plane above the strip at 1 px/mm: room for a 12" anywhere above it, also off the sheet
-      var found = findRecordOnSheet(sd, stripToPx, [-330, -420, 330, STRIP_TOP - 4], 1);
-      if (found) {
-        sheet = 'v3'; measured = found.r * 2;
+    var fmt = formatOf(format), small = downscale(sd, 800);
+    // a place is believable only inside the photo: the centre and most of the Label circle (Gio 2026-12-15: a 10" side
+    // came out as a grey square, the record "found" off the photo). Each method that fails this gives way to the next.
+    function inPhoto(toPx) {
+      var c = toPx(0, 0), m = 2, n = 0, R = fmt.label / 2;
+      if (!(c[0] >= m && c[1] >= m && c[0] < sd.width - m && c[1] < sd.height - m)) return false;
+      for (var i = 0; i < 16; i++) {
+        var q = toPx(R * Math.cos(i * Math.PI / 8), R * Math.sin(i * Math.PI / 8));
+        if (q[0] >= 0 && q[1] >= 0 && q[0] < sd.width && q[1] < sd.height) n++;
+      }
+      return n >= 12;
+    }
+    function plausible(r) { return r > 60 && r < 170; }   // mm: between a small 7" and a large 12"
+    var tries = [
+      function () {   // sheet v3: the strip
+        var strip = findStrip(small, sd);
+        if (!strip) return null;
+        var Hs = homography(STRIP, strip);
+        var stripToPx = function (x, y) { return applyH(Hs, x, y); };
+        // the plane above the strip at 1 px/mm: room for a 12" anywhere above it, also off the sheet
+        var found = findRecordOnSheet(sd, stripToPx, [-330, -420, 330, STRIP_TOP - 4], 1);
+        if (!found || !plausible(found.r)) return null;
         // the crops' "up" = the photo's up: turn the sheet's axes by the quarter turn closest to the photo's
         var p0 = stripToPx(found.x, found.y), p1 = stripToPx(found.x + 10, found.y);
         var q = Math.round(Math.atan2(p1[1] - p0[1], p1[0] - p0[0]) / (Math.PI / 2));
         var co = Math.round(Math.cos(-q * Math.PI / 2)), si = Math.round(Math.sin(-q * Math.PI / 2));
-        toPx = function (x, y) { return stripToPx(found.x + x * co - y * si, found.y + x * si + y * co); };
         // the Full crop (at 0°) must not reach the strip
         var cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(function (c) { var u = c[0] * fmt.full / 2, v = c[1] * fmt.full / 2; return found.y + u * si + v * co; });
-        if (Math.max.apply(null, cs) > STRIP_TOP) offCentre = 'strip';
-      }
-    }
-    if (!toPx) {
-      var marks = findMarkers(small, sd);
-      if (marks) {
+        return { sheet: 'v3', measured: found.r * 2, offCentre: Math.max.apply(null, cs) > STRIP_TOP ? 'strip' : null,
+                 toPx: function (x, y) { return stripToPx(found.x + x * co - y * si, found.y + x * si + y * co); } };
+      },
+      function () {   // sheet v2: markers around a 7"
+        var marks = findMarkers(small, sd);
+        if (!marks) return null;
         var H = homography(MARKERS, marks);
         var sheetToPx = function (x, y) { return applyH(H, x, y); };
         var det = findRecordOnSheet(sd, sheetToPx);
-        if (det) {
-          sheet = 'v2'; measured = det.r * 2;
-          toPx = function (x, y) { return sheetToPx(x + det.x, y + det.y); };
-          if (Math.abs(det.y) + fmt.full / 2 > 116.5) offCentre = 'vertical';     // a marker falls inside the Full crop
-          else if (Math.abs(det.x) + fmt.full / 2 > 105) offCentre = 'side';       // the sheet edge falls inside it
-        }
+        if (!det || !plausible(det.r)) return null;
+        return { sheet: 'v2', measured: det.r * 2,
+                 offCentre: Math.abs(det.y) + fmt.full / 2 > 116.5 ? 'vertical'      // a marker falls inside the Full crop
+                          : Math.abs(det.x) + fmt.full / 2 > 105 ? 'side' : null,    // the sheet edge falls inside it
+                 toPx: function (x, y) { return sheetToPx(x + det.x, y + det.y); } };
+      },
+      function () {   // no sheet: the record outline made a circle of the chosen size
+        var s4 = downscale(sd, 400);          // the outline search runs many masks: 400 px is plenty
+        var f = detectEllipse(s4);
+        if (!f) return null;
+        var k = sd.width / s4.width, cx = f.cx * k, cy = f.cy * k;
+        var sa = f.a * k / fmt.r, sb = f.b * k / fmt.r, c2 = Math.cos(f.theta), s2 = Math.sin(f.theta);
+        return { sheet: false, measured: null, offCentre: null,
+                 toPx: function (x, y) {               // circle (mm) → ellipse (px)
+                   var u = x * c2 + y * s2, v = -x * s2 + y * c2, U = u * sa, V = v * sb;
+                   return [cx + U * c2 - V * s2, cy + U * s2 + V * c2];
+                 } };
       }
-    }
-    if (!toPx) {
-      var s4 = downscale(sd, 400);          // the outline search runs many masks: 400 px is plenty
-      var f = detectEllipse(s4);
-      if (!f) return null;
-      var k = sd.width / s4.width, cx = f.cx * k, cy = f.cy * k;
-      var sa = f.a * k / fmt.r, sb = f.b * k / fmt.r, c2 = Math.cos(f.theta), s2 = Math.sin(f.theta);
-      toPx = function (x, y) {               // circle (mm) → ellipse (px)
-        var u = x * c2 + y * s2, v = -x * s2 + y * c2, U = u * sa, V = v * sb;
-        return [cx + U * c2 - V * s2, cy + U * s2 + V * c2];
-      };
-    }
-    var hole = findHole(sd, toPx);
+    ];
+    var got = null;
+    for (var t = 0; t < tries.length && !got; t++) { var g = tries[t](); if (g && inPhoto(g.toPx)) got = g; }
+    if (!got) return null;
+    var toPx = got.toPx, hole = findHole(sd, toPx);
     if (hole) { var base = toPx; toPx = function (x, y) { return base(x + hole.x, y + hole.y); }; }
     var a = toPx(-10, 0), b = toPx(10, 0);
-    return { toPx: toPx, sheet: sheet, hole: hole ? { r: hole.r } : null, offCentre: offCentre,
+    return { toPx: toPx, sheet: got.sheet, hole: hole ? { r: hole.r } : null, offCentre: got.offCentre,
              pxPerMm: Math.hypot(b[0] - a[0], b[1] - a[1]) / 20,
-             format: String(format || '7').replace(/["″]/g, ''), fullMm: fmt.full, labelMm: fmt.label, recordR: fmt.r, measured: measured };
+             format: String(format || '7').replace(/["″]/g, ''), fullMm: fmt.full, labelMm: fmt.label, recordR: fmt.r, measured: got.measured };
   }
+
 
   // a square crop of `mm` millimetres centred on the hole, turned by `angle` degrees (clockwise), bilinear
   function crop(sd, an, mm, size, angle) {
