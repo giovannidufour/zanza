@@ -4,8 +4,10 @@ import JavaScriptCore
 /// Archive environment (decision 0218): Gio's own records, ripped with the same tools as the shop drafts, kept on the
 /// Mac only. The Rips folder (default ~/Desktop/Rips, next to Shop) holds `archive.json` and the same folders as the
 /// shop: Label, Full scan, Mp3, Wav, Video, flat. Names: `Artist - Title [LABEL FORMAT]` (file-names.js ripNames);
-/// a second copy of a record gets ` (2)` on every name (`copy`, fixed when the record is added). Nothing here is ever sent to the admin or read by
-/// Push / the originals backfill.
+/// a second copy of a record gets ` (2)` on every name (`copy`, fixed when the record is added).
+/// Decision 0222: every record is also a listing of the admin's Personal collection (section `personal`, 0221):
+/// `listingId` links them. archive.json stays the local cache (copy number, naming, Discogs positions); the admin is
+/// the catalogue (sync() in DraftSession). Push sends scans and clips to that listing; the Rips names stay.
 struct ArchiveRecord: Codable, Identifiable, Equatable {
     struct Line: Codable, Equatable { var position: String; var artist: String; var title: String }
     var id: UUID
@@ -23,6 +25,10 @@ struct ArchiveRecord: Codable, Identifiable, Equatable {
     var format: String             // 7", 10", 12", LP or ""
     var genres: [String]
     var lines: [Line]
+    /// 0222: the admin listing (Personal collection) of this record, its SKU and first photo; nil = not in the admin yet
+    var listingId: String? = nil
+    var sku: Int? = nil
+    var photoKey: String? = nil
 
     /// the id the shared machinery (DraftSession, jobs, session assignments) knows it by
     var draftID: String { ArchiveRecord.prefix + id.uuidString }
@@ -31,8 +37,9 @@ struct ArchiveRecord: Codable, Identifiable, Equatable {
 
     var displayTitle: String { [artist, title].filter { !$0.isEmpty }.joined(separator: " - ") }
     /// "7\" · added 2026-11-02" (first line of the row and of the head)
-    var kicker: String { [format.isEmpty ? nil : format, "added \(added)"].compactMap { $0 }.joined(separator: " · ") }
-    var summary: DraftSummary { DraftSummary(id: draftID, sku: nil, title: displayTitle, cat_no: catNo.isEmpty ? nil : catNo, photo_key: nil) }
+    var kicker: String { [format.isEmpty ? nil : format, "added \(added)", sku.map { "SKU " + String(format: "%05d", $0) }].compactMap { $0 }.joined(separator: " · ") }
+    /// sku stays nil here: shop names and shop folders are found by SKU, a Rips record never is (0218)
+    var summary: DraftSummary { DraftSummary(id: draftID, sku: nil, title: displayTitle, cat_no: catNo.isEmpty ? nil : catNo, photo_key: photoKey) }
     /// as the shop's tags (scan-targets): album = label + format, album artist "Gio"
     var tags: DraftTags {
         let album = [label.trimmingCharacters(in: .whitespaces), format].filter { !$0.isEmpty }.joined(separator: " ")
@@ -104,6 +111,27 @@ final class ArchiveStore: ObservableObject {
 
     func existing(discogsId: Int) -> [ArchiveRecord] { records.filter { $0.discogsId == discogsId } }
 
+    /// 0222: a record changed by the sync (same id), written to archive.json
+    func replace(_ r: ArchiveRecord) throws {
+        guard let i = records.firstIndex(where: { $0.id == r.id }) else { return }
+        let old = records[i]
+        records[i] = r
+        do { try save() } catch { records[i] = old; throw error }
+        nameCache = nameCache.filter { !$0.key.hasPrefix(r.id.uuidString) }
+    }
+
+    /// 0222: the base names of every file in the Rips folders (one listing per sync)
+    func filesOnDisk() -> Set<String> {
+        var out = Set<String>()
+        for f in subfolders { for file in (try? FileManager.default.contentsOfDirectory(atPath: f.path)) ?? [] { out.insert((file as NSString).deletingPathExtension) } }
+        return out
+    }
+    /// 0222: a record with files in the Rips keeps its names: the sync no longer changes what its names are made of
+    func hasFiles(_ r: ArchiveRecord, on disk: Set<String>) -> Bool {
+        guard let n = names(r, roles: 12) else { return false }
+        return (n.images.map(\.name) + n.clips.map(\.name)).contains { disk.contains($0) }
+    }
+
     func clearNames() { nameCache = [:] }
 
     /// Adds a record to archive.json. Its copy number is the first that gives names no other record has and no file in
@@ -113,20 +141,25 @@ final class ArchiveStore: ObservableObject {
         if records.contains(where: { $0.id == r.id }) { r.id = UUID() }
         r.naming = 2
         try makeFolders()
-        let fm = FileManager.default
-        var taken = Set<String>()
-        for other in records { if let n = names(other) { taken.formUnion(n.images.map(\.name) + n.clips.map(\.name)) } }
-        for f in subfolders { for file in (try? fm.contentsOfDirectory(atPath: f.path)) ?? [] { taken.insert((file as NSString).deletingPathExtension) } }
-        var copy = 1
-        while true {
-            r.copy = copy == 1 ? nil : copy
-            guard let n = names(r) else { throw ScanError.message("file-names.js is missing from the app: rebuild it with build.sh.") }
-            if (n.images.map(\.name) + n.clips.map(\.name)).allSatisfy({ !taken.contains($0) }) { break }
-            copy += 1
-        }
+        try assignCopy(&r)
         records.append(r)
         do { try save() } catch { records.removeAll { $0.id == r.id }; throw error }
         return r
+    }
+
+    /// The first copy number that gives names no other record has and no file in the Rips folders has. Also after
+    /// the sync changed a record without files (0222): an "Untitled record (2)" named in the admin loses its " (2)".
+    func assignCopy(_ r: inout ArchiveRecord) throws {
+        var taken = filesOnDisk()
+        for other in records where other.id != r.id { if let n = names(other) { taken.formUnion(n.images.map(\.name) + n.clips.map(\.name)) } }
+        var copy = 1
+        while true {
+            r.copy = copy == 1 ? nil : copy
+            // not the cache: it is keyed by id and copy, and the sync may have just changed the record's words
+            guard let n = try? FileNamesJS.names(for: r, roles: 6) else { throw ScanError.message("file-names.js is missing from the app: rebuild it with build.sh.") }
+            if (n.images.map(\.name) + n.clips.map(\.name)).allSatisfy({ !taken.contains($0) }) { break }
+            copy += 1
+        }
     }
 
     /// Characters macOS (and Finder) cannot take in a folder name; never a leading dot; at most 120 characters

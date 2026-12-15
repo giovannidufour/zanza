@@ -6,8 +6,9 @@
 --   (admin_save_listing, admin_set_status, admin_bulk_status) all stop on the check below, and the shop's policy
 --   (listings_read: status <> 'draft') never shows a draft. Drafts do not ask for a shop rebuild (0013).
 -- · "Move to Bargain crate" (admin bulk action) = section 'sale' + bargain, still a draft.
--- · collection_records rows → listings: one release (format, label, cat no, year) + line 1 (artist, title), the photos
---   (all originals/ keys, Label and Full) in original_keys. The table, its triggers and its purge reference go;
+-- · collection_records rows → listings: one release (format, label, cat no, year) + line 1 (artist, title), the Label
+--   photos in photo_keys (as Take photos does), the Full photos in original_keys (applied 2026-12-15 in two steps:
+--   all in original_keys first, Labels moved to photo_keys right after; same result). The table, its triggers and its purge reference go;
 --   admin_media_to_purge goes back to the 0045 version. Dropping a table fires no row triggers: no photo is trashed.
 
 alter table public.listings drop constraint if exists listings_section_check;
@@ -39,9 +40,9 @@ begin
       v_n := v_n + 1;
       v_slug := v_base || '-' || v_n;
     end loop;
-    insert into public.listings (slug, release_id, section, status, price_mode, sleeve_type, notes, original_keys, created_at)
+    insert into public.listings (slug, release_id, section, status, price_mode, sleeve_type, notes, photo_keys, original_keys, created_at)
     values (v_slug, v_release, 'personal', 'draft', 'fixed', 'original', nullif(trim(c.notes), ''),
-            c.label_keys || c.full_keys, c.created_at);
+            c.label_keys, c.full_keys, c.created_at);
   end loop;
 end
 $$;

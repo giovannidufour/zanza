@@ -276,7 +276,7 @@ struct SamplesColumn: View {
                 Spacer(minLength: 0)
             }
             ExportPanel(session: model.session, drafts: model.drafts, jobs: model.jobs)
-            Text(model.drafts.isArchive ? "Archive · nothing is sent to the admin" : model.drafts.signIn.isSignedIn ? "Signed in" : "Signed out").bodyStyle(12, color: Theme.textModerate)
+            Text(model.drafts.isArchive ? (model.drafts.signIn.isSignedIn ? "Archive · Personal collection of the admin" : "Archive · signed out: sign in under Shop to sync") : model.drafts.signIn.isSignedIn ? "Signed in" : "Signed out").bodyStyle(12, color: Theme.textModerate)
         }
         .padding(24)
         .frame(maxHeight: .infinity, alignment: .top)

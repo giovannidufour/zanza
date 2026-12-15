@@ -13,7 +13,7 @@ struct EnvironmentSwitch: View {
             Button { drafts.switchEnvironment(.archive) } label: { Text("Archive").frame(maxWidth: .infinity) }
                 .buttonStyle(ZButtonStyle(primary: drafts.isArchive))
                 .keyboardShortcut("2", modifiers: [.command, .shift])
-                .help("Archive: your own records, kept on this Mac (⇧⌘2)")
+                .help("Archive: your records, the admin's Personal collection (⇧⌘2)")
         }
     }
 }
@@ -56,24 +56,25 @@ struct ArchiveColumn: View {
                         DraftResult(draft: d, scanned: drafts.scannedCount(d), imageSlots: drafts.slotCounts[d.id]?.images ?? 3,
                                     clips: model.clipCount(d), clipSlots: drafts.slotCounts[d.id]?.clips, selected: open,
                                     imageMedia: model.imageMedia(d), clipMedia: model.clipMedia(d), price: nil,
-                                    push: .none, job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs,
+                                    push: model.pushState(d), onPush: { model.push(d) }, job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs,
                                     kicker: rec?.kicker ?? "", thumb: rec.flatMap { model.disk.archiveThumbs[$0.id.uuidString] })
                             .onTapGesture { drafts.pick(d); model.jobs.markSeen(d.id) }
                             .background(open ? Theme.surfaceHover : Color.clear)
                             .overlay(Rectangle().stroke(open ? Theme.divider : Color.clear, lineWidth: 1))
                     }
                     if archive.records.isEmpty {
-                        Text("No records yet. New record adds one from Discogs, or by hand. The list lives in archive.json in \(archive.folder.lastPathComponent).")
+                        Text("No records yet. New record adds one from Discogs, or by hand, to the admin's Personal collection; its photos from the phone come here too.")
                             .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true).padding(.vertical, 8)
                     }
                 }
             }
             .frame(maxHeight: .infinity)
         }
-        .onAppear { if drafts.results.isEmpty { drafts.search() } }
+        .onAppear { if drafts.results.isEmpty { drafts.search() }; drafts.syncArchive() }   // 0222: once per visit
     }
 
     var caption: String {
+        if drafts.archiveSyncing { return "Syncing with the admin…" }
         let total = archive.records.count
         if drafts.query.trimmingCharacters(in: .whitespaces).isEmpty { return total == 1 ? "1 record" : "\(total) records" }
         return "\(drafts.results.count) of \(total) records match “\(drafts.query)”"
@@ -81,7 +82,7 @@ struct ArchiveColumn: View {
 }
 
 /// `new draft panel` with the Archive's words (0218): Discogs search → one click reads the release and adds the record.
-/// Nothing is written on the server. No results → Add by hand.
+/// 0222: the record is made in the admin's Personal collection too. No results → Add by hand.
 struct NewRecordPanel: View {
     @ObservedObject var drafts: DraftSession
     var body: some View {

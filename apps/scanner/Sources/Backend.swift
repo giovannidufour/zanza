@@ -224,6 +224,61 @@ final class Backend {
         return .created(id: id, sku: sku)
     }
 
+    // MARK: Personal collection (0221, 0222): the Archive's records are listings of section `personal`, read and written
+    // directly (PostgREST, the admin's own session: RLS listings_admin), as Price and conditions
+
+    struct PersonalLine: Decodable { let position: Int; let artist: String?; let title: String? }
+    struct PersonalRelease: Decodable {
+        let discogs_release_id: Int?; let label: String?; let cat_no: String?; let year: Int?; let year_precision: String?
+        let format: String?; let genres: [String]?; let lines: [PersonalLine]?
+    }
+    struct PersonalRecord: Decodable {
+        let id: String; let sku: Int?; let created_at: String; let custom_title: String?; let photo_keys: [String]?
+        let release: PersonalRelease?
+    }
+
+    /// Every Personal collection record (drafts: a personal listing is never published), newest first
+    func personalRecords() async throws -> [PersonalRecord] {
+        let q = "/rest/v1/listings?select=id,sku,created_at,custom_title,photo_keys,release:releases(discogs_release_id,label,cat_no,year,year_precision,format,genres,lines:release_lines(position,artist,title))&section=eq.personal&status=eq.draft&order=created_at.desc"
+        return try JSONDecoder().decode([PersonalRecord].self, from: try await rest("GET", q, nil))
+    }
+
+    /// The ids of the Personal collection: the Shop list leaves them out
+    func personalIDs() async throws -> Set<String> {
+        let rows = (try JSONSerialization.jsonObject(with: try await rest("GET", "/rest/v1/listings?select=id&section=eq.personal", nil))) as? [[String: Any]] ?? []
+        return Set(rows.compactMap { $0["id"] as? String })
+    }
+
+    /// A draft made by scanner-draft (from Discogs) becomes a Personal collection record
+    func makePersonal(_ id: String) async throws {
+        let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&status=eq.draft&select=id", ["section": "personal", "bargain": false])
+        let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
+        if rows.isEmpty { throw BackendError.server("The draft is no longer in the admin") }
+    }
+
+    /// A record by hand (no Discogs release) as a Personal collection record: admin_save_listing, as the admin's Save
+    func createPersonal(_ r: ArchiveRecord) async throws -> (id: String, sku: Int?) {
+        let lines = r.lines.isEmpty ? [ArchiveRecord.Line(position: "", artist: r.artist, title: r.title)] : r.lines
+        let payload: [String: Any] = [
+            "release": ["discogs_release_id": r.discogsId.map { $0 as Any } ?? NSNull(), "label": r.label, "label_credit": "", "pre_release": false,
+                        "label_id": NSNull(), "cat_no": r.catNo, "year": r.year.map(String.init) ?? "", "year_precision": "year", "country": "",
+                        "format": r.format, "macro_genre": [String](), "genres": r.genres.map { ["name": $0] }, "tags": [[String: Any]]()],
+            "lines": lines.map { l -> [String: Any] in
+                let title = l.title.trimmingCharacters(in: .whitespaces)
+                return ["artist": l.artist, "artist_credit": "", "title": title.isEmpty ? "Untitled record" : title,
+                        "artists": l.artist.trimmingCharacters(in: .whitespaces).isEmpty ? [[String: Any]]() : [["name": l.artist]]]
+            },
+            "listing": ["section": "personal", "status": "draft", "price_mode": "fixed", "price_cents": NSNull(), "condition_media": "",
+                        "condition_media_b": "", "condition_notes": "", "sleeve_type": "original", "condition_sleeve": "", "notes": "",
+                        "custom_title": "", "photo_keys": [String]()],
+            "samples": [[String: Any]]()
+        ]
+        let data = try await rest("POST", "/rest/v1/rpc/admin_save_listing", ["payload": payload])
+        let out = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        guard let id = out["listing_id"] as? String else { throw BackendError.server("The admin did not save the record") }
+        return (id, out["sku"] as? Int)
+    }
+
     // MARK: Price and conditions (0196): the listing columns the admin's form writes, read and written directly
     // (PostgREST, the admin's own session: RLS listings_admin). No Edge Function, no copy of the data.
 
