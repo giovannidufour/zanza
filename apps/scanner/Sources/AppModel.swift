@@ -434,6 +434,7 @@ final class AppModel: ObservableObject {
         let own = Set(rec.flatMap { drafts.archive.names($0)?.clips.map(\.name) } ?? [])
         let assigned = Set(session.assignments.values.filter { rec != nil ? $0.draftID == d.id : $0.sku == sku }.map(\.name))
         let written = Set(exports.keys.filter { rec != nil ? own.contains($0) : $0.hasPrefix(sku + "_") })
+            .union(rec != nil ? own.intersection(disk.ripsExported) : disk.exported.filter { $0.hasPrefix(sku + "_") })   // 0224: files without a record
         let all = assigned.union(written)
         if all.isEmpty { return Media(count: 0, state: .none, note: "No clips yet") }
         var notes: [String] = []
@@ -441,7 +442,7 @@ final class AppModel: ObservableObject {
             let parts = clipFileName(n).split(separator: "_")
             let role = (rec != nil ? parts.first : parts.dropFirst().first).map { $0.uppercased() } ?? n
             if let r = exports[n] { if let m = r.missing { notes.append(m) } }
-            else { notes.append("\(role) not written yet") }
+            else if !(disk.exported.contains(n) || disk.ripsExported.contains(n)) { notes.append("\(role) not written yet") }
         }
         if jobs.isActive(d.id, .export) { notes.append("writing…") }
         return Media(count: all.count, state: notes.isEmpty ? .complete : .partial,
@@ -457,10 +458,13 @@ final class AppModel: ObservableObject {
             let p = f.split(separator: "_"); guard p.count > 1, Int(p[1]) != nil else { continue }
             items.append("img:\(f):\(disk.labels[f]!)")
         }
+        let assigned = Set(session.assignments.values.filter { $0.sku == sku }.map(\.name))
         for (file, a) in session.assignments.sorted(by: { $0.value.name < $1.value.name }) where a.sku == sku {
             let c = session.clips.first { $0.file == file }
             items.append("clip:\(a.name):\(file):\(c?.trimStart ?? 0):\(c?.trimEnd ?? 0)")
         }
+        // 0224: a clip already written (MP3 / WAV in the folders) whose session clip is gone is pushed from that file
+        for name in disk.exported.sorted() where name.hasPrefix(sku + "_") && !assigned.contains(name) { items.append("file:\(name)") }
         return items
     }
 
@@ -478,6 +482,8 @@ final class AppModel: ObservableObject {
             let c = session.clips.first { $0.file == file }
             items.append("clip:\(a.name):\(file):\(c?.trimStart ?? 0):\(c?.trimEnd ?? 0)")
         }
+        let assigned = Set(session.assignments.values.filter { $0.draftID == d.id }.map(\.name))
+        for c in n.clips where disk.ripsExported.contains(c.name) && !assigned.contains(c.name) { items.append("file:\(c.name)") }   // 0224
         return items
     }
 
@@ -547,16 +553,29 @@ final class AppModel: ObservableObject {
         let labels = rec != nil ? drafts.archive.labels : folder
         let found: [(role: Int, url: URL)] = names.compactMap { n in drafts.file(named: n.name, in: labels).map { (n.role, $0) } }
         let clips: [(line: Int, url: URL, trim: Double, trimEnd: Double, label: String)] = slots.compactMap { slot in
-            guard let line = slot.line, let c = session.clip(assignedTo: slot.name) else { return nil }
+            guard let line = slot.line else { return nil }
             // "Clip A1 · Artist - Title" for the confirm dialog, never a bare "A"
             let track = [slot.artist, slot.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
-            return (line, c.url, c.trimStart, c.trimEnd, "Clip \(slot.label)" + (track.isEmpty ? "" : " · \(track)"))
+            let label = "Clip \(slot.label)" + (track.isEmpty ? "" : " · \(track)")
+            if let c = session.clip(assignedTo: slot.name) { return (line, c.url, c.trimStart, c.trimEnd, label) }
+            // 0224: no session clip (moved record, cleared session): the file already written, WAV first. It is
+            // already trimmed and has the +8 dB of 0157; the push only levels it for the web (web-level.js sets a
+            // loudness target, it adds no gain of its own on top), never the boost again
+            if let f = writtenClip(slot.name) { return (line, f, 0, 0, label) }
+            return nil
         }
         let missingLines = slots.filter { $0.line == nil && session.clip(assignedTo: $0.name) != nil }.count
         // snapshot and copies in the same main-actor step: no rename or rescan can fall between them
         let snapshot = pushItems(d)
         let (images, copies) = try Self.copyScans(found)
         return PushPlan(draft: d, target: rec?.listingId ?? d.id, images: images, clips: clips, missingLines: missingLines, snapshot: snapshot, copies: copies)
+    }
+
+    /// The WAV, else the MP3 320, already written for a clip slot
+    func writtenClip(_ name: String) -> URL? {
+        let dirs = clipDirs(name), fm = FileManager.default
+        return [dirs.wav.appendingPathComponent(name).appendingPathExtension("wav"), dirs.mp3.appendingPathComponent(name).appendingPathExtension("mp3")]
+            .first { fm.fileExists(atPath: $0.path) }
     }
 
     /// What a push would replace in the admin, as readable names ("Label A", "Clip A1 · …")

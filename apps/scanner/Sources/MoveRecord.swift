@@ -25,6 +25,7 @@ extension AppModel {
                     report += self.copy(a, from: store.fullScans, to: b, in: self.originalsFolder)
                 }
                 for (a, b) in self.clipPairs(rips.clips, shop.clips) {
+                    if let e = self.exports[a.name], self.exports[b.name] == nil { self.exports[b.name] = e }   // written: complete there too
                     let dirs = self.clipDirs(b.name)
                     report += self.copy(a.name, from: store.mp3, to: b.name, in: dirs.mp3)
                     report += self.copy(a.name, from: store.wav, to: b.name, in: dirs.wav)
@@ -68,6 +69,7 @@ extension AppModel {
                     report += self.copy(a, from: self.originalsFolder, to: b, in: store.fullScans)
                 }
                 for (a, b) in self.clipPairs(shop.clips, rips.clips) {
+                    if let e = self.exports[a.name], self.exports[b.name] == nil { self.exports[b.name] = e }
                     let dirs = self.clipDirs(a.name)
                     report += self.copy(a.name, from: dirs.mp3, to: b.name, in: store.mp3)
                     report += self.copy(a.name, from: dirs.wav, to: b.name, in: store.wav)
