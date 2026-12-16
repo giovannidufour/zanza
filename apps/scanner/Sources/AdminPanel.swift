@@ -83,6 +83,7 @@ struct DraftColumn: View {
                                         push: model.pushState(d), onPush: { model.push(d) },
                                         job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs)
                                 .onTapGesture { drafts.pick(d); model.jobs.markSeen(d.id) }
+                                .contextMenu { Button("Push and Replace Admin Files") { model.push(d, replace: true) } }   // 0229
                         }
                         .background(open ? Theme.surfaceHover : Color.clear)
                         .overlay(Rectangle().stroke(open ? Theme.divider : Color.clear, lineWidth: 1))
@@ -111,18 +112,22 @@ struct DraftResult: View {
     var onPush: () -> Void = {}
     var job: JobQueue.Job?
     @ObservedObject var jobs: JobQueue
+    /// Archive record (0218): "7\" · added 2026-11-02" in place of "SKU · Draft", and its Label A from the disk
+    var kicker: String? = nil
+    var thumb: CGImage? = nil
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
             ZStack {
                 Rectangle().fill(Theme.surfaceSubtle)
-                if let url = draft.photoURL {
+                if let thumb { Image(decorative: thumb, scale: 1).resizable().scaledToFill() }
+                else if let url = draft.photoURL {
                     AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
                 }
             }
             .frame(width: 40, height: 40).clipped()
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text("SKU \(draft.skuText) · Draft").labelStyle(10, color: Theme.textModerate)
+                    Text(kicker ?? "SKU \(draft.skuText) · \(draft.statusText)").labelStyle(10, color: Theme.textModerate)
                     Spacer()
                     pushButton
                 }
@@ -151,6 +156,8 @@ struct ImageSlotRow: View {
     let isTarget: Bool
     let remove: () -> Void
     let open: () -> Void
+    /// 0225: an empty position becomes the next scan (Label B without Label A)
+    var pick: () -> Void = {}
     var body: some View {
         HStack(spacing: 12) {
             if slot.scanned && !isTarget {
@@ -189,6 +196,9 @@ struct ImageSlotRow: View {
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(isTarget ? Theme.surfaceHover : Color.clear)
         .overlay(Rectangle().stroke(isTarget ? Theme.divider : Color.clear, lineWidth: 1))
+        .contentShape(Rectangle())
+        .onTapGesture { if !slot.scanned && !isTarget { pick() } }
+        .help(!slot.scanned && !isTarget ? "Scan into this position next" : "")
     }
 }
 
@@ -225,7 +235,7 @@ struct DraftDetail: View {
 
     func draftHead(_ d: DraftSummary) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("SKU \(d.skuText) · Draft").labelStyle(12, color: Theme.textModerate)
+            Text("SKU \(d.skuText) · \(d.statusText)").labelStyle(12, color: Theme.textModerate)
             Text(d.title).labelStyle(16).lineLimit(3).help(d.title)
         }
     }
@@ -242,7 +252,7 @@ struct DraftDetail: View {
                     ImageSlotRow(index: i, label: i < drafts.names.count ? drafts.names[i].label : "",
                                  name: i < drafts.names.count ? drafts.names[i].name : "",
                                  slot: slot, isTarget: drafts.target == i,
-                                 remove: { drafts.remove(at: i) }, open: { drafts.lightbox = i })
+                                 remove: { drafts.remove(at: i) }, open: { drafts.lightbox = i }, pick: { drafts.pickTarget(i) })
                         .contextMenu {
                             if slot.scanned { Button("Move Scan to Trash") { drafts.remove(at: i) } }
                         }
@@ -255,7 +265,7 @@ struct DraftDetail: View {
             .listStyle(.plain)
             .scrollContentBackground(.hidden)
             .frame(minHeight: 150, idealHeight: CGFloat(drafts.slots.count) * 76, maxHeight: CGFloat(drafts.slots.count) * 76)
-            Text("Drag scanned images to change the order: files are renamed").bodyStyle(12, color: Theme.textModerate)
+            Text("Drag scanned images to change the order: files are renamed. Click an empty position to scan it next.").bodyStyle(12, color: Theme.textModerate)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

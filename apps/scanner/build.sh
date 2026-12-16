@@ -11,6 +11,7 @@ swiftc -O -swift-version 5 -target arm64-apple-macos13.0 \
 cp Info.plist "$APP/Contents/Info.plist"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"   # made by tools/make-icon.swift (README)
 cp ../../packages/audio/web-level.js "$APP/Contents/Resources/web-level.js"   # 0192: the shop's sample level, same file as the admin
+cp ../../packages/file-names/file-names.js "$APP/Contents/Resources/file-names.js"   # 0218: Archive names, the shop's rule without SKU
 # Admin link (0138): Supabase URL + publishable key (public) and media base URL, from the git-ignored env file
 ENV=../storefront/.supabase.env
 if [ -f "$ENV" ]; then

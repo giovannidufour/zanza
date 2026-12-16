@@ -11,20 +11,34 @@ final class AppModel: ObservableObject {
     let session = SessionModel()
     /// Price and conditions of the drafts (0196)
     let pricing = PricingModel()
-    enum Tab { case scans, samples, price }
+    enum Tab { case scans, samples, price, info }
     @Published var tab: Tab = .scans { didSet { session.active = tab == .samples; if tab != .samples { session.stop() } } }
     /// Export and Push to admin run here, one at a time, in the background (0143)
     let jobs = JobQueue()
     /// Removal feedback with Undo (0149)
     let toasts = ToastCenter()
     /// What is on disk, read in the background when something changes (rows used to list folders on every redraw)
-    struct DiskIndex { var labels: [String: String] = [:]; var exported: Set<String> = [] }
+    /// `rips`: the files of the Rips Label folder (0218, name → size:date); `ripsExported`: MP3 / WAV in the Rips;
+    /// `archiveThumbs`: Label A of each Rips record, by record id
+    struct DiskIndex { var labels: [String: String] = [:]; var exported: Set<String> = []; var rips: [String: String] = [:]; var ripsExported: Set<String> = []; var archiveThumbs: [String: CGImage] = [:] }
     @Published var disk = DiskIndex()
     func refreshDisk() {
         let labels = folder, wav = wavFolder, mp3 = mp3Folder
-        DispatchQueue.global(qos: .utility).async {
+        let store = drafts.archive
+        let ripsLabels = store.labels, ripsAudio = [store.mp3, store.wav]
+        // Label A's name of each record (file-names.js runs here, on the main thread, cached)
+        // 0225: Label A, else Label B (a record kept for side B only)
+        let labelA: [(String, [String])] = store.records.compactMap { r in store.names(r).map { (r.id.uuidString, Array($0.images.prefix(2).map(\.name))) } }
+        diskGeneration += 1
+        let generation = diskGeneration
+        // one refresh at a time, in order (bug 2026-12-16: at launch many refreshes ran at once, each making every
+        // Archive thumbnail again, and the Shop rows showed "0 images" until they were done)
+        diskQueue.async {
+            guard generation == self.currentGeneration() else { return }   // a newer refresh is queued: skip this one
+            let (oldThumbs, oldRips) = DispatchQueue.main.sync { (self.disk.archiveThumbs, self.disk.rips) }
             let fm = FileManager.default
             var idx = DiskIndex()
+            // 1. the file lists (fast): published at once, with the thumbnails there are
             for f in (try? fm.contentsOfDirectory(atPath: labels.path)) ?? [] where !f.hasPrefix(".") {
                 let a = try? fm.attributesOfItem(atPath: labels.appendingPathComponent(f).path)
                 idx.labels[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
@@ -34,9 +48,36 @@ final class AppModel: ObservableObject {
                     idx.exported.insert((f as NSString).deletingPathExtension)
                 }
             }
-            DispatchQueue.main.async { self.disk = idx }
+            // the Rips folders only: never read by the shop's code (Push, backfill)
+            for f in (try? fm.contentsOfDirectory(atPath: ripsLabels.path)) ?? [] where !f.hasPrefix(".") {
+                let a = try? fm.attributesOfItem(atPath: ripsLabels.appendingPathComponent(f).path)
+                idx.rips[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
+            }
+            for dir in ripsAudio {
+                for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".wav") || f.hasSuffix(".mp3") {
+                    idx.ripsExported.insert((f as NSString).deletingPathExtension)
+                }
+            }
+            let byBase = Dictionary(idx.rips.keys.map { (($0 as NSString).deletingPathExtension, $0) }, uniquingKeysWith: { a, _ in a })
+            var todo: [(String, String)] = []
+            for (id, names) in labelA {   // the row thumbnail, made again only when that file changed
+                guard let file = names.lazy.compactMap({ byBase[$0] }).first else { continue }
+                if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t } else { todo.append((id, file)) }
+            }
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk = idx; self.diskLoaded = true } }
+            // 2. the missing thumbnails (slow), then published again
+            guard !todo.isEmpty else { return }
+            for (id, file) in todo {
+                if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
+            }
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk.archiveThumbs = idx.archiveThumbs } }
         }
     }
+    private var diskGeneration = 0
+    /// false until the first disk read is done: the rows show no counts and no Push yet (not "0", "Push 4")
+    @Published var diskLoaded = false
+    private let diskQueue = DispatchQueue(label: "disk-index", qos: .utility)
+    private func currentGeneration() -> Int { DispatchQueue.main.sync { diskGeneration } }
     private var forward: [AnyCancellable] = []
     /// per draft id: the slot files last pushed to the admin (synced = the same now), 0142
     @Published var pushed: [String: [String]] = (UserDefaults.standard.dictionary(forKey: "pushed") as? [String: [String]]) ?? [:] {
@@ -117,10 +158,17 @@ final class AppModel: ObservableObject {
         forward = [jobs.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
                    session.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
                    pricing.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
-                   // the price chip of every listed draft (0196): read the terms of drafts not read yet
-                   drafts.$results.sink { [weak self] list in self?.pricing.load(list.map(\.id)) }]
+                   drafts.archive.objectWillChange.sink { [weak self] _ in self?.objectWillChange.send() },
+                   drafts.$environment.sink { [weak self] _ in self?.objectWillChange.send() },
+                   // the price chip of every listed draft (0196): read the terms of drafts not read yet (never Archive records)
+                   drafts.$results.sink { [weak self] list in self?.pricing.load(list.map(\.id).filter { !ArchiveRecord.isArchive($0) }) }]
         previewZone = zone(for: preset)
         center = CGPoint(x: previewZone.midX, y: previewZone.midY)
+        // Rips files of the first build get the new names once (0218); --migrate-rips runs it itself to print the report
+        if !CommandLine.arguments.contains("--migrate-rips") {
+            let report = migrateRips()
+            if !report.isEmpty { caption = "Rips renamed · " + report.joined(separator: " · ") }
+        }
     }
 
     var current: ScanStep? { steps.first { $0.id == currentID } }
@@ -196,6 +244,11 @@ final class AppModel: ObservableObject {
 
     /// Clips of a draft for its row: assigned in the session or already exported (WAV of that SKU)
     func clipCount(_ d: DraftSummary) -> Int {
+        if let r = drafts.record(d.id) {   // Rips: assigned to it, or an MP3 / WAV of one of its clip names
+            var names = Set(session.assignments.values.filter { $0.draftID == d.id }.map(\.name))
+            for c in drafts.archive.names(r)?.clips ?? [] where disk.ripsExported.contains(c.name) { names.insert(c.name) }
+            return names.count
+        }
         let sku = d.skuText
         var names = Set(session.assignments.values.filter { $0.sku == sku }.map(\.name))
         for f in disk.exported where f.hasPrefix(sku + "_") {
@@ -228,13 +281,27 @@ final class AppModel: ObservableObject {
 
     private struct Planned { let clip: SessionClip; let slot: ClipTarget; let tags: AudioExport.Tags; let cover: URL?; let wav: Bool; let video: Bool; let hash: String }
 
-    func videoURL(_ name: String) -> URL { videoFolder.appendingPathComponent(name).appendingPathExtension("mp4") }
+    /// Where a clip slot's files go: the shop's MP3 / WAV / video folders, or for a Rips name (no SKU) Rips/Mp3, Wav, Video (0218)
+    struct ClipDirs { let mp3: URL; let wav: URL; let video: URL }
+    func clipDirs(_ name: String) -> ClipDirs {
+        if !isShopName(name) { let a = drafts.archive; return ClipDirs(mp3: a.mp3, wav: a.wav, video: a.video) }
+        return ClipDirs(mp3: mp3Folder, wav: wavFolder, video: videoFolder)
+    }
+    func videoURL(_ name: String) -> URL { clipDirs(name).video.appendingPathComponent(name).appendingPathExtension("mp4") }
+    /// "Show in Finder" of an export job
+    func exportFolder(_ id: String) -> URL {
+        if ArchiveRecord.isArchive(id) { return drafts.archive.mp3 }
+        return mp3Folder
+    }
 
     /// Plans the writes of one draft: assigned clips whose inputs changed (or whose files are gone); WAVs and videos unticked go
     private func plan(_ id: String) -> (writes: [Planned], dropWAV: [String], dropVideo: [String])? {
         guard let c = drafts.cache[id] else { return nil }
         let sku = c.draft.skuText
-        func labelFile(_ role: Int) -> URL? { c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: folder) } }
+        let rec = drafts.record(id)
+        if ArchiveRecord.isArchive(id) && rec == nil { return nil }
+        let labels = drafts.labelsFolder(id)
+        func labelFile(_ role: Int) -> URL? { c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: labels) } }
         let labelA = labelFile(1), labelB = labelFile(2)
         var writes: [Planned] = [], dropWAV: [String] = [], dropVideo: [String] = []
         for slot in c.clips {
@@ -245,12 +312,14 @@ final class AppModel: ObservableObject {
             t.title = slot.title ?? ""; t.artist = slot.artist ?? ""
             t.album = c.tags?.album ?? c.draft.title; t.albumArtist = c.tags?.album_artist ?? ""
             t.label = c.tags?.label ?? ""; t.year = c.tags?.year.map(String.init) ?? ""
-            t.genre = (c.tags?.genres ?? []).joined(separator: ", "); t.track = slot.label; t.comment = sku
+            // comment: the SKU, or for an Archive record the date it was added (0218)
+            t.genre = (c.tags?.genres ?? []).joined(separator: ", "); t.track = slot.label; t.comment = rec?.added ?? sku
+            let dirs = clipDirs(slot.name)
             let coverStamp = side.map { "\($0.lastPathComponent):\(disk.labels[$0.lastPathComponent] ?? "")" } ?? "none"
             let hash = [clip.file, "\(clip.trimStart)", "\(clip.trimEnd)", t.title, t.artist, t.album, t.albumArtist, t.label,
-                        t.year, t.genre, t.track, t.comment, coverStamp, wav ? "wav" : "", mp3Folder.path, wavFolder.path,
-                        video ? "video:" + videoFolder.path : ""].joined(separator: "|")
-            let mp3 = mp3Folder.appendingPathComponent(slot.name).appendingPathExtension("mp3")
+                        t.year, t.genre, t.track, t.comment, coverStamp, wav ? "wav" : "", dirs.mp3.path, dirs.wav.path,
+                        video ? "video:" + dirs.video.path : ""].joined(separator: "|")
+            let mp3 = dirs.mp3.appendingPathComponent(slot.name).appendingPathExtension("mp3")
             let old = exports[slot.name]
             let videoGone = video && side != nil && !FileManager.default.fileExists(atPath: videoURL(slot.name).path)
             if old?.hash != hash || !FileManager.default.fileExists(atPath: mp3.path) || videoGone {
@@ -266,7 +335,7 @@ final class AppModel: ObservableObject {
         guard let p = plan(id), let c = drafts.cache[id] else { return }
         for name in p.dropWAV {   // WAV unticked: that WAV goes to the Trash, the toast offers Undo
             var t = Trashed()
-            t.trash(wavFolder.appendingPathComponent(name).appendingPathExtension("wav"))
+            t.trash(clipDirs(name).wav.appendingPathComponent(name).appendingPathExtension("wav"))
             let old = exports[name]
             exports[name]?.wav = false
             let label = c.clips.first { $0.name == name }?.label ?? name
@@ -298,21 +367,27 @@ final class AppModel: ObservableObject {
             }
         }
         guard !p.writes.isEmpty else { return }
-        let writes = p.writes, wavDir = wavFolder, mp3Dir = mp3Folder, tagsKnown = c.tags != nil
-        let videoOf = { [videoFolder] (name: String) in videoFolder.appendingPathComponent(name).appendingPathExtension("mp4") }
-        jobs.enqueue(draftID: id, sku: c.draft.skuText, kind: .export, files: Set(writes.map(\.clip.file))) { progress in
+        let writes = p.writes, tagsKnown = c.tags != nil
+        let dirsOf = Dictionary(writes.map { ($0.slot.name, clipDirs($0.slot.name)) }, uniquingKeysWith: { a, _ in a })
+        let showFolder = exportFolder(id)
+        if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
+        // the activity bar names the job: SKU, or the Archive record's title
+        let jobName = ArchiveRecord.isArchive(id) ? c.draft.title : c.draft.skuText
+        jobs.enqueue(draftID: id, sku: jobName, kind: .export, files: Set(writes.map(\.clip.file))) { progress in
             var done: [(String, ExportRecord)] = []
             for (n, w) in writes.enumerated() {
                 progress(Double(n) / Double(writes.count), "clip \(n + 1) of \(writes.count)")
                 var tags = w.tags
                 tags.cover = AudioExport.cover(from: w.cover)
+                let dirs = dirsOf[w.slot.name]!
                 try AudioExport.export(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, name: w.slot.name, tags: tags,
-                                       wavFolder: w.wav ? wavDir : nil, mp3Folder: mp3Dir)
+                                       wavFolder: w.wav ? dirs.wav : nil, mp3Folder: dirs.mp3)
                 // the square video (0177): only with the label scan of that side, never a video without its label
                 var madeVideo = false
                 if w.video, let label = w.cover {
                     progress((Double(n) + 0.5) / Double(writes.count), "video \(w.slot.label)")
-                    try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label, to: videoOf(w.slot.name))
+                    try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label,
+                                          to: dirs.video.appendingPathComponent(w.slot.name).appendingPathExtension("mp4"))
                     madeVideo = true
                 }
                 let side = w.slot.role.lowercased().first == "b" ? "Label B" : "Label A"
@@ -327,15 +402,16 @@ final class AppModel: ObservableObject {
                 self.scheduleSync(id)   // anything changed while writing gets its turn
             }
             let noCover = done.compactMap { $0.1.missing }
-            return ("Exported \(done.count) clip\(done.count == 1 ? "" : "s")" + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")), mp3Dir)
+            return ("Exported \(done.count) clip\(done.count == 1 ? "" : "s")" + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")), showFolder)
         }
     }
 
     /// x on a clip slot: unassign, and its exported files go to the Trash; Undo puts both back (0149)
     func unassignClip(_ name: String) {
         var t = Trashed()
-        let hadWAV = t.trash(wavFolder.appendingPathComponent(name).appendingPathExtension("wav"))
-        t.trash(mp3Folder.appendingPathComponent(name).appendingPathExtension("mp3"))
+        let dirs = clipDirs(name)
+        let hadWAV = t.trash(dirs.wav.appendingPathComponent(name).appendingPathExtension("wav"))
+        t.trash(dirs.mp3.appendingPathComponent(name).appendingPathExtension("mp3"))
         let hadVideo = t.trash(videoURL(name))
         let record = exports[name]
         let assignment = session.assignments.first { $0.value.name == name }
@@ -361,24 +437,38 @@ final class AppModel: ObservableObject {
     struct Media { let count: Int; let state: MediaState; let note: String }
 
     func imageMedia(_ d: DraftSummary) -> Media {
-        let roles = Set(drafts.scannedRoles(sku: d.skuText))
-        let missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
+        if !diskLoaded { return Media(count: 0, state: .none, note: "Reading the folders…") }
+        let roles = Set(drafts.scannedRoles(d))
+        var missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
         if roles.isEmpty { return Media(count: 0, state: .none, note: "No scans yet") }
+        // 0225: an Archive record may keep one side only: a label is missing only when that side has a clip
+        if let r = drafts.record(d.id), let n = drafts.archive.names(r) {
+            let assigned = Set(session.assignments.values.filter { $0.draftID == d.id }.map(\.name))
+            let sides = Set(n.clips.filter { assigned.contains($0.name) || disk.ripsExported.contains($0.name) }.map { $0.role.lowercased().first == "b" ? 2 : 1 })
+            missing = sides.subtracting(roles).sorted().map { $0 == 1 ? "Label A" : "Label B" }
+        }
         return Media(count: roles.count, state: missing.isEmpty ? .complete : .partial,
-                     note: missing.isEmpty ? "\(roles.count) scans, both labels" : "Missing: " + missing.joined(separator: ", "))
+                     note: missing.isEmpty ? "\(roles.count) scan\(roles.count == 1 ? "" : "s")" + (roles.isSuperset(of: [1, 2]) ? ", both labels" : "") : "Missing: " + missing.joined(separator: ", "))
     }
 
     func clipMedia(_ d: DraftSummary) -> Media {
+        if !diskLoaded { return Media(count: 0, state: .none, note: "Reading the folders…") }
         let sku = d.skuText
-        let assigned = Set(session.assignments.values.filter { $0.sku == sku }.map(\.name))
-        let written = Set(exports.keys.filter { $0.hasPrefix(sku + "_") })
+        let rec = drafts.record(d.id)
+        if ArchiveRecord.isArchive(d.id) && rec == nil { return Media(count: 0, state: .none, note: "Not in archive.json") }
+        // Rips names have no SKU (0218): the record's own clip names; shop names "<sku>_a1_…"
+        let own = Set(rec.flatMap { drafts.archive.names($0)?.clips.map(\.name) } ?? [])
+        let assigned = Set(session.assignments.values.filter { rec != nil ? $0.draftID == d.id : $0.sku == sku }.map(\.name))
+        let written = Set(exports.keys.filter { rec != nil ? own.contains($0) : $0.hasPrefix(sku + "_") })
+            .union(rec != nil ? own.intersection(disk.ripsExported) : disk.exported.filter { $0.hasPrefix(sku + "_") })   // 0224: files without a record
         let all = assigned.union(written)
         if all.isEmpty { return Media(count: 0, state: .none, note: "No clips yet") }
         var notes: [String] = []
         for n in all.sorted() {
-            let role = n.split(separator: "_").dropFirst().first.map { $0.uppercased() } ?? n
+            let parts = clipFileName(n).split(separator: "_")
+            let role = (rec != nil ? parts.first : parts.dropFirst().first).map { $0.uppercased() } ?? n
             if let r = exports[n] { if let m = r.missing { notes.append(m) } }
-            else { notes.append("\(role) not written yet") }
+            else if !(disk.exported.contains(n) || disk.ripsExported.contains(n)) { notes.append("\(role) not written yet") }
         }
         if jobs.isActive(d.id, .export) { notes.append("writing…") }
         return Media(count: all.count, state: notes.isEmpty ? .complete : .partial,
@@ -394,17 +484,42 @@ final class AppModel: ObservableObject {
             let p = f.split(separator: "_"); guard p.count > 1, Int(p[1]) != nil else { continue }
             items.append("img:\(f):\(disk.labels[f]!)")
         }
+        let assigned = Set(session.assignments.values.filter { $0.sku == sku }.map(\.name))
         for (file, a) in session.assignments.sorted(by: { $0.value.name < $1.value.name }) where a.sku == sku {
             let c = session.clips.first { $0.file == file }
             items.append("clip:\(a.name):\(file):\(c?.trimStart ?? 0):\(c?.trimEnd ?? 0)")
         }
+        // 0224: a clip already written (MP3 / WAV in the folders) whose session clip is gone is pushed from that file
+        for name in disk.exported.sorted() where name.hasPrefix(sku + "_") && !assigned.contains(name) { items.append("file:\(name)") }
+        return items
+    }
+
+    /// 0222: an Archive record pushes to its Personal collection listing: its Rips label scans (by its own names) and
+    /// the clips assigned to it
+    func pushItems(_ d: DraftSummary) -> [String] {
+        guard ArchiveRecord.isArchive(d.id) else { return pushItems(sku: d.skuText) }
+        guard let rec = drafts.record(d.id), rec.listingId != nil, let n = drafts.archive.names(rec, roles: 12) else { return [] }
+        var byBase: [String: String] = [:]
+        for f in disk.rips.keys { byBase[(f as NSString).deletingPathExtension] = f }
+        var items: [String] = []
+        // the admin's own photos downloaded into the Rips (0222) are already in the admin: never pushed back
+        for img in n.images { if let f = byBase[img.name], !drafts.archive.isFetched("Label/" + f) { items.append("img:\(f):\(disk.rips[f]!)") } }
+        for (file, a) in session.assignments.sorted(by: { $0.value.name < $1.value.name }) where a.draftID == d.id {
+            let c = session.clips.first { $0.file == file }
+            items.append("clip:\(a.name):\(file):\(c?.trimStart ?? 0):\(c?.trimEnd ?? 0)")
+        }
+        let assigned = Set(session.assignments.values.filter { $0.draftID == d.id }.map(\.name))
+        for c in n.clips where disk.ripsExported.contains(c.name) && !assigned.contains(c.name) { items.append("file:\(c.name)") }   // 0224
         return items
     }
 
     enum PushState { case none, push, pushing, synced, failed(String) }
     func pushState(_ d: DraftSummary) -> PushState {
+        // 0222: an Archive record is pushed once it has its listing in the admin (Personal collection)
+        if ArchiveRecord.isArchive(d.id) && drafts.record(d.id)?.listingId == nil { return .none }
+        if !diskLoaded { return .none }   // the folders are not read yet
         if jobs.isActive(d.id, .push) { return .pushing }
-        let now = pushItems(sku: d.skuText)
+        let now = pushItems(d)
         if now.isEmpty { return .none }
         if let j = jobs.jobs.last(where: { $0.draftID == d.id && $0.kind == .push }), case .failed(let m) = j.state, pushed[d.id] != now { return .failed(m) }
         return pushed[d.id] == now ? .synced : .push
@@ -413,6 +528,8 @@ final class AppModel: ObservableObject {
     /// What one push sends: the draft's scanned images by role and its assigned clips by line (0142)
     struct PushPlan {
         let draft: DraftSummary
+        /// the admin listing the files go to: the draft itself, or the Archive record's Personal collection listing (0222)
+        let target: String
         let images: [(role: Int, url: URL)]
         let clips: [(line: Int, url: URL, trim: Double, trimEnd: Double, label: String)]
         let missingLines: Int
@@ -449,29 +566,50 @@ final class AppModel: ObservableObject {
     @MainActor func pushPlan(_ d: DraftSummary) async throws -> PushPlan {
         let sku = d.skuText
         var names = drafts.names, slots = drafts.clips
-        if drafts.draft?.id != d.id || names.isEmpty {
+        let rec = drafts.record(d.id)
+        if ArchiveRecord.isArchive(d.id) {   // 0222: the Rips names of the record, its Rips Label folder
+            guard let rec, rec.listingId != nil else { throw ScanError.message("This record is not in the admin yet: open the Archive signed in to sync it") }
+            if drafts.draft?.id != d.id || names.isEmpty {
+                let n = try FileNamesJS.names(for: rec, roles: max(3, drafts.scannedRoles(d).max() ?? 0))
+                names = n.images; slots = n.clips
+            }
+        } else if drafts.draft?.id != d.id || names.isEmpty {
             let detail = try await Backend.shared.detail(of: d.id, roles: max(3, drafts.scannedRoles(sku: sku).max() ?? 0))
             names = detail.images; slots = detail.clips
         }
-        let found: [(role: Int, url: URL)] = names.compactMap { n in drafts.file(named: n.name, in: folder).map { (n.role, $0) } }
+        let labels = rec != nil ? drafts.archive.labels : folder
+        let found: [(role: Int, url: URL)] = names.compactMap { n in drafts.file(named: n.name, in: labels).map { (n.role, $0) } }
         let clips: [(line: Int, url: URL, trim: Double, trimEnd: Double, label: String)] = slots.compactMap { slot in
-            guard let line = slot.line, let c = session.clip(assignedTo: slot.name) else { return nil }
+            guard let line = slot.line else { return nil }
             // "Clip A1 · Artist - Title" for the confirm dialog, never a bare "A"
             let track = [slot.artist, slot.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
-            return (line, c.url, c.trimStart, c.trimEnd, "Clip \(slot.label)" + (track.isEmpty ? "" : " · \(track)"))
+            let label = "Clip \(slot.label)" + (track.isEmpty ? "" : " · \(track)")
+            if let c = session.clip(assignedTo: slot.name) { return (line, c.url, c.trimStart, c.trimEnd, label) }
+            // 0224: no session clip (moved record, cleared session): the file already written, WAV first. It is
+            // already trimmed and has the +8 dB of 0157; the push only levels it for the web (web-level.js sets a
+            // loudness target, it adds no gain of its own on top), never the boost again
+            if let f = writtenClip(slot.name) { return (line, f, 0, 0, label) }
+            return nil
         }
         let missingLines = slots.filter { $0.line == nil && session.clip(assignedTo: $0.name) != nil }.count
         // snapshot and copies in the same main-actor step: no rename or rescan can fall between them
-        let snapshot = pushItems(sku: sku)
+        let snapshot = pushItems(d)
         let (images, copies) = try Self.copyScans(found)
-        return PushPlan(draft: d, images: images, clips: clips, missingLines: missingLines, snapshot: snapshot, copies: copies)
+        return PushPlan(draft: d, target: rec?.listingId ?? d.id, images: images, clips: clips, missingLines: missingLines, snapshot: snapshot, copies: copies)
+    }
+
+    /// The WAV, else the MP3 320, already written for a clip slot
+    func writtenClip(_ name: String) -> URL? {
+        let dirs = clipDirs(name), fm = FileManager.default
+        return [dirs.wav.appendingPathComponent(name).appendingPathExtension("wav"), dirs.mp3.appendingPathComponent(name).appendingPathExtension("mp3")]
+            .first { fm.fileExists(atPath: $0.path) }
     }
 
     /// What a push would replace in the admin, as readable names ("Label A", "Clip A1 · …")
     struct PushCheck { let replaced: [String]; let added: [String]; let has: (photos: [Int], clips: [Int]) }
     static func photoName(_ r: Int) -> String { r == 1 ? "Label A" : r == 2 ? "Label B" : "Other photo \(r)" }
     func check(_ plan: PushPlan) async throws -> PushCheck {
-        let has = try await Backend.shared.adminHas(plan.draft.id)
+        let has = try await Backend.shared.adminHas(plan.target)
         let replaced = plan.images.map(\.role).filter { has.photos.contains($0) }.map(Self.photoName)
             + plan.clips.filter { has.clips.contains($0.line) }.map(\.label)
         let added = plan.images.map(\.role).filter { !has.photos.contains($0) }.map(Self.photoName)
@@ -540,12 +678,14 @@ final class AppModel: ObservableObject {
         }
         if !photoKeys.isEmpty || !clipKeys.isEmpty {
             progress(0.98, "attaching")
-            try await Backend.shared.attach(plan.draft.id, photos: photoKeys, clips: clipKeys, mode: fill ? "fill" : "replace")
+            try await Backend.shared.attach(plan.target, photos: photoKeys, clips: clipKeys, mode: fill ? "fill" : "replace")
         }
         await MainActor.run { self.pushed[plan.draft.id] = plan.snapshot }
         var r = "Pushed \(photoKeys.count) image\(photoKeys.count == 1 ? "" : "s") and \(clipKeys.count) clip\(clipKeys.count == 1 ? "" : "s")"
         // the whole-record originals of this SKU (0202): kept with the listing, never shown; a failure never fails the push
         // (the backfill at the next launch sends them)
+        // an Archive record's Full scans stay in the Rips (no SKU in their names, 0218)
+        if ArchiveRecord.isArchive(plan.draft.id) { return r }
         progress(0.99, "originals")
         let originals = await MainActor.run { self.originalsFolder }
         do {
@@ -559,39 +699,22 @@ final class AppModel: ObservableObject {
         return r
     }
 
-    /// Push to admin (row button): check what the admin has, ask before replacing, upload (WebP + sizes, MP3 128),
-    /// attach. Works on any listed draft, open or not (0165).
-    func push(_ d: DraftSummary) {
+    /// Push to admin (row button): upload (WebP + sizes, MP3 128) and attach. 0229 (Gio 2026-12-16): what the admin
+    /// already has is never replaced by default and nothing is asked: only new photos and clips go up (scanner-push
+    /// mode fill). `replace` = the row's right-click "Push and Replace Admin Files". Works on any listed draft (0165).
+    func push(_ d: DraftSummary, replace: Bool = false) {
         guard !jobs.isActive(d.id, .push) else { return }
-        let sku = d.skuText, recordTitle = d.title
-        jobs.enqueue(draftID: d.id, sku: sku, kind: .push, files: Set(session.assignments.filter { $0.value.sku == sku }.map(\.key))) { progress in
+        let archive = ArchiveRecord.isArchive(d.id)
+        let sku = archive ? (drafts.record(d.id)?.sku).map { String(format: "%05d", $0) } ?? "" : d.skuText
+        let files = Set(session.assignments.filter { archive ? $0.value.draftID == d.id : $0.value.sku == sku }.map(\.key))
+        jobs.enqueue(draftID: d.id, sku: archive ? "Archive" : sku, kind: .push, files: files) { progress in
             progress(0, "reading the draft")
             let plan = try await self.pushPlan(d)
             guard !plan.isEmpty else { plan.discard(); return ("Nothing to push", nil) }
             progress(0, "checking the admin")
             let c: PushCheck
             do { c = try await self.check(plan) } catch { plan.discard(); throw error }
-            if !c.replaced.isEmpty {
-                // Figma `push · replace confirm` 2458:28040
-                let photos = plan.images.filter { c.has.photos.contains($0.role) }.count
-                let clips = plan.clips.filter { c.has.clips.contains($0.line) }.count
-                func count(_ n: Int, _ one: String, _ many: String) -> String? { n == 0 ? nil : "\(n) \(n == 1 ? one : many)" }
-                let what = [count(photos, "photo", "photos"), count(clips, "clip", "clips")].compactMap { $0 }.joined(separator: " and ")
-                var body = "SKU \(sku) · \(recordTitle)\n\nReplaced (already in the admin):\n"
-                body += c.replaced.map { "• \($0)" }.joined(separator: "\n")
-                if !c.added.isEmpty { body += "\n\nAdded:\n" + c.added.map { "• \($0)" }.joined(separator: "\n") }
-                body += c.replaced.count == 1 ? "\n\nThe old file stays in storage." : "\n\nThe old files stay in storage."
-                let text = body
-                let ok = await MainActor.run { () -> Bool in
-                    let a = NSAlert()
-                    a.messageText = "Replace \(what) in the admin?"
-                    a.informativeText = text
-                    a.addButton(withTitle: "Replace and push"); a.addButton(withTitle: "Cancel")
-                    return a.runModal() == .alertFirstButtonReturn
-                }
-                if !ok { plan.discard(); return ("Cancelled: nothing changed in the admin", nil) }
-            }
-            return (try await self.send(plan, fill: false, has: c.has, progress: progress), nil)
+            return (try await self.send(plan, fill: !replace, has: c.has, progress: progress), nil)
         }
     }
 
@@ -628,7 +751,7 @@ final class AppModel: ObservableObject {
 
     /// Listed drafts a Push all would send: push or failed. Synced, empty and already queued ones are skipped.
     var pushAllPending: [DraftSummary] {
-        drafts.results.filter { d in
+        return drafts.results.filter { d in
             switch pushState(d) { case .push, .failed: return true; default: return false }
         }
     }
@@ -658,34 +781,7 @@ final class AppModel: ObservableObject {
                 self.caption = failures.isEmpty ? "Nothing to push" : "Push all: " + failures.joined(separator: " · ")
                 return
             }
-            var fill = false
-            let withFiles = items.filter { !$0.check.replaced.isEmpty }
-            if !withFiles.isEmpty {
-                // Figma `push all · replace confirm` 2519:7935: one question for the whole batch
-                let n = items.count
-                var body = "\(withFiles.count == 1 ? "1 of them already has" : "\(withFiles.count) of them already have") files in the admin:\n"
-                for it in withFiles {
-                    body += "\nSKU \(it.plan.draft.skuText) · \(it.plan.draft.title)\n• " + it.check.replaced.joined(separator: " · ")
-                }
-                body += "\n\nEverything else is added. Old files stay in storage."
-                if !failures.isEmpty { body += "\n\nNot checked (left out): " + failures.joined(separator: " · ") }
-                let a = NSAlert()
-                a.messageText = "Push \(n) draft\(n == 1 ? "" : "s") to the admin?"
-                a.informativeText = body
-                let group = RadioGroup()
-                let replace = NSButton(radioButtonWithTitle: "Replace them with the Scanner’s files", target: group, action: #selector(RadioGroup.pick(_:)))
-                let keep = NSButton(radioButtonWithTitle: "Keep them, add only what is missing", target: group, action: #selector(RadioGroup.pick(_:)))
-                replace.state = .on
-                group.buttons = [replace, keep]
-                let stack = NSStackView(views: [replace, keep]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 6
-                stack.frame = NSRect(x: 0, y: 0, width: 320, height: 44)
-                a.accessoryView = stack
-                a.addButton(withTitle: "Push \(n) draft\(n == 1 ? "" : "s")"); a.addButton(withTitle: "Cancel")
-                let ok = a.runModal() == .alertFirstButtonReturn
-                withExtendedLifetime(group) {}
-                guard ok else { items.forEach { $0.plan.discard() }; self.caption = "Push all cancelled: nothing changed in the admin"; return }
-                fill = keep.state == .on
-            }
+            let fill = true   // 0229: never replace what the admin has, no question
             self.pushAllBatch = items.map(\.plan.draft.id)
             for it in items {
                 let plan = it.plan, has = it.check.has
@@ -701,6 +797,7 @@ final class AppModel: ObservableObject {
     /// The `push all` row (Figma 2519:7929): ready | pushing | failed | synced, nil = hidden
     struct PushAllStatus { enum State { case ready, pushing, failed, synced }; let state: State; let summary: String; let button: String?; let count: Int }
     var pushAllStatus: PushAllStatus? {
+        // 0228: Push all in the Archive too (records linked to the Personal collection)
         let listed = drafts.results
         guard !listed.isEmpty else { return nil }
         let states = listed.map { pushState($0) }
@@ -708,7 +805,8 @@ final class AppModel: ObservableObject {
         let failed = states.filter { if case .failed = $0 { return true }; return false }.count
         let pending = pushAllPending.count
         let active = pushAllBatch.filter { jobs.isActive($0, .push) }.count
-        if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) draft\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
+        let noun = drafts.isArchive ? "record" : "draft"
+        if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) \(noun)\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
         if active > 0 {
             let total = pushAllBatch.count, waiting = active - 1
             return PushAllStatus(state: .pushing, summary: "\(total - active + 1) of \(total)" + (waiting > 0 ? " · \(waiting) waiting" : ""), button: "Pushing…", count: 0)
@@ -725,6 +823,28 @@ final class AppModel: ObservableObject {
         }
         if synced > 0 { return PushAllStatus(state: .synced, summary: "All \(synced) synced", button: nil, count: 0) }
         return nil
+    }
+
+    // MARK: Level notes, one time (0226)
+
+    /// Adds the level note to every WAV and MP3 already in the Shop and Rips audio folders (Gio: "una tantum")
+    func addLevelNotes() {
+        let a = NSAlert()
+        a.messageText = "Add the level note to the audio files already written?"
+        a.informativeText = "Every WAV and MP3 in the Shop and Rips audio folders without a note gets: “\(AudioExport.backfillNote)”. The audio is not touched; files that have a note stay as they are. From then on they are never boosted a second time."
+        a.addButton(withTitle: "Add Notes"); a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let folders = [mp3Folder, wavFolder, drafts.archive.mp3, drafts.archive.wav]
+        caption = "Adding level notes…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = AudioExport.addLevelNotes(in: folders)
+            DispatchQueue.main.async {
+                var s = "Level notes: \(r.added) file\(r.added == 1 ? "" : "s") noted"
+                if r.had > 0 { s += " · \(r.had) already had one" }
+                if !r.skipped.isEmpty { s += " · not changed: " + r.skipped.prefix(5).joined(separator: ", ") + (r.skipped.count > 5 ? " +\(r.skipped.count - 5)" : "") }
+                self.caption = s
+            }
+        }
     }
 
     // MARK: Session: remove and clear (0141)
@@ -753,6 +873,27 @@ final class AppModel: ObservableObject {
         let s = ScanStep(name: name)
         steps.append(s)
         select(s)
+    }
+
+    /// The Archive folder (0218): archive.json and one folder per record
+    func chooseArchiveFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.canCreateDirectories = true
+        panel.prompt = "Choose"
+        panel.message = "Rips folder: archive.json, Label, Full scan, Mp3, Wav, Video (never a shop folder)"
+        panel.directoryURL = drafts.archive.folder
+        if panel.runModal() == .OK, let u = panel.url {
+            let shop = [folder, originalsFolder, mp3Folder, wavFolder, videoFolder].map { $0.standardizedFileURL.path }
+            let p = u.standardizedFileURL.path
+            if shop.contains(where: { p == $0 || p.hasPrefix($0 + "/") || $0.hasPrefix(p + "/") }) {
+                caption = "The Rips folder cannot be a shop folder, inside one, or contain one"
+                return
+            }
+            drafts.deselect()
+            drafts.archive.folder = u
+            drafts.search()
+            refreshDisk()
+        }
     }
 
     func chooseFolder(originals: Bool = false) {
@@ -920,11 +1061,14 @@ final class AppModel: ObservableObject {
 
     private func save(original: CGImage, label: CGImage?, dpi: Int) {
         let free = drafts.draft == nil
+        // a Rips record (0218): label in Rips/Label, whole record in Rips/Full scan
+        let rec = free ? nil : drafts.record(drafts.draft?.id)
         // a free scan: the typed name, made unique (never overwrites), in the "Free scans" subfolders
         let name = free ? nextFreeName(base: Names.clean(fileName)) : Names.clean(fileName)
         let fm = FileManager.default
         let file = name + "." + format.ext
-        let labelDir = free ? freeFolder : folder, origDir = free ? freeOriginals : originalsFolder
+        let labelDir = free ? freeFolder : (rec != nil ? drafts.archive.labels : folder)
+        let origDir = free ? freeOriginals : (rec != nil ? drafts.archive.fullScans : originalsFolder)
         let main = labelDir.appendingPathComponent(file)
         let archive = label == nil ? nil : origDir.appendingPathComponent(file)
         do {

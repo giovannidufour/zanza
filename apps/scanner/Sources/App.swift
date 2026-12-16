@@ -5,7 +5,7 @@ struct ZanzaApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
     @StateObject private var model = AppModel()
 
-    @MainActor init() { Snapshot.runIfAsked(); TestScan.runIfAsked(); GlassSnapshot.runIfAsked() }
+    @MainActor init() { AppModel.migrateIfAsked(); Snapshot.runIfAsked(); TestScan.runIfAsked(); GlassSnapshot.runIfAsked() }
 
     var body: some Scene {
         WindowGroup("ZANZA") {
@@ -29,6 +29,7 @@ struct ZanzaApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Sign Out of the Admin") { model.drafts.signOut() }
                 Button("Clear Samples Session") { model.clearSession() }
+                Button("Add Level Notes to Written Audio…") { model.addLevelNotes() }   // 0226, one time
             }
         }
     }

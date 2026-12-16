@@ -23,7 +23,7 @@ struct Assignment: Codable, Equatable {
     let sku: String
     let role: String                 // a1, b1… (clip role)
     let label: String                // A1, B1…
-    let name: String                 // <sku>_<role>_<slug>
+    var name: String                 // <sku>_<role>_<slug> (Rips: Artist - Title [LABEL FORMAT], renamed by 0218's migration)
     var wav: Bool? = false           // also a WAV for this clip (Gio: per clip, off by default)
     var video: Bool? = false         // also a square video, label of that side + this clip (0177, off by default)
     var artist: String? = nil        // the line it is assigned to, shown under the clip in the session (Gio)

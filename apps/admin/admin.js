@@ -731,8 +731,20 @@
      a draft that already has its SKU, flagged Bargain crate (0201), line 1 "Untitled bargain", 7", For sale,
      Label A → photo 1, Label B → photo 2, both Fulls → original_keys (0045). Photos come from the phone's own camera
      (Open camera) or the library; no live viewer (0205). No toasts: the line above the slots and the note under them
-     say what happens (Gio 2026-11-27). */
+     say what happens (Gio 2026-11-27).
+     Take photos (decision 0220, Gio 2026-12-15; was Create bargain, #bargain still opens it): before a record, two
+     switches choose where it goes (Bargain crate | Personal collection) and its size (7″ | 10″ | 12″), both remembered
+     on the device. Personal collection (0221, migration 0051) = the same draft in section 'personal', never for sale.
+     The size sets the crops (packages/crate-photo FORMATS). */
   var BARGAIN_TITLE = 'Untitled bargain';
+  var PERSONAL_TITLE = 'Untitled record';   // decision 0221
+  var PHOTO_DESTS = [['bargain', 'Bargain crate'], ['collection', 'Personal collection']];
+  var PHOTO_DEST_BUTTONS = [['bargain', 'Bargain crate'], ['collection', 'Personal']];   // short: both fit 343 (Figma)
+  var PHOTO_FORMATS = [['7', '7″'], ['10', '10″'], ['12', '12″']];
+  function storedChoice(key, list) {
+    try { var v = localStorage.getItem(key); return list.some(function (x) { return x[0] === v; }) ? v : list[0][0]; } catch (e) { return list[0][0]; }
+  }
+  function storeChoice(key, v) { try { localStorage.setItem(key, v); } catch (e) { /* private mode: not remembered */ } }
   var PREVIEW = 600;   // px of the check-screen canvases (the saved photos are CP.OUT = 1600)
   function BargainCapture() {
     var videoRef = useRef(null), fileRef = useRef(null), canvasRefs = { A: useRef(null), B: useRef(null) }, thumbRef = useRef(null);
@@ -748,14 +760,19 @@
     var ck = useState([]), checks = ck[0], setChecks = ck[1];
     var shotsRef = useRef(shots); shotsRef.current = shots;
     var queue = useRef(Promise.resolve());
+    var ds = useState(function () { return storedChoice('hm-photos-dest', PHOTO_DESTS); }), dest = ds[0], setDestState = ds[1];
+    var fm = useState(function () { return storedChoice('hm-photos-format', PHOTO_FORMATS); }), format = fm[0], setFormatState = fm[1];
+    function setDest(v) { setDestState(v); storeChoice('hm-photos-dest', v); }
+    function setFormat(v) { setFormatState(v); storeChoice('hm-photos-format', v); }
+    var formatRef = useRef(format); formatRef.current = format;
 
     function nextStep(s) { return !s.A ? 'A' : !s.B ? 'B' : 'review'; }
     function process(pixels, camera) {   // camera: 'phone' (Open camera, From library): its colour fix
       setWorking(true);
       setTimeout(function () {    // let "Working…" paint first: the analysis takes a second or two on a phone
-        var a = CP.analyse(pixels);
+        var a = CP.analyse(pixels, formatRef.current);
         setWorking(false);
-        if (!a) { cam.flash('Record not found: lay it on the sheet'); return; }
+        if (!a) { cam.flash('Record not found: lay it above the sheet\u2019s strip'); return; }
         var s = Object.assign({}, shotsRef.current); s[step] = { sd: pixels, an: a, angle: 0, camera: camera };
         setShots(s); setStep(nextStep(s));
       }, 30);
@@ -822,7 +839,9 @@
     }
 
     // Save & next: the photos are made now (1600), the uploads and the draft run in the background, one record at a time
-    async function saveRecord(no, made) {
+    async function saveRecord(no, made, where, size) {
+      // Personal collection (0221): the same draft as the Bargain crate, in section 'personal' (never for sale)
+      var personal = where === 'collection';
       var keys = [], originals = [];
       for (var i = 0; i < made.length; i++) {
         var m = made[i];   // keys kept on the record: a retry uploads only what is missing
@@ -831,15 +850,15 @@
         keys.push(m.labelKey); originals.push(m.fullKey);
       }
       var f = emptyForm();
-      f.lines[0].title = BARGAIN_TITLE; f.format = '7"'; f.section = 'sale';
+      f.lines[0].title = personal ? PERSONAL_TITLE : BARGAIN_TITLE; f.format = size + '"'; f.section = personal ? 'personal' : 'sale';
       f.images = keys.map(function (k) { return { key: k }; });
       var res = await sb.rpc('admin_save_listing', { payload: payloadOf(f, 'draft') });
       if (res.error) throw new Error(res.error.message);
-      var up = await sb.from('listings').update({ bargain: true, original_keys: originals }).eq('id', res.data.listing_id);
-      return { sku: res.data.sku, flagError: up.error ? up.error.message : null };
+      var up = await sb.from('listings').update(personal ? { original_keys: originals } : { bargain: true, original_keys: originals }).eq('id', res.data.listing_id);
+      return { sku: res.data.sku, personal: personal, flagError: up.error ? up.error.message : null };
     }
     async function saveAndNext() {
-      var no = recordNo, s = shotsRef.current, made = [];
+      var no = recordNo, s = shotsRef.current, made = [], where = dest, size = format;
       setWorking(true);
       await new Promise(function (r) { setTimeout(r, 30); });
       try {
@@ -858,8 +877,9 @@
       queue.current = queue.current.then(async function () {
         for (var attempt = 1; ; attempt++) {
           try {
-            var out = await saveRecord(no, made);
-            setNote(out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + ', but not flagged Bargain crate: ' + out.flagError
+            var out = await saveRecord(no, made, where, size);
+            setNote(out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + (out.personal ? ', but its Full photos are not saved: ' : ', but not flagged Bargain crate: ') + out.flagError
+              : out.personal ? 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Personal collection'
               : 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Drafts');
             return;
           } catch (e) {
@@ -879,7 +899,12 @@
         'aria-label': v && v !== 'skip' ? 'Label ' + side + ' taken: retake it' : undefined },
         side === 'A' && state === 'taken' ? h('canvas', { ref: thumbRef }) : null);
     }
-    var head = h(Z.CratePhotoHead, { title: 'Create bargain', listing: 'Record ' + recordNo + ' · 7″ · ' + (review ? 'check and save' : 'side ' + step) });
+    var destName = PHOTO_DESTS.filter(function (x) { return x[0] === dest; })[0][1];
+    var head = h(Z.CratePhotoHead, { title: 'Take photos', listing: 'Record ' + recordNo + ' · ' + destName + ' · ' + format + '″ · ' + (review ? 'check and save' : 'side ' + step) });
+    // where the record goes and its size: chosen before a record starts (the size sets the crops of both sides)
+    var choose = !review && !shots.A && !working ? h('div', { className: 'admin-crate__choose' },
+      h(Z.SideSwitch, { sides: PHOTO_DEST_BUTTONS, value: dest, onChange: setDest, 'aria-label': 'Where the record goes' }),
+      h(Z.SideSwitch, { sides: PHOTO_FORMATS, value: format, onChange: setFormat, 'aria-label': 'Record size' })) : null;
     var body = review
       ? h(React.Fragment, null,
           h('div', { className: 'admin-crate__crops' }, ['A', 'B'].map(function (side) {
@@ -902,7 +927,7 @@
            ? h(Z.Button, { key: 'skip', hierarchy: 'secondary', disabled: working, onClick: noSideB }, 'No side B')
            : h(Z.Button, { key: 'library', hierarchy: 'secondary', disabled: working, onClick: function () { fileRef.current.click(); } }, 'From library')];
     return h('div', { className: 'admin-crate' },
-      h('div', { className: 'admin-crate__body' }, head, body),
+      h('div', { className: 'admin-crate__body' }, head, choose, body),
       h('input', { ref: fileRef, type: 'file', accept: 'image/*', hidden: true, tabIndex: -1, onChange: fromLibrary }),
       h('input', { ref: nativeRef, type: 'file', accept: 'image/*', capture: 'environment', hidden: true, tabIndex: -1, onChange: fromLibrary }),
       h(Z.ActionBar, null, actions));
@@ -1115,10 +1140,10 @@
       if (d.status !== 'draft' || wasPublic) setShopAt(now);
       // decision 0118: the result in a toast; the status block at the top of the side column says the new state
       toast(d.status === 'available' ? (wasPublic ? 'Updated' : 'Published') + ' · SKU ' + d.sku + '. The shop updates in about 2 minutes.'
-        : d.status === 'draft' ? 'Draft saved · SKU ' + d.sku + '.' + (andNew ? ' Next one: a new listing.' : '') : 'Saved · SKU ' + d.sku + '.');
+        : cur.section === 'personal' ? 'Saved · SKU ' + d.sku + '.' : d.status === 'draft' ? 'Draft saved · SKU ' + d.sku + '.' + (andNew ? ' Next one: a new listing.' : '') : 'Saved · SKU ' + d.sku + '.');
       if (!cur.listingId) history.replaceState(null, '', '#edit-' + d.listing_id);
       // a new history entry, so Back returns to the draft just saved; the hash changes, so the form remounts blank
-      if (andNew) { location.hash = '#new'; window.scrollTo(0, 0); }
+      if (andNew) { location.hash = cur.section === 'personal' ? '#new-personal' : '#new'; window.scrollTo(0, 0); }
     }
 
     /* decision 0171 (Memo removed, a draft is the reminder): when the photo finds no pressing, the words read become
@@ -1458,6 +1483,8 @@
     function sectionProps(id) { return { id: 'section-' + id, className: 'admin-section', 'aria-labelledby': 'section-' + id + '-title' }; }
 
     var isNew = !f.listingId;
+    // decision 0221: a Personal collection record (section 'personal'): the same form, never published, no shop price
+    var personal = f.section === 'personal';
     var locked = f.status === 'reserved' || f.status === 'sold' || f.status === 'traded' || f.status === 'archived';
 
     /* decision 0118 (Figma `listing status`, Create / Edit side · states): the listing at a glance, at the top of the side
@@ -1465,6 +1492,7 @@
     var dirty = !locked && formSnapshot(f) !== baseline.current;
     var sku = f.sku ? 'SKU ' + f.sku : null;
     var details = isNew ? 'The SKU is assigned on the first save.'
+      : personal ? [savedAt ? 'Saved ' + whenText(savedAt) : f.createdAt ? 'Created ' + whenText(f.createdAt) : null, sku, 'Never for sale']
       : f.status === 'draft' ? [savedAt ? 'Saved ' + whenText(savedAt) : f.createdAt ? 'Created ' + whenText(f.createdAt) : null, sku]
       : f.status === 'available' ? [f.publishedAt ? 'Published ' + whenText(f.publishedAt) : null, savedAt ? 'Updated ' + timeText(savedAt) : null, sku]
       : f.status === 'reserved' ? [f.checkoutUntil ? 'Checkout in progress until ' + timeText(f.checkoutUntil) : 'Held until you release it', sku]
@@ -1473,7 +1501,7 @@
     // Figma Create → `discogs link` (0150): the matched release on Discogs, in every status, while the field holds one
     var discogsLink = discogsId(f.discogs) !== null ? h(Z.DiscogsLink, { href: 'https://www.discogs.com/release/' + discogsId(f.discogs) }) : null;
     var listingStatus = h(Z.ListingStatus, {
-      status: isNew ? 'Not saved yet' : f.status === 'available' ? 'Published' : STATUS_LABEL[f.status] || f.status,
+      status: isNew ? 'Not saved yet' : personal ? 'Personal collection' : f.status === 'available' ? 'Published' : STATUS_LABEL[f.status] || f.status,
       details: typeof details === 'string' ? details : details.filter(Boolean).join(' · '),
       unsaved: !isNew && dirty,
       shopUpdate: !!shopAt
@@ -1485,11 +1513,13 @@
       : f.status === 'archived' ? ['archived', 'Archived'] : ['live', 'Live'];
     // decision 0199 (Figma `listing nav`): Back is a Button with the leading chevron; Jump to (not on Create listing)
     // opens the other listings of the same tab
-    var back = h(Z.ListingNav, { back: { href: backTab && backTab[0] !== 'live' ? '#listings/' + backTab[0] : '#listings', label: backTab ? backTab[1] : 'Listings' },
+    if (personal) backTab = isNew ? null : ['personal', 'Personal collection'];
+    var back = h(Z.ListingNav, { back: personal ? { href: '#personal', label: 'Personal collection' }
+        : { href: backTab && backTab[0] !== 'live' ? '#listings/' + backTab[0] : '#listings', label: backTab ? backTab[1] : 'Listings' },
       jumpTo: backTab ? h(ListingJump, { tab: backTab, currentId: f.listingId }) : null });
     var main = h('div', { className: 'admin-main' },
       back,
-      h('h1', { className: 'label-extra-large' }, isNew ? 'Create listing' : 'Edit listing'),
+      h('h1', { className: 'label-extra-large' }, personal ? (isNew ? 'Create record' : 'Edit record') : isNew ? 'Create listing' : 'Edit listing'),
       mobile ? listingStatus : null,
 
       // Gio 2026-11-17 (Figma Create → `form section head`): every block has a heading; Discogs match first, then the
@@ -1526,7 +1556,12 @@
         f.images.length ? h(Z.FileList, { onMove: moveIn('images') }, f.images.map(function (x, i) {
           return fileItem('images', x, { image: { src: x.url }, featured: i === 0 });
         })) : null,
-        h(Z.DropZone, { label: 'Browse image', accept: 'image/jpeg,image/png,image/webp', multiple: true, onFiles: addFiles('photo'), onTakePhoto: openCamera })),
+        h(Z.DropZone, { label: 'Browse image', accept: 'image/jpeg,image/png,image/webp', multiple: true, onFiles: addFiles('photo'), onTakePhoto: openCamera }),
+        // decision 0221: a personal record shows its Full photos (Take photos, originals/), full size in a new tab to save them
+        personal && (f.originals || []).length ? h('div', { className: 'admin-personal__photos' }, f.originals.map(function (k, i) {
+          return h(Z.CropPreview, { key: k, caption: 'Full ' + (i + 1) },
+            h('a', { href: mediaUrl(k), target: '_blank', rel: 'noopener' }, h('img', { src: mediaUrl(k), alt: 'Full photo ' + (i + 1), loading: 'lazy' })));
+        })) : null),
       h(Z.Divider),
 
       h('section', sectionProps('lines'),
@@ -1583,8 +1618,8 @@
 
       // Gio 2026-11-17: Price is a block of its own, with a "€€" Marker (Figma Create → `price fields`)
       h('section', sectionProps('price'),
-        h(Z.FormSectionHead, { id: 'section-price-title' }, FORM_SECTION_LABEL['price']),
-        h(Z.PriceFields, {
+        h(Z.FormSectionHead, { id: 'section-price-title' }, personal ? 'Paid' : FORM_SECTION_LABEL['price']),
+        personal ? h(Z.PriceFields, { paid: h(Z.Input, Object.assign({ id: 'paid', label: 'Paid', suffix: '€', inputMode: 'decimal', optional: true }, bind('paid'))) }) : h(Z.PriceFields, {
           // Best offer (decision 0158) = a sale listing with price_mode 'offers': no price, buyers send offers (#offers)
           saleType: h(Z.Input, { id: 'section', label: 'Sale type', variant: 'select', value: priceModeOf(f) === 'offers' ? 'offers' : f.section, error: errors.section,
             onChange: function (e) { var v = e.target.value; set(v === 'offers' ? { section: 'sale', priceMode: 'offers' } : { section: v, priceMode: 'fixed' }); } },
@@ -1639,10 +1674,11 @@
     var published = f.status === 'available';
     // decision 0118: Update only when something changed; a published copy leaves Save draft (Unpublish is under Change status);
     // a reserved, sold, traded or archived copy has no save at all
-    var publishBtn = locked ? null : h(Z.Button, { key: 'publish', hierarchy: 'primary', disabled: saving || (published && !dirty), onClick: function () { save('available'); } }, published ? 'Update' : 'Publish now');
-    var draftBtn = locked || published ? null : h(Z.Button, { key: 'draft', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft'); } }, 'Save draft');
+    var publishBtn = locked ? null : personal ? h(Z.Button, { key: 'publish', hierarchy: 'primary', disabled: saving, onClick: function () { save('draft'); } }, 'Save')
+      : h(Z.Button, { key: 'publish', hierarchy: 'primary', disabled: saving || (published && !dirty), onClick: function () { save('available'); } }, published ? 'Update' : 'Publish now');
+    var draftBtn = locked || published || personal ? null : h(Z.Button, { key: 'draft', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft'); } }, 'Save draft');
     // decision 0155 (Figma `action panel` → secondary 2 on Create and drafts): save, then a blank Create listing
-    var nextBtn = locked || published ? null : h(Z.Button, { key: 'next', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft', true); } }, 'Save draft and new');
+    var nextBtn = locked || published ? null : h(Z.Button, { key: 'next', hierarchy: 'secondary', disabled: saving, onClick: function () { save('draft', true); } }, personal ? 'Save and new' : 'Save draft and new');
     var shopBtn = shopUrl ? h(Z.Button, { key: 'shop', hierarchy: 'secondary', href: shopUrl, target: '_blank', rel: 'noopener' }, 'View in store') : null;
     // errors stay in an Alert under the buttons until the next save; other notes (Discogs) in a line of text
     var note = message ? (message.error ? h(Z.Alert, { role: 'alert' }, message.text) : h('p', { className: 'admin-status body-small', role: 'status' }, message.text)) : null;
@@ -1654,8 +1690,8 @@
       mobile ? null : discogsLink,
       mobile ? shopBtn : panelButtons.length ? h(Z.ActionPanel, null, panelButtons) : null,
       mobile ? null : note,
-      isNew ? null : statusPanel(),
-      shopPreview());
+      isNew || personal ? null : statusPanel(),
+      personal ? h('p', { className: 'body-small' }, 'Only you see this record: it is never in the shop. Move it to the Bargain crate from the Personal collection list.') : shopPreview());
 
     function shopPreview() {
       var title = previewName(f), tags = previewTags(f);
@@ -1746,6 +1782,7 @@
   // (the empty square). Keys without copies (older test content, outside URLs) use the photo itself.
   function thumbOf(row) {
     var url = mediaUrl((row.photo_keys || [])[0]);
+    if (!url && row.section === 'personal') { url = mediaUrl((row.original_keys || [])[0]); return url ? { src: url } : {}; }   // 0221: records moved from 0050 have only originals (no smaller copies)
     return url ? { src: IMG.smallest(url, 80) } : {};
   }
   function nameOf(row) {
@@ -1812,9 +1849,9 @@
   function facetOk(r, f, picked) { var on = picked[f[0]] || []; if (!on.length) return true; var v = f[2](r); return on.some(function (x) { return v.indexOf(x) >= 0; }); }
   function passes(r, picked, skip) { return DRAFT_FACETS.every(function (f) { return f[0] === skip || facetOk(r, f, picked); }); }
   function pickedCount(picked) { return Object.keys(picked).reduce(function (n, k) { return n + picked[k].length; }, 0); }
-  var BULK = [['publish', 'Publish'], ['unpublish', 'Unpublish'], ['archive', 'Archive'], ['delete', 'Delete']];
+  var BULK = [['publish', 'Publish'], ['unpublish', 'Unpublish'], ['archive', 'Archive'], ['personal', 'Move to Personal collection'], ['delete', 'Delete']];
   var UNDO = { publish: 'unpublish', unpublish: 'publish', archive: 'restore' };
-  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted' };
+  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate', sale: 'moved to the shop', personal: 'moved to the Personal collection' };
   var purgeAsked = false;
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   // a live Stripe checkout holds the copy (reserved with an expiry; a manual hold has none)
@@ -1831,11 +1868,29 @@
                  one: 'leaves the shop: you find it under Archived and can restore it.', many: 'leave the shop: you find them under Archived and can restore them.' },
     delete:    { ok: function (r) { return !ordered(r) && !inCheckout(r); },
                  one: 'is removed with its photos and samples, and its page leaves the shop. This cannot be undone.',
-                 many: 'are removed with their photos and samples, and their pages leave the shop. This cannot be undone.' }
+                 many: 'are removed with their photos and samples, and their pages leave the shop. This cannot be undone.' },
+    // decision 0221: Personal collection → a Bargain crate draft (section sale + bargain), priced and published from Drafts
+    bargain:   { ok: function (r) { return r.eff === 'draft'; },
+                 one: 'moves to the Bargain crate as a draft: give it a price, then publish it from Drafts.',
+                 many: 'move to the Bargain crate as drafts: give them a price, then publish them from Drafts.' },
+    // decision 0224: between the Personal collection and the shop, drafts only (a personal record is never public)
+    sale:      { ok: function (r) { return r.eff === 'draft'; },
+                 one: 'moves to the shop as a draft: give it a price, then publish it from Drafts.',
+                 many: 'move to the shop as drafts: give them a price, then publish them from Drafts.' },
+    personal:  { ok: function (r) { return r.eff === 'draft'; },
+                 one: 'moves to the Personal collection: never for sale, its price stays saved.',
+                 many: 'move to the Personal collection: never for sale, their prices stay saved.' }
   };
+  var MOVE_TO = { bargain: 'the Bargain crate', sale: 'the shop', personal: 'the Personal collection' };
+  var PERSONAL_DELETE = { one: 'is removed with its photos and samples. This cannot be undone.',
+                          many: 'are removed with their photos and samples. This cannot be undone.' };
 
+  /* decision 0221: Personal collection = the Listings page on section 'personal' (records Gio keeps, never for sale):
+     no status tabs, no shop order, no price; bulk actions Move to Bargain crate and Delete */
+  var PERSONAL_BULK = [['sale', 'Move to Shop'], ['bargain', 'Move to Bargain crate'], ['delete', 'Delete']];
   function Listings(props) {
     var mobile = useIsMobile();
+    var personal = !!props.personal, bulkActions = personal ? PERSONAL_BULK : BULK;
     var st = useState(null), rows = st[0], setRows = st[1];
     var er = useState(null), error = er[0], setError = er[1];
     var tb = useState(props.tab || 'live'), tab = tb[0], setTab = tb[1];
@@ -1849,7 +1904,8 @@
     var focusAfter = useRef(null);
 
     function load() {
-      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,original_keys,bargain,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+        [personal ? 'eq' : 'neq']('section', 'personal')
         // decision 0129: one global order, Gio's (sort_order, lower = first); each tab shows it filtered
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
         .then(function (res) { if (res.error) setError(res.error.message); else setRows(res.data); });
@@ -1875,9 +1931,9 @@
     // the search narrows every tab, and the tab counts follow it (where the matches are)
     var withStatus = all.filter(function (r) { return matches(r, words); });
     var current = TABS.filter(function (t) { return t[0] === tab; })[0];
-    var inTab = withStatus.filter(function (r) { return current[2](r.eff); });
+    var inTab = personal ? withStatus : withStatus.filter(function (r) { return current[2](r.eff); });
     // decision 0162: the filter column is on Drafts only (desktop; mobile parked in design/open.md)
-    var filtering = tab === 'draft' && !mobile;
+    var filtering = tab === 'draft' && !mobile && !personal;
     var visible = filtering ? inTab.filter(function (r) { return passes(r, facets); }) : inTab;
     var filtered = filtering && pickedCount(facets) > 0;
     var picked = visible.filter(function (r) { return selected.indexOf(r.id) >= 0; });
@@ -1943,14 +1999,38 @@
       focusAfter.current = { id: next ? 'select-' + next.id : 'select-all' };
       setSelected([]);
       await load();
-      var text = gone.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === gone[0]; })[0] || {}) + '” deleted.' : plural(gone.length, 'listing') + ' deleted.';
+      var text = gone.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === gone[0]; })[0] || {}) + '” deleted.' : plural(gone.length, personal ? 'record' : 'listing') + ' deleted.';
       if (kept) text += ' ' + plural(kept, 'listing') + ' kept (an order or a checkout holds ' + (kept === 1 ? 'it' : 'them') + ').';
       setMessage(null);
       toast(text);   // the rows are gone: a toast, no Undo (delete is final, 0025)
     }
+    // decisions 0221, 0224: Personal collection → shop or Bargain crate, shop draft → Personal collection (and back,
+    // from the toast's Undo); always a draft. to = 'sale' | 'bargain' | 'personal'; back = where Undo returns them
+    async function moveSection(ids, to, isUndo, back) {
+      setBusy(true);
+      var patch = to === 'personal' ? { section: 'personal', bargain: false } : { section: 'sale', bargain: to === 'bargain' };
+      var res = await sb.from('listings').update(patch).in('id', ids).eq('status', 'draft')
+        [to === 'personal' ? 'neq' : 'eq']('section', 'personal').select('id');
+      setBusy(false);
+      setConfirm(null);
+      setSelected([]);
+      if (res.error) { setMessage({ error: true, text: 'Nothing moved: ' + res.error.message }); return; }
+      var moved = res.data.map(function (r) { return r.id; });
+      await load();
+      var text = (moved.length === 1 && byId[moved[0]] ? '“' + nameOf(byId[moved[0]]) + '”' : plural(moved.length, 'record')) +
+        (to === 'bargain' ? ' moved to the Bargain crate, in Drafts.' : to === 'sale' ? ' moved to the shop, in Drafts.' : ' moved to the Personal collection.');
+      setMessage(null);
+      var undoTo = back || (to === 'personal' ? 'sale' : 'personal');
+      toast(isUndo ? 'Undone: ' + text : text, isUndo || !moved.length ? null : function () { moveSection(moved, undoTo, true); });
+    }
     function confirmed() {
       var c = confirm;
       if (c.action === 'delete') { doDelete(c.ok); return; }
+      if (c.action === 'bargain' || c.action === 'sale' || c.action === 'personal') {
+        // Undo of a shop draft that was in the Bargain crate puts it back there
+        var wasBargain = c.action === 'personal' && c.ok.every(function (r) { return r.bargain; });
+        moveSection(c.ok.map(function (r) { return r.id; }), c.action, false, wasBargain ? 'bargain' : null); return;
+      }
       setConfirm(null);
       run(c.action, c.ok.map(function (r) { return r.id; }));
     }
@@ -1958,7 +2038,7 @@
     /* decision 0129: drag & drop (or ↑ ↓ on the handle) puts the row between its new visible neighbours; the
        database (admin_move_listing) works out the place in the global order. Off while searching (hidden rows sit
        between the results) and in Archived (not in the shop). */
-    var canOrder = !words.length && !filtered && tab !== 'archived';   // filters hide rows too (0162)
+    var canOrder = !personal && !words.length && !filtered && tab !== 'archived';   // filters hide rows too (0162)
     function moveRow(from, to) {
       var ids = visible.map(function (r) { return r.id; });
       var id = ids.splice(from, 1)[0];
@@ -1977,12 +2057,12 @@
     }
 
     var counts = {}; TABS.forEach(function (t) { counts[t[0]] = withStatus.filter(function (r) { return t[2](r.eff); }).length; });
-    var emptyText = filtered && inTab.length ? 'No drafts match these filters.' : words.length ? 'Nothing matches “' + query.trim() + '”' + (withStatus.length ? ' here: see the counts on the other tabs.' : '.') : 'No listings here.';
+    var emptyText = personal && !words.length ? 'No records yet: Menu → Take photos → Personal, or Create record.' : filtered && inTab.length ? 'No drafts match these filters.' : words.length ? 'Nothing matches “' + query.trim() + '”' + (withStatus.length ? ' here: see the counts on the other tabs.' : '.') : 'No listings here.';
     var bar = h('div', { className: 'admin-bulk' },
       h('p', { className: 'admin-bulk__count body-medium', 'aria-live': 'polite' }, picked.length + ' selected'),
       picked.length
         ? h('div', { className: 'admin-bulk__actions' },
-            BULK.map(function (b) {
+            bulkActions.map(function (b) {
               return h(Z.Button, { key: b[0], hierarchy: 'secondary', 'aria-busy': busy || undefined,
                 onClick: busy ? undefined : function () { ask(b[0]); } }, b[1]);
             }))
@@ -2019,45 +2099,49 @@
 
     var dialog = null;
     if (confirm) {
-      var n = confirm.ok.length, verb = BULK.filter(function (x) { return x[0] === confirm.action; })[0][1];
+      var n = confirm.ok.length, verb = bulkActions.filter(function (x) { return x[0] === confirm.action; })[0][1];
+      var noun = personal ? 'record' : 'listing';
       var names = confirm.ok.slice(0, 5).map(function (r) { return '“' + nameOf(r) + '”'; });
       var list = n > 5 ? names.join(', ') + ' and ' + (n - 5) + ' more'
                : names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
-      var what = n === 1 ? ACTION[confirm.action].one : ACTION[confirm.action].many;
+      var texts = personal && confirm.action === 'delete' ? PERSONAL_DELETE : ACTION[confirm.action];
+      var what = n === 1 ? texts.one : texts.many;
       var rest = confirm.rest.length;
-      var restText = !rest ? '' : ' ' + plural(rest, 'other selected listing') + ' cannot be ' + DONE_VERB[confirm.action] +
+      var restText = !rest ? '' : ' ' + plural(rest, 'other selected ' + noun) + ' cannot be ' + DONE_VERB[confirm.action] +
         (confirm.action === 'delete' ? ' (an order or a checkout holds ' + (rest === 1 ? 'it' : 'them') + ')'
           : confirm.action === 'publish' && confirm.rest.some(incomplete) ? ' (incomplete drafts, or not drafts)'
           : ' from ' + (rest === 1 ? 'its' : 'their') + ' status') + ' and stays as it is.';
       if (rest > 1) restText = restText.replace(' stays as it is.', ' stay as they are.');
       dialog = h(Z.Dialog, { open: true, busy: busy,
-        title: verb + ' ' + plural(n, 'listing') + '?', confirmLabel: verb + ' ' + plural(n, 'listing'),
+        title: MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) + ' to ' + MOVE_TO[confirm.action] + '?' : verb + ' ' + plural(n, noun) + '?',
+        confirmLabel: MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) : verb + ' ' + plural(n, noun),
         onCancel: function () { setConfirm(null); }, onConfirm: confirmed },
         h('p', null, list + ' ' + what + restText));
     } else dialog = h(Z.Dialog, { open: false, title: '', confirmLabel: '', onCancel: function () {}, onConfirm: function () {} }, '');
 
     return h('div', { className: 'admin-section admin-listings' },
       // the ways to add records live here, not in the admin bar (decision 0125)
-      h(Z.ListingsHead, { title: 'Listings', createHref: '#new' }),
+      personal ? h(Z.ListingsHead, { title: 'Personal collection', createHref: '#new-personal', createLabel: 'Create record' })
+        : h(Z.ListingsHead, { title: 'Listings', createHref: '#new' }),
       // Figma BACKEND → Listings → `listings filter` (decision 0128): status tabs + search
       h(Z.ListingsFilter, {
-        tabs: h(Z.Tabs, { value: tab, onValueChange: pickTab, 'aria-label': 'Filter by status' },
+        tabs: personal ? null : h(Z.Tabs, { value: tab, onValueChange: pickTab, 'aria-label': 'Filter by status' },
           TABS.map(function (t) { return h(Z.Tab, { key: t[0], value: t[0], suffix: String(counts[t[0]]), 'aria-controls': 'listings-table' }, t[1]); })),
-        search: h(Z.Input, { variant: 'search', 'aria-label': 'Search listings', placeholder: 'Search SKU, artist, title, label',
+        search: h(Z.Input, { variant: 'search', 'aria-label': personal ? 'Search records' : 'Search listings', placeholder: 'Search SKU, artist, title, label',
           value: query, autoComplete: 'off', 'aria-controls': 'listings-table', clearLabel: 'Clear search',
           onClear: function () { setQuery(''); setSelected([]); },
           onChange: function (e) { setQuery(e.target.value); setSelected([]); } }) }),
       // mobile (Figma page `admin` → Listings - mobile, decision 0089): rows instead of the table, the bulk bar after them
       // (sticky at the bottom while something is selected); desktop: bulk bar + table, after the Drafts filter column (0162)
-      mobile ? h(OrderedRows, { mobile: true, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText }) : null,
-      mobile ? bar : h(filterColumn ? 'div' : React.Fragment, filterColumn ? { className: 'admin-listings__body' } : null, filterColumn, h('div', { className: 'admin-listings__list' }, bar, h(OrderedRows, { rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText,
+      mobile ? h(OrderedRows, { mobile: true, personal: personal, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText }) : null,
+      mobile ? bar : h(filterColumn ? 'div' : React.Fragment, filterColumn ? { className: 'admin-listings__body' } : null, filterColumn, h('div', { className: 'admin-listings__list' }, bar, h(OrderedRows, { personal: personal, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText,
         head: h('thead', null, h('tr', null,
           canOrder ? h('th', { className: 'handle' }, h('span', { className: 'hm-visually-hidden' }, 'Order')) : null,
           h('th', { className: 'select' }, visible.length ? h(Z.Checkbox, { id: 'select-all', hideLabel: true, label: 'Select all', checked: allOn, indeterminate: someOn, onChange: toggleAll }) : null),
           h('th', { className: 'thumb' }, h('span', { className: 'hm-visually-hidden' }, 'Photo')),
-          ['SKU', 'Record', 'Status', 'Section'].map(function (t) { return h('th', { key: t, className: t === 'SKU' ? 'num' : t.toLowerCase() }, t); }),
+          (personal ? ['SKU', 'Record'] : ['SKU', 'Record', 'Status', 'Section']).map(function (t) { return h('th', { key: t, className: t === 'SKU' ? 'num' : t.toLowerCase() }, t); }),
           INFO_COLUMNS.map(function (c) { return h('th', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, c[1]); }),
-          h('th', { className: 'num price' }, 'Price'))) }))),
+          personal ? null : h('th', { className: 'num price' }, 'Price'))) }))),
       dialog);
   }
 
@@ -2074,11 +2158,37 @@
     ['format', 'Format', false, function (r) { return (r.release || {}).format || null; }],
     // decision 0166: the year as entered, exact (1983) or a decade (1990s, releases.year_precision, decision 0082)
     ['year', 'Year', true, function (r) { var rl = r.release || {}; return yearText(rl.year, rl.year_precision) || null; }],
-    ['grading', 'Grading', false, gradingOf],
+    ['grading', 'Grading', false, gradingOf, gradingStatus],
     ['genre', 'Genre', false, function (r) { var g = (r.release || {}).genres || []; return g.length ? g.join(', ') : null; }],
-    ['photos', 'Photos', true, function (r) { var n = (r.photo_keys || []).length; return n ? String(n) : null; }],
-    ['samples', 'Samples', true, function (r) { var n = samplesOf(r); return n ? String(n) : null; }]
+    ['photos', 'Photos', true, function (r) { var n = (r.photo_keys || []).length; return n ? String(n) : null; }, photosStatus],
+    ['samples', 'Samples', true, function (r) { var n = samplesOf(r); return n ? String(n) : null; }, samplesStatus]
   ];
+  /* decision 0217: Grading, Photos and Samples as the Scanner's status chips (`media status`, 0144): red = nothing,
+     orange = started, not finished, green = done. { kind, state, text, note }, or null when the column does not apply. */
+  function photosStatus(r) {
+    var n = (r.photo_keys || []).length, need = r.bargain ? 1 : 2;   // both labels; a Bargain crate copy has one photo (0201)
+    if (!n) return { kind: 'images', state: 'none', text: '0', note: 'No photos' };
+    if (n < need) return { kind: 'images', state: 'partial', text: String(n), note: 'Only 1 photo: Label A and Label B needed' };
+    return { kind: 'images', state: 'some', text: String(n), note: n + ' photos' };
+  }
+  function samplesStatus(r) {
+    var n = samplesOf(r), tracks = ((r.release || {}).lines || []).length;
+    if (!n && r.bargain) return null;   // the Bargain crate has no audio (0201): nothing to show
+    if (!n) return { kind: 'clips', state: 'none', text: '0', note: 'No samples' };
+    if (n < tracks) return { kind: 'clips', state: 'partial', text: String(n), note: n + ' of ' + tracks + ' tracks have a sample' };
+    return { kind: 'clips', state: 'some', text: String(n), note: n === 1 ? '1 sample' : n + ' samples' };
+  }
+  function gradingStatus(r) {
+    var text = gradingOf(r);
+    if (!r.condition_media) return { kind: 'grading', state: 'none', text: text || '–', note: text === 'Unset' ? 'Published without a grading' : 'Not graded' };
+    var sleeveDone = r.sleeve_type === 'generic' || r.sleeve_type === 'none' || !!r.condition_sleeve;
+    if (!sleeveDone) return { kind: 'grading', state: 'partial', text: text, note: 'Record graded, sleeve not graded' };
+    return { kind: 'grading', state: 'some', text: text, note: 'Record and sleeve graded' };
+  }
+  function statusChip(c, r) {
+    var st = c[4](r);
+    return st ? h(Z.MediaStatus, { key: c[0], kind: st.kind, state: st.state, label: c[1], note: st.note }, st.text) : null;
+  }
   // nothing entered yet: an em dash in text/moderate, read as "Missing"
   function missingMark() {
     return h('span', { className: 'admin-table__missing' }, h('span', { 'aria-hidden': 'true' }, '—'), h('span', { className: 'hm-visually-hidden' }, 'Missing'));
@@ -2100,8 +2210,9 @@
       return h(React.Fragment, null,
         h('ul', Object.assign({ id: 'listings-table', className: 'admin-rows admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
           return h(Z.ListingRow, Object.assign({ href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r), handle: handle(r, i),
-            meta: [r.sku, statusText(r), r.section].filter(Boolean).join(' · '),
-            price: listPrice(r),
+            meta: (props.personal ? [r.sku, r.eff === 'archived' ? 'Archived' : null] : [r.sku, statusText(r), r.section]).filter(Boolean).join(' · '),
+            price: props.personal ? null : listPrice(r),
+            status: INFO_COLUMNS.filter(function (c) { return c[4]; }).map(function (c) { return statusChip(c, r); }),
             select: check(r) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, props.empty)), status);
     }
@@ -2113,10 +2224,13 @@
         h('td', { className: 'thumb' }, h(Z.Thumbnail, thumbOf(r))),
         h('td', { className: 'num' }, r.sku),
         h('td', null, h('a', { href: '#edit-' + r.id, draggable: false }, nameOf(r))),
-        h('td', { className: 'status' }, statusText(r)),
-        h('td', { className: 'section' }, r.section),
-        INFO_COLUMNS.map(function (c) { var v = c[3](r); return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, v || missingMark()); }),
-        h('td', { className: 'num price' }, listPrice(r) || (missingOf(r).indexOf('price') >= 0 ? missingMark() : '')));
+        props.personal ? null : h('td', { className: 'status' }, statusText(r)),
+        props.personal ? null : h('td', { className: 'section' }, r.section),
+        INFO_COLUMNS.map(function (c) {
+          if (c[4]) return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, statusChip(c, r));
+          var v = c[3](r); return h('td', { key: c[0], className: c[0] + (c[2] ? ' num' : '') }, v || missingMark());
+        }),
+        props.personal ? null : h('td', { className: 'num price' }, listPrice(r) || (missingOf(r).indexOf('price') >= 0 ? missingMark() : '')));
     }) : h('tr', null, h('td', { colSpan: 15 }, props.empty))))), status);
   }
 
@@ -2125,10 +2239,12 @@
   function ListingJump(props) {
     var st = useState(null), items = st[0], setItems = st[1];
     var er = useState(false), failed = er[0], setFailed = er[1];
-    var tab = TABS.filter(function (t) { return t[0] === props.tab[0]; })[0];
+    var personal = props.tab[0] === 'personal';   // decision 0221: the Personal collection, all its records
+    var tab = personal ? ['personal', 'Personal collection', function () { return true; }] : TABS.filter(function (t) { return t[0] === props.tab[0]; })[0];
     function load() {
       setFailed(false);
-      sb.from('listings').select('id,sku,slug,status,reserved_until,price_mode,price_cents,condition_media,archived_from,custom_title,photo_keys,sort_order,created_at,release:releases(label_entity:labels(name),lines:release_lines(position,artist,title))')
+      var q = sb.from('listings').select('id,sku,slug,status,reserved_until,price_mode,price_cents,condition_media,archived_from,custom_title,photo_keys,sort_order,created_at,release:releases(label_entity:labels(name),lines:release_lines(position,artist,title))');
+      (personal ? q.eq('section', 'personal') : q.neq('section', 'personal'))
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
         .then(function (res) {
           if (res.error) { setFailed(true); setItems([]); return; }
@@ -2859,7 +2975,7 @@
   function loadCatalogForCollections() {
     return sb.from('listings').select('id,sku,slug,status,reserved_until,section,custom_title,photo_keys,sort_order,created_at,' +
       'release:releases(year,year_precision,genres,lines:release_lines(position,artist,title),tag_rows:release_tags(tag:tags(name)))')
-      .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+      .neq('status', 'archived').neq('section', 'personal').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
   function recordOf(row) {
     var r = row.release || {};
@@ -3455,7 +3571,7 @@
       }),
       packages: (c.packages || []).map(function (p) {
         var max = {}; SHIP.FORMATS.forEach(function (f) { max[f] = (p.max || {})[f] ? String(p.max[f]) : ''; });
-        return { id: p.id, name: p.name, max: max, weight: gramsText(p.weight_g) };
+        return { id: p.id, name: p.name, max: max, weight: gramsText(p.weight_g), cost: p.cost_cents > 0 ? centsToText(p.cost_cents).replace('.', ',') : '' };
       }),
       zones: (c.zones || []).map(function (z) { return { id: z.id, name: z.name, countries: (z.countries || []).join(', ') }; }),
       rates: (c.rates || []).map(function (r) { return { key: shipKey(), zone: r.zone_id, pkg: r.package_id, upTo: kgText(r.max_weight_g), service: r.service, price: centsToText(r.price_cents) }; }),
@@ -3467,7 +3583,8 @@
       formats: f.formats.map(function (x) { return { format: x.format, weight_g: toInt(x.weight) }; }),
       packages: f.packages.map(function (p) {
         var max = {}; SHIP.FORMATS.forEach(function (fm) { var t = String(p.max[fm] || '').trim(); if (t) max[fm] = toInt(t); });
-        return { id: p.id, name: p.name.trim(), weight_g: toInt(p.weight), max: max };
+        // packaging cost (decision 0219): empty = free (null), "1" / "0,40" → cents, added to every parcel's rate
+        return { id: p.id, name: p.name.trim(), weight_g: toInt(p.weight), cost_cents: textToCents(p.cost), max: max };
       }),
       zones: f.zones.map(function (z) { return { id: z.id, name: z.name.trim(), countries: codesOf(z.countries) }; }),
       rates: f.rates.map(function (r) { return { zone_id: r.zone, package_id: r.pkg, max_weight_g: kgToGrams(r.upTo), service: r.service.trim(), price_cents: textToCents(r.price) }; }),
@@ -3577,8 +3694,10 @@
       var lines = est.parcels.map(function (pc) {
         var counts = {}; pc.items.forEach(function (it) { counts[it.format] = (counts[it.format] || 0) + 1; });
         var parts = Object.keys(counts).map(function (f) { return (counts[f] > 1 ? counts[f] + ' × ' : '') + weights[f] + ' g'; });
+        var euros = function (c) { return centsToText(c).replace('.', ',') + '€'; };
         return pc.package.name + ' · ' + parts.join(' + ') + ' + ' + pc.package.weight_g + ' g packaging = ' + pc.weight_g + ' g → ' +
-          pc.rate.service + ' · ' + centsToText(pc.rate.price_cents).replace('.', ',') + '€';
+          pc.rate.service + ' · ' + euros(pc.rate.price_cents) +
+          (pc.packaging_cents > 0 ? ' + ' + euros(pc.packaging_cents) + ' packaging = ' + euros(pc.price_cents) : '');
       });
       result = lines.join('\n') + (est.parcels.length > 1 ? '\n' + est.parcels.length + ' parcels · ' + centsToText(est.price_cents).replace('.', ',') + '€' : '');
     }
@@ -3617,9 +3736,9 @@
               h('td', null));
           }))),
 
-      section('packaging', 'Packaging', 'How many records of each format fit in a package (empty = none). A mixed order shares the space: 2 LP out of 5 leave 60% for the rest. The bag picks the cheapest way to pack an order, in more parcels if it has to. The package weight is added to the records.',
+      section('packaging', 'Packaging', 'How many records of each format fit in a package (empty = none). A mixed order shares the space: 2 LP out of 5 leave 60% for the rest. The bag picks the cheapest way to pack an order, in more parcels if it has to. The package weight is added to the records; its cost is added to the shipping price of every parcel.',
         table('shipping-packages', [{ label: 'Package' }].concat(SHIP.FORMATS.map(function (f) { return { label: 'Max ' + f }; }),
-          [{ label: 'Packaging weight' }, { label: '', className: 'admin-shipping__actions' }]),
+          [{ label: 'Packaging weight' }, { label: 'Packaging cost', className: 'admin-shipping__w-short' }, { label: '', className: 'admin-shipping__actions' }]),
           form.packages.map(function (p, i) {
             var name = p.name || 'package ' + (i + 1);
             return h('tr', { key: p.id },
@@ -3628,9 +3747,11 @@
                 return h('td', { key: f, className: 'admin-shipping__w-count' }, subField('packages', i, 'max', f, name + ': maximum ' + f + ' records', { inputMode: 'numeric' }));
               }),
               h('td', { className: 'admin-shipping__w-weight' }, field('packages', i, 'weight', name + ': packaging weight, grams', { suffix: 'g', inputMode: 'numeric' })),
+              // Figma BACKEND → Shipping → packaging → `cost` (2701:821, decision 0219)
+              h('td', { className: 'admin-shipping__w-short' }, field('packages', i, 'cost', name + ': packaging cost, euros', { suffix: '€', inputMode: 'decimal' })),
               h('td', { className: 'admin-shipping__actions' }, used('pkg', p.id) ? null : removeButton('packages', i, name)));
           })),
-        'Add package', function () { add('packages', { id: shipKey(), name: '', max: { '7"': '', '10"': '', '12"': '', 'LP': '' }, weight: '' }); }),
+        'Add package', function () { add('packages', { id: shipKey(), name: '', max: { '7"': '', '10"': '', '12"': '', 'LP': '' }, weight: '', cost: '' }); }),
 
       section('zones', 'Zones', 'Countries outside every zone can’t check out: the bag says “We don’t ship to … yet”. Countries as two-letter codes (DE, FR, GB…).',
         table('shipping-zones', [{ label: 'Zone', className: 'admin-shipping__w-name' }, { label: 'Countries' }, { label: '', className: 'admin-shipping__actions' }],
@@ -3920,7 +4041,7 @@
     function pickPeriod(v) { setPeriod(v); tabToUrl('#dashboard', v, 'month'); }
     useEffect(function () {
       Promise.all([
-        sb.from('listings').select('id,status,reserved_until,section,price_mode,price_cents,published_at,sold_at,condition_media,release:releases(format,lines:release_lines(position,artist))'),
+        sb.from('listings').select('id,status,reserved_until,section,price_mode,price_cents,published_at,sold_at,condition_media,release:releases(format,lines:release_lines(position,artist))').neq('section', 'personal'),
         sb.from('orders').select('id,status,created_at,shipping_cents,items:order_items(listing_id,price_cents)'),
         sb.from('admin_offers').select('id,state'),
         sb.from('listing_status_log').select('listing_id,changed_by,changed_at').eq('to_status', 'sold').order('changed_at', { ascending: true })
@@ -4005,7 +4126,10 @@
     else if (isAdmin === null) body = h('p', { className: 'body-medium' }, 'Checking access…');
     else if (!isAdmin) body = h('p', { className: 'body-medium', role: 'alert' }, 'This account has no admin access.');
     else if (hash === '#new') body = h(ListingForm, { key: 'new-' + route.visit, initial: emptyForm() });
-    else if (hash === '#bargain') body = h(BargainCapture, { key: 'bargain-' + route.visit });   // decision 0203
+    else if (hash === '#photos' || hash === '#bargain') body = h(BargainCapture, { key: 'photos-' + route.visit });   // decisions 0203, 0220
+    // decision 0221: the Personal collection = listings of section 'personal' (records open in Edit record, #edit-<id>)
+    else if (hash === '#new-personal') body = h(ListingForm, { key: 'new-personal-' + route.visit, initial: Object.assign(emptyForm(), { section: 'personal' }) });
+    else if (hash === '#personal') body = h(Listings, { key: 'personal-' + route.visit, personal: true });
     else if (/^#edit-/.test(hash)) body = h(EditLoader, { key: hash + route.visit, id: hash.slice(6) });
     else if (/^#attributes\/[a-z]+\/[^/]+$/.test(hash)) body = h(AttributeForm, { key: hash + route.visit, kind: hash.split('/')[1], id: hash.split('/')[2] });
     else if (/^#attributes/.test(hash)) body = h(Attributes, { key: 'attributes', kind: hash.split('/')[1] || 'artist' });
@@ -4030,10 +4154,11 @@
   /* Admin navigation (Figma page `admin`, decision 0089): AdminBar (desktop buttons / mobile Menu · title)
      + the mobile menu, a full-screen native modal <dialog> with a MenuLayer, like the shop's (0060): Esc, × or
      following a link closes it, focus goes back to the Menu button. */
-  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content']];
+  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content'], ['personal', 'Personal collection', '#personal']];
   function sectionOf(hash) {
     if (!hash || hash === '#' || /^#dashboard/.test(hash)) return 'dashboard';
-    if (hash === '#bargain') return 'bargain';   // Create bargain (0203): an action, no section lit
+    if (hash === '#bargain' || hash === '#photos') return 'photos';   // Take photos (0203, 0220): an action, no section lit
+    if (/^#personal/.test(hash) || hash === '#new-personal') return 'personal';
     if (/^#orders/.test(hash)) return 'orders';
     if (/^#offers/.test(hash)) return 'offers';
     if (/^#attributes/.test(hash)) return 'attributes';
@@ -4066,8 +4191,8 @@
       h('dialog', { id: 'admin-menu', className: 'admin-menu', 'aria-label': 'Menu', tabIndex: -1, ref: dialogRef,
         onClick: function (e) { if (e.target.closest && e.target.closest('a[href]')) closeMenu(); } },
         h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', onClose: closeMenu },
-          // Create bargain (Gio 2026-11-27, decision 0203; Figma `admin menu` → actions): the phone's shortcut to Take photo
-          h(Z.MenuGroup, null, h(Z.MenuItem, { href: '#bargain', label: 'Create bargain', current: props.hash === '#bargain' })),
+          // Take photos (was Create bargain, decisions 0203, 0220; Figma `admin menu` → actions): the phone's camera page
+          h(Z.MenuGroup, null, h(Z.MenuItem, { href: '#photos', label: 'Take photos', current: props.hash === '#photos' || props.hash === '#bargain' })),
           h(Z.MenuGroup, null, SECTIONS.map(function (x) { return h(Z.MenuItem, { key: x[0], href: x[2], label: x[1], current: x[0] === current }); })),
           h(Z.MenuGroup, null, h(Z.MenuItem, { label: 'Sign out', detail: props.email, onClick: signOut })))));
   }

@@ -1593,6 +1593,15 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-listing-row__meta, .hm-listing-row__price { margin: 0; }
 .hm-listing-row__meta { color: var(--text-moderate); }
 .hm-listing-row__price { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.hm-listing-row__status { display: flex; flex-wrap: wrap; gap: 4px; }
+/* MediaStatus (Figma `media status`, decisions 0144, 0217): padding 2 4 2 2 (with icon) / 2 4 (text), gap 2, icon 16 */
+.hm-media-status { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.hm-media-status[data-kind="images"], .hm-media-status[data-kind="clips"] { padding-left: 2px; }
+.hm-media-status__icon { display: flex; width: 16px; height: 16px; }
+.hm-media-status__icon svg { width: 100%; height: 100%; }
+.hm-media-status[data-state="none"] { background: var(--surface-alert); color: var(--text-on-alert); }
+.hm-media-status[data-state="partial"] { background: var(--surface-warning); color: var(--text-on-warning); }
+.hm-media-status[data-state="some"] { background: var(--surface-success); color: var(--text-on-success); }
 
 /* ── OfferRow (Figma BACKEND → Offers → `offer row`, decision 0158) ── */
 .hm-offer-row { display: flex; align-items: flex-start; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--border-divider-strong); color: var(--text-strong); }

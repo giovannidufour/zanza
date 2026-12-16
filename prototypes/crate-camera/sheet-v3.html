@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>HIGHMUZIK photo sheet v3 (any size)</title>
+<style>
+  @page { size: 210mm 297mm; margin: 0; }
+  html, body { margin: 0; }
+  body { width: 210mm; height: 297mm; font-family: Inter, sans-serif; }
+  svg { display: block; width: 210mm; height: 297mm; }
+</style></head><body>
+<!-- 1 unit = 1 mm, origin = the sheet centre (105, 148.5). v3 (2026-12-15, decision 0220): every reference sits in
+     ONE strip at the bottom of an A4 portrait, so a record of any size (7", 10", 12") lies above it and may run off the
+     sheet. Four 7 mm markers centred at (±92, 108) and (±92, 136): a 184 × 28 mm rectangle, enough for an exact
+     homography of the whole table plane. Between the rows, the grey scale of v2 (6 patches 18 × 7 mm, black → paper,
+     y 118.5…125.5): it also tells the page which way round the strip is. Patches are wider than 2:1, never taken for
+     markers. Nothing printed above y = 104: the record goes there. -->
+<svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg">
+  <g transform="translate(105 148.5)">
+    <rect x="-95.5" y="104.5" width="7" height="7"/>
+    <rect x="88.5" y="104.5" width="7" height="7"/>
+    <rect x="-95.5" y="132.5" width="7" height="7"/>
+    <rect x="88.5" y="132.5" width="7" height="7"/>
+    <g transform="translate(-59 118.5)">
+      <rect x="0" width="18" height="7" fill="#000"/>
+      <rect x="20" width="18" height="7" fill="#404040"/>
+      <rect x="40" width="18" height="7" fill="#808080"/>
+      <rect x="60" width="18" height="7" fill="#b0b0b0"/>
+      <rect x="80" width="18" height="7" fill="#d8d8d8"/>
+      <rect x="100.15" y="0.15" width="17.7" height="6.7" fill="none" stroke="#000" stroke-width="0.3"/>
+    </g>
+    <g transform="translate(-59 109)" font-size="2.6" fill="#999">
+      <text>HIGHMUZIK photo sheet v3 · any record size · print at 100 %, no colour adjustments</text>
+      <text y="20.6">record above this strip (it may run off the sheet) · this bar = 100 mm</text>
+      <rect x="9" y="22.4" width="100" height="0.8" fill="#999" transform="translate(0 0)"/>
+    </g>
+  </g>
+</svg>
+</body></html>

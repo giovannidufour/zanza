@@ -84,7 +84,8 @@ Inter is loaded from Google Fonts; no font files are shipped.
 | ListingsHead | page `Listings` (BACKEND) → `listings head` | ported (0125): device desktop / mobile (responsive), Listings title + Bulk create / Create listing |
 | Stat | page `Dashboard` (BACKEND) → `stat` | ported (0169): label, value, optional note and link (booleans `note`, `link`) |
 | ListingsFilter | page `Listings` (BACKEND) → `listings filter` | ported (0128): device desktop / mobile (responsive), status tabs + search |
-| ListingRow | page `admin` → `listing row` | ported (0089, 0123): admin list row on mobile (Listings, Attributes, order records), select, thumbnail, meta, price |
+| ListingRow | page `admin` → `listing row` | ported (0089, 0123): admin list row on mobile (Listings, Attributes, order records), select, thumbnail, meta, price, status chips (0217) |
+| MediaStatus | BACKEND → Scanner → `media status` | ported (0217): red / orange / green status chip (photos, samples, grading, price) in admin Listings |
 | Thumbnail | page `media` → `product image` at 40 × 40 | ported (0123): the record's photo in admin lists, empty square without a photo |
 | OrderBlock | page `Orders` (BACKEND) → `order block` | ported (0100): title, body (line breaks kept), optional action |
 | FormSectionHead | page `Create` (BACKEND) → `form section head` | ported (0113): heading of a Create / Edit listing section |

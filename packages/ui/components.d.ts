@@ -425,7 +425,7 @@ export interface ProductReturnCardProps extends ButtonHTMLAttributes<HTMLButtonE
   image?: { src: string; alt?: string };
   /** Figma `name` (body/small, max 2 lines, then …). */
   name: ReactNode;
-  /** Figma `price` (body/small): the price, or "Trade only". */
+  /** Figma `price` (body/small): the price, or "Trade" / "Offer" (decision 0230). */
   price?: ReactNode;
   /** Give the button a name that says where it goes, e.g. "Back to <record>". */
   'aria-label'?: string;
@@ -1280,7 +1280,8 @@ export interface SideSwitchProps extends Omit<HTMLAttributes<HTMLDivElement>, "o
   /** The chosen side, e.g. "A". */
   value: string;
   onChange?: (side: string) => void;
-  /** [value, label] pairs. @default [["A", "Label A"], ["B", "Label B"]] */
+  /** [value, label] pairs. @default [["A", "Label A"], ["B", "Label B"]]
+   *  Three pairs = Figma boolean `third option` on (decision 0220, Take photos: 7″ · 10″ · 12″). */
   sides?: [string, ReactNode][];
 }
 export declare function SideSwitch(props: SideSwitchProps): JSX.Element;
@@ -1385,6 +1386,23 @@ export interface ThumbnailProps extends HTMLAttributes<HTMLSpanElement> {
 }
 export declare function Thumbnail(props: ThumbnailProps): JSX.Element;
 
+/** Mirrors the Figma component `media status` (BACKEND → Scanner, decisions 0144, 0196, 0217): a status chip in the
+ *  Scanner's colours, used by the admin's Listings to show what a copy has at a glance. */
+export interface MediaStatusProps extends HTMLAttributes<HTMLSpanElement> {
+  /** images = icon-image + count · clips = icon-waveform + count · grading = text · price = "€" + text. @default "images" */
+  kind?: 'images' | 'clips' | 'grading' | 'price';
+  /** none = red (surface/alert, nothing there) · partial = orange (surface/warning, started, not finished) ·
+   *  some = green (surface/success, done: only when the work is finished, 0144). @default "some" */
+  state?: 'none' | 'partial' | 'some';
+  /** The count or the text (Figma `count` / `grading` / `price`). Always visible: colour is never the only cue. */
+  children: ReactNode;
+  /** What it is, for screen readers ("Photos", "Samples", "Grading"); the visible text is then hidden from them. */
+  label?: string;
+  /** What is missing or why the state (tooltip + screen reader), e.g. "Only 1 photo: both labels needed". */
+  note?: string;
+}
+export declare function MediaStatus(props: MediaStatusProps): JSX.Element;
+
 /** Mirrors the Figma component `listing row` (page `admin`, decision 0089): a row of an admin list on mobile, in a <ul>. */
 export interface ListingRowProps extends HTMLAttributes<HTMLLIElement> {
   /** The element: 'li' in a list (default), 'div' inside another row (OfferRow). @default "li" */
@@ -1403,6 +1421,8 @@ export interface ListingRowProps extends HTMLAttributes<HTMLLIElement> {
   meta?: ReactNode;
   /** Figma `price` + boolean `show price`. Omit → no price. */
   price?: ReactNode;
+  /** Figma boolean `show status` (decision 0217): MediaStatus chips under the meta (photos, samples, grading). */
+  status?: ReactNode;
 }
 export declare function ListingRow(props: ListingRowProps): JSX.Element;
 
@@ -1592,7 +1612,7 @@ export declare function ProductTile(props: ProductTileProps): JSX.Element;
 export interface PriceProps extends HTMLAttributes<HTMLSpanElement> {
   /** Figma `price`, e.g. "12€". */
   children?: ReactNode;
-  /** Figma `outline`: false = plain text in the price slot ("Trade only"). @default true */
+  /** Figma `outline`: false = plain text in the price slot ("Your offer · 25€"; "Trade" and "Offer" keep the outline, decision 0230). @default true */
   outline?: boolean;
 }
 export declare function Price(props: PriceProps): JSX.Element;

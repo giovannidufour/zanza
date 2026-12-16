@@ -34,7 +34,7 @@ type Release = {
   year_precision: string | null; genres: string[] | null; lines: Line[] | null;
 };
 type Row = {
-  id: string; sku: number | null; custom_title: string | null; photo_keys: string[] | null; created_at: string;
+  id: string; sku: number | null; status: string; custom_title: string | null; photo_keys: string[] | null; created_at: string;
   release: Release | null;
 };
 
@@ -50,8 +50,10 @@ function titleOf(r: Row) {
 const fold = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 const summary = (r: Row) => ({
   id: r.id, sku: r.sku, title: titleOf(r), cat_no: r.release?.cat_no ?? null,
-  photo_key: r.photo_keys?.[0] ?? null, created_at: r.created_at,
+  photo_key: r.photo_keys?.[0] ?? null, created_at: r.created_at, status: r.status,
 });
+// 0227 (Gio 2026-12-16): live listings too (available or reserved), to add scans or clips to them; never sold ones
+const OPEN = ["draft", "available", "reserved"];
 
 async function discogsPositions(id: number): Promise<string[] | null> {
   const token = Deno.env.get("DISCOGS_TOKEN")?.trim();
@@ -68,7 +70,7 @@ async function discogsPositions(id: number): Promise<string[] | null> {
   } catch { return null; }
 }
 
-const SELECT = "id,sku,custom_title,photo_keys,created_at,release:releases(cat_no,discogs_release_id,label,format,year,year_precision,genres,lines:release_lines(position,artist,title))";
+const SELECT = "id,sku,status,custom_title,photo_keys,created_at,release:releases(cat_no,discogs_release_id,label,format,year,year_precision,genres,lines:release_lines(position,artist,title))";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -85,9 +87,9 @@ Deno.serve(async (req) => {
 
   // one draft: the names for its image slots
   if (typeof body.id === "string" && body.id) {
-    const { data, error } = await supabase.from("listings").select(SELECT).eq("id", body.id).eq("status", "draft").maybeSingle();
+    const { data, error } = await supabase.from("listings").select(SELECT).eq("id", body.id).in("status", OPEN).maybeSingle();
     if (error) return json({ error: error.message }, 500);
-    if (!data) return json({ error: "No draft with this id (published, deleted or not a draft)." }, 404);
+    if (!data) return json({ error: "No draft or live listing with this id (sold, archived or deleted)." }, 404);
     const r = data as unknown as Row;
     if (!r.sku) return json({ error: "This draft has no SKU yet." }, 409);
     const lines = linesOf(r);
@@ -118,8 +120,8 @@ Deno.serve(async (req) => {
 
   // search over the drafts (a few hundred at most: filtered here, no full-text index needed)
   const words = fold(String(body.query ?? "")).split(/\s+/).filter(Boolean).slice(0, 8);
-  const { data, error } = await supabase.from("listings").select(SELECT).eq("status", "draft")
-    .order("created_at", { ascending: false }).limit(1000);
+  const { data, error } = await supabase.from("listings").select(SELECT).in("status", OPEN)
+    .order("created_at", { ascending: false }).limit(2000);
   if (error) return json({ error: error.message }, 500);
   const rows = (data ?? []) as unknown as Row[];
   const hits = rows.filter((r) => {
@@ -128,5 +130,7 @@ Deno.serve(async (req) => {
       .filter(Boolean).join(" "));
     return words.every((w) => hay.includes(w));
   });
-  return json({ drafts: hits.slice(0, 500).map(summary) });
+  // drafts first (the work in progress), then live listings; newest first in each
+  hits.sort((a, b) => Number(a.status !== "draft") - Number(b.status !== "draft"));
+  return json({ drafts: hits.slice(0, 1000).map(summary) });
 });
