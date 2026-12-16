@@ -26,10 +26,20 @@ jobs:
         with:
           sparse-checkout: .github/scripts/render-video.sh
           sparse-checkout-cone-mode: false
+      # a broken third-party apt source on the runner image (packages.microsoft.com 403, 2026-12-16) must not stop the
+      # install: the Ubuntu lists still refresh, so apt-get update may fail and ffmpeg still installs
       - name: ffmpeg
-        run: command -v ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg)
+        run: command -v ffmpeg || { sudo apt-get update -qq || true; sudo apt-get install -y -qq ffmpeg; }
       - name: Render
         run: bash .github/scripts/render-video.sh
+        env:
+          FUNCTION_URL: https://hhpknvyfypqipxufmbys.supabase.co/functions/v1/render-video
+          JOB_ID: ${{ github.event.client_payload.job_id || inputs.job_id }}
+      # any stop the script did not report (setup step failed, timeout, cancel) marks the job failed, so the admin row
+      # shows the error and offers Make video again instead of "Starting…" for 30 minutes
+      - name: Report a stop
+        if: ${{ !success() }}
+        run: bash .github/scripts/render-video.sh --stopped
         env:
           FUNCTION_URL: https://hhpknvyfypqipxufmbys.supabase.co/functions/v1/render-video
           JOB_ID: ${{ github.event.client_payload.job_id || inputs.job_id }}
