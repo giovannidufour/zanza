@@ -9,7 +9,8 @@ enum VideoExport {
     static let side = 1080
     static let fps: Int32 = 30
 
-    static func write(source: URL, trimStart: Double, trimEnd: Double = 0, label: URL, to out: URL) throws {
+    /// `levelled`: the source is a WAV / MP3 we already wrote (0234), so it has the +8 dB: never boosted twice (as 0226)
+    static func write(source: URL, trimStart: Double, trimEnd: Double = 0, label: URL, to out: URL, levelled: Bool = false) throws {
         guard let image = squareImage(label) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
 
         // the clip, trimmed and boosted, as a plain WAV the writer can read
@@ -22,7 +23,8 @@ enum VideoExport {
         try file.read(into: buf, frameCount: count)
         let tmpWAV = FileManager.default.temporaryDirectory.appendingPathComponent("zanza-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: tmpWAV) }
-        try AudioExport.wavData(buf, bits: 16, rate: Int(rate), gain: AudioExport.boost(buf), id3: nil).write(to: tmpWAV)
+        let gain: Float = levelled || AudioExport.levelNote(of: source) != nil ? 1 : AudioExport.boost(buf)
+        try AudioExport.wavData(buf, bits: 16, rate: Int(rate), gain: gain, id3: nil).write(to: tmpWAV)
         let duration = Double(buf.frameLength) / rate
         let channels = Int(fmt.channelCount)
 
