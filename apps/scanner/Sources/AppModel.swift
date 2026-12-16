@@ -64,7 +64,7 @@ final class AppModel: ObservableObject {
                 guard let file = names.lazy.compactMap({ byBase[$0] }).first else { continue }
                 if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t } else { todo.append((id, file)) }
             }
-            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk = idx } }
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk = idx; self.diskLoaded = true } }
             // 2. the missing thumbnails (slow), then published again
             guard !todo.isEmpty else { return }
             for (id, file) in todo {
@@ -74,6 +74,8 @@ final class AppModel: ObservableObject {
         }
     }
     private var diskGeneration = 0
+    /// false until the first disk read is done: the rows show no counts and no Push yet (not "0", "Push 4")
+    @Published var diskLoaded = false
     private let diskQueue = DispatchQueue(label: "disk-index", qos: .utility)
     private func currentGeneration() -> Int { DispatchQueue.main.sync { diskGeneration } }
     private var forward: [AnyCancellable] = []
@@ -435,6 +437,7 @@ final class AppModel: ObservableObject {
     struct Media { let count: Int; let state: MediaState; let note: String }
 
     func imageMedia(_ d: DraftSummary) -> Media {
+        if !diskLoaded { return Media(count: 0, state: .none, note: "Reading the folders…") }
         let roles = Set(drafts.scannedRoles(d))
         var missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
         if roles.isEmpty { return Media(count: 0, state: .none, note: "No scans yet") }
@@ -449,6 +452,7 @@ final class AppModel: ObservableObject {
     }
 
     func clipMedia(_ d: DraftSummary) -> Media {
+        if !diskLoaded { return Media(count: 0, state: .none, note: "Reading the folders…") }
         let sku = d.skuText
         let rec = drafts.record(d.id)
         if ArchiveRecord.isArchive(d.id) && rec == nil { return Media(count: 0, state: .none, note: "Not in archive.json") }
@@ -513,6 +517,7 @@ final class AppModel: ObservableObject {
     func pushState(_ d: DraftSummary) -> PushState {
         // 0222: an Archive record is pushed once it has its listing in the admin (Personal collection)
         if ArchiveRecord.isArchive(d.id) && drafts.record(d.id)?.listingId == nil { return .none }
+        if !diskLoaded { return .none }   // the folders are not read yet
         if jobs.isActive(d.id, .push) { return .pushing }
         let now = pushItems(d)
         if now.isEmpty { return .none }
