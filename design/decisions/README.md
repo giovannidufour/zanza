@@ -256,3 +256,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0233](0233-home-position-in-live-list.md) | Admin Live list: small number 1–12 left of the drag handle = place on the home's New in shelf | accepted |
 | [0234](0234-scanner-video-from-written-clip.md) | Scanner: a clip already written (no session clip) keeps a Video tick; the video is made later from its WAV/MP3, no second boost | accepted |
 | [0235](0235-video-at-least-3-01.md) | Record videos (admin + Scanner) last at least 3:01 (silence + last photo after the sample) so YouTube never files them as Shorts | accepted |
+| [0236](0236-scanner-reorder-images-reaches-admin.md) | Scanner Images: drag to reorder works again (own drag and drop + right-click Move Up/Down); in the Archive the admin listing takes the same photo order and the sync goes by key | accepted |

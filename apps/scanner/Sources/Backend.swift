@@ -192,6 +192,25 @@ final class Backend {
         return out
     }
 
+    /// 0236: the Archive's reorder. The listing's photos (and its originals, when there is one per photo) take a new
+    /// order: new k-th = old order[k]-th. Same keys, other order: nothing goes to the media trash. false = the admin
+    /// has another number of photos (or they changed meanwhile): nothing is written.
+    func reorderPhotos(_ id: String, order: [Int]) async throws -> Bool {
+        let q = "/rest/v1/listings?select=photo_keys,original_keys&id=eq.\(id)"
+        guard let row = ((try JSONSerialization.jsonObject(with: try await rest("GET", q, nil))) as? [[String: Any]])?.first else {
+            throw BackendError.server("The record is no longer in the admin")
+        }
+        let photos = (row["photo_keys"] as? [String]) ?? [], originals = (row["original_keys"] as? [String]) ?? []
+        guard photos.count == order.count, Set(order) == Set(photos.indices) else { return false }
+        var body: [String: Any] = ["photo_keys": order.map { photos[$0] }]
+        if originals.count == photos.count { body["original_keys"] = order.map { originals[$0] } }
+        // only if the admin still has these photos in this order (no write over a change made meanwhile)
+        let same = "{" + photos.joined(separator: ",") + "}"
+        let filter = same.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? same
+        let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&photo_keys=eq.\(filter)&select=id", body)
+        return !(((try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]]) ?? []).isEmpty
+    }
+
     func setOriginals(_ id: String, keys: [String]) async throws {
         let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&select=id", ["original_keys": keys])
         let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []

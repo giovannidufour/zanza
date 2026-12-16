@@ -267,18 +267,28 @@ final class DraftSession: ObservableObject {
                     return !archive.isFetched(folder.lastPathComponent + "/" + f.lastPathComponent)
                 }
                 if scanned { continue }
-                for (i, key) in keys.enumerated() where i < n.images.count {
-                    let name = n.images[i].name
-                    guard file(named: name, in: folder) == nil else { continue }
+                let dir = folder.lastPathComponent + "/"
+                var done = Set(r.fetchedKeys ?? [])
+                if r.fetchedKeys == nil {   // records fetched before 0236: what sits at a key's position is that key
+                    for (i, key) in keys.enumerated() where i < n.images.count && file(named: n.images[i].name, in: folder) != nil { done.insert(dir + key) }
+                }
+                for (i, key) in keys.enumerated() where !done.contains(dir + key) {
+                    // its own position, else the first free one (0236: after a reorder the positions moved)
+                    let free = n.images.indices.filter { file(named: n.images[$0].name, in: folder) == nil }
+                    guard let at = free.contains(i) ? i : free.first else { break }
+                    let name = n.images[at].name
                     let ext = (key as NSString).pathExtension.isEmpty ? "jpg" : (key as NSString).pathExtension
                     let dest = folder.appendingPathComponent(name).appendingPathExtension(ext)
                     do {
                         try await Backend.shared.download(key: key, to: dest)
                         let size = (try? FileManager.default.attributesOfItem(atPath: dest.path))?[.size] as? Int ?? 0
                         r.fetched = (r.fetched ?? [:]).merging([folder.lastPathComponent + "/" + dest.lastPathComponent: size]) { $1 }
+                        done.insert(dir + key)
                         fetched += 1
                     } catch { failed += 1 }
                 }
+                let others = (r.fetchedKeys ?? []).filter { !$0.hasPrefix(dir) }
+                r.fetchedKeys = others + keys.map { dir + $0 }.filter(done.contains)
             }
             if r != before { try? archive.replace(r) }
         }
@@ -580,25 +590,61 @@ final class DraftSession: ObservableObject {
         app?.syncFileName()
     }
 
-    /// Drag-and-drop or ⌥↑/⌥↓: the scans move, the names stay with the positions, files are renamed at once
+    /// Drag-and-drop or right-click Move Up / Down: the scans move, the names stay with the positions, files are
+    /// renamed at once. 0236: in the Archive the admin's downloaded copies keep counting as downloaded under their new
+    /// names, and the record's admin listing gets the same new order of its photos.
     func move(from source: IndexSet, to destination: Int) {
-        guard source.allSatisfy({ slots[$0].scanned }) else { return }   // only scanned images move
+        guard source.allSatisfy({ $0 < slots.count && slots[$0].scanned }) else { return }   // only scanned images move
         var s = slots
         s.move(fromOffsets: source, toOffset: destination)
-        renameFiles(from: slots, to: s)
+        guard s.map(\.id) != slots.map(\.id) else { return }
+        let old = slots
+        let renamed = renameFiles(from: old, to: s)
         let targetID = target.map { slots[$0].id }
         slots = s
         target = targetID.flatMap { id in s.firstIndex { $0.id == id } } ?? s.firstIndex { !$0.scanned }
         app?.syncFileName()
         app?.refreshDisk()
         app?.caption = "Order changed: files renamed"
+        if let rec = record(draft?.id) { archiveReordered(rec, renamed: renamed, old: old, new: s) }
     }
 
-    func moveTarget(by delta: Int) {
-        guard let t = target, t < slots.count, slots[t].scanned else { return }   // only scanned images move
-        let to = t + delta
-        guard to >= 0, to < slots.count else { return }
-        move(from: IndexSet(integer: t), to: delta > 0 ? to + 1 : to)
+    /// Right-click Move Up / Move Down: one position, over empty positions too
+    func moveScan(at i: Int, by delta: Int) {
+        let to = i + delta
+        guard i < slots.count, slots[i].scanned, to >= 0, to < slots.count else { return }
+        move(from: IndexSet(integer: i), to: delta > 0 ? to + 1 : to)
+    }
+
+    /// 0236: after a reorder in the Archive. `fetched` follows the renamed files (else a downloaded admin photo would
+    /// look like a scan: pushed back, names frozen). Then, signed in, the admin listing's photos take the order of the
+    /// scanned positions: its photos are the record's scanned positions in order, gaps closed (scanner-push, 0225), so
+    /// this only runs when the counts match; otherwise the order reaches the admin with Push and Replace.
+    private func archiveReordered(_ rec: ArchiveRecord, renamed: [String: String], old: [Slot], new: [Slot]) {
+        var r = rec
+        if var f = r.fetched, !renamed.isEmpty {
+            var next: [String: Int] = [:]
+            for (rel, size) in f { next[renamed[rel] ?? rel] = size }
+            f = next; r.fetched = f
+            if r != rec { try? archive.replace(r) }
+        }
+        guard let listing = r.listingId else { return }
+        guard Backend.shared.signedIn else {
+            app?.caption = "Order changed: files renamed · signed out: the admin keeps the old order (sign in under Shop, then Push and Replace)"
+            return
+        }
+        let before = old.filter(\.scanned).map(\.id), after = new.filter(\.scanned).map(\.id)
+        let perm = after.compactMap { id in before.firstIndex(of: id) }   // new k-th photo = old perm[k]-th photo
+        guard perm.count == before.count, perm != Array(before.indices) else { return }
+        Task { @MainActor in
+            do {
+                let n = try await Backend.shared.reorderPhotos(listing, order: perm)
+                self.app?.caption = n ? "Order changed: files renamed · admin photos reordered"
+                                      : "Order changed: files renamed · the admin has other photos than this Mac: Push and Replace to send this order"
+            } catch {
+                self.error = "Admin photos not reordered: \(error.localizedDescription)"
+            }
+        }
     }
 
     /// Delete / × : both files of that position go to the Trash; the toast offers Undo (0149)
@@ -659,21 +705,28 @@ final class DraftSession: ObservableObject {
 
     /// Old order → new order: each scan's files take the name of their new position. Two passes through temporary
     /// names, so swapping 1 and 2 never overwrites a file.
-    private func renameFiles(from old: [Slot], to new: [Slot]) {
+    /// Returns what was renamed, "Label/<old file>" → "Label/<new file>" (folder name + file name)
+    @discardableResult
+    private func renameFiles(from old: [Slot], to new: [Slot]) -> [String: String] {
         let fm = FileManager.default
+        var renamed: [String: String] = [:]
         for (folder, suffix) in folders {
-            var moved: [(URL, String)] = []   // temp file → new base name
+            var moved: [(URL, String, String)] = []   // temp file → new base name, old file name
             for (newIndex, slot) in new.enumerated() where slot.scanned {
                 guard let oldIndex = old.firstIndex(where: { $0.id == slot.id }), oldIndex != newIndex,
                       ofCurrentDraft(names[oldIndex].name), ofCurrentDraft(names[newIndex].name),
                       let f = file(named: names[oldIndex].name + suffix, in: folder) else { continue }
                 let tmp = folder.appendingPathComponent(".zanza-move-\(UUID().uuidString).\(f.pathExtension)")
-                if (try? fm.moveItem(at: f, to: tmp)) != nil { moved.append((tmp, names[newIndex].name + suffix)) }
+                if (try? fm.moveItem(at: f, to: tmp)) != nil { moved.append((tmp, names[newIndex].name + suffix, f.lastPathComponent)) }
             }
-            for (tmp, base) in moved {
-                try? fm.moveItem(at: tmp, to: folder.appendingPathComponent(base).appendingPathExtension(tmp.pathExtension))
+            for (tmp, base, was) in moved {
+                let dest = folder.appendingPathComponent(base).appendingPathExtension(tmp.pathExtension)
+                if (try? fm.moveItem(at: tmp, to: dest)) != nil {
+                    renamed[folder.lastPathComponent + "/" + was] = folder.lastPathComponent + "/" + dest.lastPathComponent
+                }
             }
         }
+        return renamed
     }
 
     static func thumbnail(_ url: URL) -> CGImage? {
