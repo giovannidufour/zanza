@@ -14,7 +14,7 @@
 | --- | --- | --- | --- |
 | `image` | `{ src: string; alt?: string }` |  | Figma `cover`: 48 × 48, cropped to fill. Usually decorative (alt ""): the name is in the text. |
 | `name` * | `ReactNode` |  | Figma `name` (body/small, max 2 lines, then …). |
-| `price` | `ReactNode` |  | Figma `price` (body/small): the price, or "Trade only". |
+| `price` | `ReactNode` |  | Figma `price` (body/small): the price, or "Trade" / "Offer" (decision 0230). |
 | `state` | `'default' \| 'hover'` |  | Documentation only: pins the Figma state. Do not use in product code. |
 
 `*` required.

@@ -249,3 +249,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0227](0227-live-listings-in-scanner.md) | Scanner Shop list shows live listings too (add photos and clips); Move to Archive hidden on live | accepted |
 | [0228](0228-archive-push-all-and-delete.md) | Scanner Archive: Push all row as in the Shop; right-click Delete Record (admin Personal collection + archive.json, Rips files kept) | accepted |
 | [0229](0229-push-never-replaces.md) | Scanner Push / Push all only add what the admin lacks, no question; right-click "Push and Replace Admin Files" to replace | accepted |
+| [0230](0230-trade-and-offer-in-price-ellipse.md) | Trade and Best offer copies show "Trade" / "Offer" in the price ellipse instead of no price, so samples stay right | accepted |
