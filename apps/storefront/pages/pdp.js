@@ -49,7 +49,7 @@ function Pdp({ product, related = [], site, url }) {
       h(Z.ProductInfo, {
         className: 'pdp-content__info',
         title: productNameLinked(product, url),
-        // trade (Figma page Trade): "Trade only" in the price slot; the description becomes Gio's note in the actions column
+        // trade (Figma page Trade): "Trade" in the price ellipse (0230); the description becomes Gio's note in the actions column
         // best offer (Figma page Offers, decision 0158): no price slot, the "Make an offer" CTA says it
         price: priceText(listing),
         releaseInfo: releaseInfoLinked(release, url),

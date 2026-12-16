@@ -425,7 +425,7 @@ export interface ProductReturnCardProps extends ButtonHTMLAttributes<HTMLButtonE
   image?: { src: string; alt?: string };
   /** Figma `name` (body/small, max 2 lines, then …). */
   name: ReactNode;
-  /** Figma `price` (body/small): the price, or "Trade only". */
+  /** Figma `price` (body/small): the price, or "Trade" / "Offer" (decision 0230). */
   price?: ReactNode;
   /** Give the button a name that says where it goes, e.g. "Back to <record>". */
   'aria-label'?: string;
