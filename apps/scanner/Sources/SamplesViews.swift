@@ -232,8 +232,17 @@ struct ClipSlotRow: View {
                 Text("\(slot.label) · Side \(slot.role.prefix(1).uppercased())").labelStyle(10, color: Theme.textModerate)
                 Text(clipFileName(slot.name)).bodyStyle(13, color: clip == nil ? Theme.textModerate : Theme.textStrong).fixedSize(horizontal: false, vertical: true)
                     .help(slot.name)
-                Text(clip.map { "From \(($0.file as NSString).deletingPathExtension) · \(timeText($0.duration))" } ?? "Drop to assign")
+                // 0234: no session clip but the files are written (days later): the slot says so and keeps its Video tick
+                let written = clip == nil && model.isWritten(slot.name)
+                Text(clip.map { "From \(($0.file as NSString).deletingPathExtension) · \(timeText($0.duration))" } ?? (written ? "Written · drop a clip to replace" : "Drop to assign"))
                     .bodyStyle(12, color: Theme.textModerate)
+                if written {
+                    Toggle(isOn: Binding(get: { model.wantsWrittenVideo(slot.name) }, set: { model.setWrittenVideo($0, slot: slot.name) })) {
+                        Text("Video").bodyStyle(12)
+                    }
+                    .toggleStyle(.checkbox)
+                    .help("Square 1080 video from the written file: the label of this side, still, with this clip")
+                }
                 if clip != nil {   // per clip, off by default: also a WAV (archive / DJ) and a square video (0177)
                     HStack(spacing: 8) {
                         Toggle(isOn: Binding(get: { session.wantsWAV(slot: slot.name) }, set: { session.setWAV($0, slot: slot.name) })) {
@@ -283,13 +292,13 @@ struct ExportPanel: View {
             Text("Export · automatic").labelStyle(12)
             if drafts.isArchive {   // one folder for everything (0218)
                 FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
-                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
+                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked, also later on a clip already written), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             } else {
                 FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }
                 FolderField(title: "WAV to (clips with WAV ticked)", url: model.wavFolder) { model.chooseExportFolder(.wav) }
                 FolderField(title: "Videos to (clips with Video ticked)", url: model.videoFolder) { model.chooseExportFolder(.video) }
-                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video ticked: also <name>.mp4, square 1080, the label of that side with the clip. Unassigning moves their files to the Trash.")
+                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video ticked: also <name>.mp4, square 1080, the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
             if AudioExport.lame == nil {

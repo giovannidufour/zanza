@@ -261,10 +261,20 @@ final class AppModel: ObservableObject {
     // MARK: Automatic export (0144): the exported files mirror each draft's clip assignments
 
     /// What was last written for a clip slot: the inputs' fingerprint, with/without WAV, complete = tags and cover
-    struct ExportRecord: Codable { var hash: String; var wav: Bool; var complete: Bool; var missing: String?; var video: Bool? = false }
+    /// `videoHash`: inputs of a video made later from the written file (0234: no session clip)
+    struct ExportRecord: Codable { var hash: String; var wav: Bool; var complete: Bool; var missing: String?; var video: Bool? = false; var videoHash: String? = nil }
     @Published var exports: [String: ExportRecord] = {   // slot name → record
         (UserDefaults.standard.data(forKey: "exports").flatMap { try? JSONDecoder().decode([String: ExportRecord].self, from: $0) }) ?? [:]
     }() { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(exports), forKey: "exports") } }
+    /// 0234: the Video tick of a slot that has only its written WAV / MP3 (session clip gone, days later): slot name → ticked.
+    /// Not set = ticked if a video was already made for it.
+    @Published var writtenVideo: [String: Bool] = {
+        (UserDefaults.standard.data(forKey: "writtenVideo").flatMap { try? JSONDecoder().decode([String: Bool].self, from: $0) }) ?? [:]
+    }() { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(writtenVideo), forKey: "writtenVideo") } }
+    func wantsWrittenVideo(_ name: String) -> Bool { writtenVideo[name] ?? (exports[name]?.video ?? false) }
+    func setWrittenVideo(_ on: Bool, slot name: String) { writtenVideo[name] = on; scheduleSync() }
+    /// A slot already written to the folders (MP3 / WAV), from the disk index: no file reads while drawing
+    func isWritten(_ name: String) -> Bool { disk.exported.contains(name) || disk.ripsExported.contains(name) }
     private var dirty: Set<String> = []
     private var syncTimer: Timer?
 
@@ -280,6 +290,8 @@ final class AppModel: ObservableObject {
     }
 
     private struct Planned { let clip: SessionClip; let slot: ClipTarget; let tags: AudioExport.Tags; let cover: URL?; let wav: Bool; let video: Bool; let hash: String }
+    /// 0234: a video made from the file already written (no session clip): the MP3 / WAV stay as they are
+    private struct PlannedVideo { let slot: ClipTarget; let source: URL; let label: URL; let out: URL; let hash: String }
 
     /// Where a clip slot's files go: the shop's MP3 / WAV / video folders, or for a Rips name (no SKU) Rips/Mp3, Wav, Video (0218)
     struct ClipDirs { let mp3: URL; let wav: URL; let video: URL }
@@ -295,7 +307,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Plans the writes of one draft: assigned clips whose inputs changed (or whose files are gone); WAVs and videos unticked go
-    private func plan(_ id: String) -> (writes: [Planned], dropWAV: [String], dropVideo: [String])? {
+    private func plan(_ id: String) -> (writes: [Planned], videos: [PlannedVideo], adopt: [(String, String)], dropWAV: [String], dropVideo: [String])? {
         guard let c = drafts.cache[id] else { return nil }
         let sku = c.draft.skuText
         let rec = drafts.record(id)
@@ -303,9 +315,27 @@ final class AppModel: ObservableObject {
         let labels = drafts.labelsFolder(id)
         func labelFile(_ role: Int) -> URL? { c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: labels) } }
         let labelA = labelFile(1), labelB = labelFile(2)
-        var writes: [Planned] = [], dropWAV: [String] = [], dropVideo: [String] = []
+        var writes: [Planned] = [], videos: [PlannedVideo] = [], adopt: [(String, String)] = [], dropWAV: [String] = [], dropVideo: [String] = []
         for slot in c.clips {
-            guard let clip = session.clip(assignedTo: slot.name) else { continue }
+            guard let clip = session.clip(assignedTo: slot.name) else {
+                // 0234: no session clip, but the clip is written: its Video tick makes the video from that file
+                guard let source = writtenClip(slot.name) else { continue }
+                let side = slot.role.lowercased().first == "b" ? labelB : labelA
+                let old = exports[slot.name]
+                if wantsWrittenVideo(slot.name) {
+                    guard let label = side else { continue }   // never a video without its label
+                    let stamp = (try? FileManager.default.attributesOfItem(atPath: source.path)[.modificationDate] as? Date).map { "\(Int($0.timeIntervalSince1970))" } ?? ""
+                    let hash = ["written", source.path, stamp, "\(label.lastPathComponent):\(disk.labels[label.lastPathComponent] ?? disk.rips[label.lastPathComponent] ?? "")",
+                                clipDirs(slot.name).video.path].joined(separator: "|")
+                    let there = FileManager.default.fileExists(atPath: videoURL(slot.name).path)
+                    // a video made with the session clip (0177) is kept as it is: only a later change remakes it
+                    if there && old?.video == true && old?.videoHash == nil { adopt.append((slot.name, hash)); continue }
+                    if old?.videoHash != hash || !there {
+                        videos.append(PlannedVideo(slot: slot, source: source, label: label, out: videoURL(slot.name), hash: hash))
+                    }
+                } else if old?.video == true { dropVideo.append(slot.name) }
+                continue
+            }
             let wav = session.wantsWAV(slot: slot.name), video = session.wantsVideo(slot: slot.name)
             let side = slot.role.lowercased().first == "b" ? labelB : labelA
             var t = AudioExport.Tags()
@@ -328,7 +358,7 @@ final class AppModel: ObservableObject {
             if !wav, old?.wav == true { dropWAV.append(slot.name) }
             if !video, old?.video == true { dropVideo.append(slot.name) }
         }
-        return (writes, dropWAV, dropVideo)
+        return (writes, videos, adopt, dropWAV, dropVideo)
     }
 
     func sync(_ id: String) {
@@ -361,22 +391,24 @@ final class AppModel: ObservableObject {
                     guard let self else { return nil }
                     if let e = t.restore() { return e }
                     self.exports[name] = old
-                    self.session.setVideo(true, slot: name)
+                    if self.session.clip(assignedTo: name) != nil { self.session.setVideo(true, slot: name) } else { self.setWrittenVideo(true, slot: name) }
                     return nil
                 }
             }
         }
-        guard !p.writes.isEmpty else { return }
-        let writes = p.writes, tagsKnown = c.tags != nil
+        for (k, h) in p.adopt { exports[k]?.videoHash = h }
+        guard !p.writes.isEmpty || !p.videos.isEmpty else { return }
+        let writes = p.writes, videos = p.videos, tagsKnown = c.tags != nil
         let dirsOf = Dictionary(writes.map { ($0.slot.name, clipDirs($0.slot.name)) }, uniquingKeysWith: { a, _ in a })
         let showFolder = exportFolder(id)
         if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
         // the activity bar names the job: SKU, or the Archive record's title
         let jobName = ArchiveRecord.isArchive(id) ? c.draft.title : c.draft.skuText
+        let steps = Double(writes.count + videos.count)
         jobs.enqueue(draftID: id, sku: jobName, kind: .export, files: Set(writes.map(\.clip.file))) { progress in
             var done: [(String, ExportRecord)] = []
             for (n, w) in writes.enumerated() {
-                progress(Double(n) / Double(writes.count), "clip \(n + 1) of \(writes.count)")
+                progress(Double(n) / steps, "clip \(n + 1) of \(writes.count)")
                 var tags = w.tags
                 tags.cover = AudioExport.cover(from: w.cover)
                 let dirs = dirsOf[w.slot.name]!
@@ -385,7 +417,7 @@ final class AppModel: ObservableObject {
                 // the square video (0177): only with the label scan of that side, never a video without its label
                 var madeVideo = false
                 if w.video, let label = w.cover {
-                    progress((Double(n) + 0.5) / Double(writes.count), "video \(w.slot.label)")
+                    progress((Double(n) + 0.5) / steps, "video \(w.slot.label)")
                     try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label,
                                           to: dirs.video.appendingPathComponent(w.slot.name).appendingPathExtension("mp4"))
                     madeVideo = true
@@ -395,14 +427,30 @@ final class AppModel: ObservableObject {
                     : (!tagsKnown ? "\(w.slot.label): tags not loaded" : nil)
                 done.append((w.slot.name, ExportRecord(hash: w.hash, wav: w.wav, complete: missing == nil, missing: missing, video: madeVideo)))
             }
-            let finished = done
+            // 0234: videos from the written files, the audio files untouched
+            var made: [(String, String)] = []
+            let videosFolder = videos.first?.out.deletingLastPathComponent()
+            for (n, v) in videos.enumerated() {
+                progress(Double(writes.count + n) / steps, "video \(v.slot.label)")
+                try VideoExport.write(source: v.source, trimStart: 0, label: v.label, to: v.out, levelled: true)
+                made.append((v.slot.name, v.hash))
+            }
+            let finished = done, madeVideos = made
             await MainActor.run {
                 for (k, r) in finished { self.exports[k] = r }
+                for (k, h) in madeVideos {
+                    var r = self.exports[k] ?? ExportRecord(hash: "", wav: false, complete: true)
+                    r.video = true; r.videoHash = h
+                    self.exports[k] = r
+                }
                 self.refreshDisk()
                 self.scheduleSync(id)   // anything changed while writing gets its turn
             }
             let noCover = done.compactMap { $0.1.missing }
-            return ("Exported \(done.count) clip\(done.count == 1 ? "" : "s")" + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")), showFolder)
+            let what = [done.isEmpty ? nil : "\(done.count) clip\(done.count == 1 ? "" : "s")",
+                        made.isEmpty ? nil : "\(made.count) video\(made.count == 1 ? "" : "s")"].compactMap { $0 }.joined(separator: " and ")
+            return ((made.isEmpty || !done.isEmpty ? "Exported " : "Made ") + what + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")),
+                    videosFolder.flatMap { made.isEmpty || !done.isEmpty ? nil : $0 } ?? showFolder)
         }
     }
 

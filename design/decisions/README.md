@@ -253,3 +253,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0230](0230-trade-and-offer-in-price-ellipse.md) | Trade and Best offer copies show "Trade" / "Offer" in the price ellipse instead of no price, so samples stay right | accepted |
 | [0231](0231-republish-is-new.md) | Publishing a draft (also a record unpublished and published again) resets `published_at` too, so it is first on the home shelves as in the shop lists | accepted |
 | [0232](0232-home-shelves-follow-live-order.md) | Home shelves follow admin Live order: "New in" = first 12 sale records, Recent = next 12 (replaces This week by date) | accepted |
+| [0234](0234-scanner-video-from-written-clip.md) | Scanner: a clip already written (no session clip) keeps a Video tick; the video is made later from its WAV/MP3, no second boost | proposed |
