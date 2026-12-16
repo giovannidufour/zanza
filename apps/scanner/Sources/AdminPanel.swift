@@ -154,6 +154,8 @@ struct ImageSlotRow: View {
     let name: String
     let slot: Slot
     let isTarget: Bool
+    /// 0236: a dragged scan would land here: a 2 px line on top of the row (Figma image slot boolean `drop line`)
+    var dropAbove = false
     let remove: () -> Void
     let open: () -> Void
     /// 0225: an empty position becomes the next scan (Label B without Label A)
@@ -196,9 +198,40 @@ struct ImageSlotRow: View {
         .padding(.horizontal, 8).padding(.vertical, 6)
         .background(isTarget ? Theme.surfaceHover : Color.clear)
         .overlay(Rectangle().stroke(isTarget ? Theme.divider : Color.clear, lineWidth: 1))
+        .overlay(alignment: .top) { if dropAbove { Rectangle().fill(Theme.textStrong).frame(height: 2).offset(y: -2) } }
         .contentShape(Rectangle())
         .onTapGesture { if !slot.scanned && !isTarget { pick() } }
         .help(!slot.scanned && !isTarget ? "Scan into this position next" : "")
+    }
+}
+
+/// 0236: a scanned row can be dragged (its slot id as text); every row takes a drop: the scan goes above that row
+/// (the line shows where), the strip under the last row puts it last. `slot` nil = that strip.
+struct SlotDrag: ViewModifier {
+    let slot: Slot?
+    @ObservedObject var drafts: DraftSession
+    @Binding var over: UUID?
+    static let end = UUID()
+    @ViewBuilder func body(content: Content) -> some View {
+        let me = slot?.id ?? Self.end
+        content
+            .modifier(DragIf(on: slot?.scanned == true, id: me.uuidString))
+            .dropDestination(for: String.self) { ids, _ in
+                over = nil
+                guard let s = ids.first, let from = drafts.slots.firstIndex(where: { $0.id.uuidString == s }) else { return false }
+                let to = drafts.slots.firstIndex { $0.id == me } ?? drafts.slots.count
+                guard to != from, to != from + 1 else { return false }   // already there
+                drafts.move(from: IndexSet(integer: from), to: to)
+                return true
+            } isTargeted: { t in
+                if t { over = me } else if over == me { over = nil }
+            }
+    }
+}
+private struct DragIf: ViewModifier {
+    let on: Bool; let id: String
+    @ViewBuilder func body(content: Content) -> some View {
+        if on { content.draggable(id) } else { content }
     }
 }
 
@@ -210,6 +243,8 @@ struct DraftDetail: View {
     @ObservedObject var session: SessionModel
     @EnvironmentObject var model: AppModel
     var kind: Kind
+    /// 0236: the row a dragged scan would land above
+    @State private var dropOver: UUID?
     var body: some View {
         if drafts.draft != nil {
             if kind == .images { slotList } else { ScrollView { clipList } }
@@ -247,25 +282,33 @@ struct DraftDetail: View {
                 Spacer()
                 Text("\(drafts.slots.filter(\.scanned).count) scanned").bodyStyle(12, color: Theme.textModerate)
             }
-            List {
-                ForEach(Array(drafts.slots.enumerated()), id: \.element.id) { i, slot in
-                    ImageSlotRow(index: i, label: i < drafts.names.count ? drafts.names[i].label : "",
-                                 name: i < drafts.names.count ? drafts.names[i].name : "",
-                                 slot: slot, isTarget: drafts.target == i,
-                                 remove: { drafts.remove(at: i) }, open: { drafts.lightbox = i }, pick: { drafts.pickTarget(i) })
-                        .contextMenu {
-                            if slot.scanned { Button("Move Scan to Trash") { drafts.remove(at: i) } }
-                        }
-                        .moveDisabled(!slot.scanned)
-                        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
-                        .listRowSeparator(.hidden)
+            // 0236: own drag and drop, not List.onMove: the row's click (0225: pick an empty position) and the
+            // thumbnail's click took the mouse-down, so on macOS a List row could not be dragged any more
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(drafts.slots.enumerated()), id: \.element.id) { i, slot in
+                        ImageSlotRow(index: i, label: i < drafts.names.count ? drafts.names[i].label : "",
+                                     name: i < drafts.names.count ? drafts.names[i].name : "",
+                                     slot: slot, isTarget: drafts.target == i, dropAbove: dropOver == slot.id,
+                                     remove: { drafts.remove(at: i) }, open: { drafts.lightbox = i }, pick: { drafts.pickTarget(i) })
+                            .padding(.vertical, 2)
+                            .contextMenu {
+                                if slot.scanned {
+                                    Button("Move Up") { drafts.moveScan(at: i, by: -1) }.disabled(i == 0)
+                                    Button("Move Down") { drafts.moveScan(at: i, by: 1) }.disabled(i == drafts.slots.count - 1)
+                                    Divider()
+                                    Button("Move Scan to Trash") { drafts.remove(at: i) }
+                                }
+                            }
+                            .modifier(SlotDrag(slot: slot, drafts: drafts, over: $dropOver))
+                    }
+                    Color.clear.frame(height: 16).contentShape(Rectangle())   // drop here = last
+                        .overlay(alignment: .top) { if dropOver == SlotDrag.end { Rectangle().fill(Theme.textStrong).frame(height: 2) } }
+                        .modifier(SlotDrag(slot: nil, drafts: drafts, over: $dropOver))
                 }
-                .onMove { drafts.move(from: $0, to: $1) }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
-            .frame(minHeight: 150, idealHeight: CGFloat(drafts.slots.count) * 76, maxHeight: CGFloat(drafts.slots.count) * 76)
-            Text("Drag scanned images to change the order: files are renamed. Click an empty position to scan it next.").bodyStyle(12, color: Theme.textModerate)
+            .frame(minHeight: 150, idealHeight: CGFloat(drafts.slots.count) * 76, maxHeight: CGFloat(drafts.slots.count) * 76 + 16)
+            Text(drafts.isArchive ? "Drag scanned images to change the order (or right-click → Move Up / Down): files are renamed and the admin gets the new order. Click an empty position to scan it next." : "Drag scanned images to change the order (or right-click → Move Up / Down): files are renamed. Click an empty position to scan it next.").bodyStyle(12, color: Theme.textModerate)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

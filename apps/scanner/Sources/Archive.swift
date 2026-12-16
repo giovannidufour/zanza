@@ -33,6 +33,9 @@ struct ArchiveRecord: Codable, Identifiable, Equatable {
     /// still has that size it is the admin's copy, not a scan: it does not freeze the names, is not pushed back and
     /// does not make a second copy. A scan saved over it (another size) is a scan again.
     var fetched: [String: Int]? = nil
+    /// 0236: the admin keys already downloaded ("Label/<key>", "Full scan/<key>"): after a reorder a downloaded photo
+    /// sits at another position, so the sync goes by key, not by position, and never downloads it twice
+    var fetchedKeys: [String]? = nil
 
     /// the id the shared machinery (DraftSession, jobs, session assignments) knows it by
     var draftID: String { ArchiveRecord.prefix + id.uuidString }
@@ -153,7 +156,7 @@ final class ArchiveStore: ObservableObject {
     /// downloads them again under the new names)
     func dropFetched(_ r: inout ArchiveRecord) {
         for rel in (r.fetched ?? [:]).keys where isFetched(rel) { try? FileManager.default.removeItem(at: folder.appendingPathComponent(rel)) }
-        r.fetched = nil
+        r.fetched = nil; r.fetchedKeys = nil
     }
     /// 0222: a record with files in the Rips keeps its names: the sync no longer changes what its names are made of
     func hasFiles(_ r: ArchiveRecord, on disk: Set<String>) -> Bool {
