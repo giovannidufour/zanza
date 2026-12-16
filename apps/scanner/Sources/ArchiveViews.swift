@@ -60,7 +60,10 @@ struct ArchiveColumn: View {
                                     push: model.pushState(d), onPush: { model.push(d) }, job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs,
                                     kicker: rec?.kicker ?? "", thumb: rec.flatMap { model.disk.archiveThumbs[$0.id.uuidString] })
                             .onTapGesture { drafts.pick(d); model.jobs.markSeen(d.id) }
-                            .contextMenu { Button("Delete Record…") { drafts.deleteRecord(d) } }   // 0228
+                            .contextMenu {
+                                Button("Push and Replace Admin Files") { model.push(d, replace: true) }   // 0229
+                                Button("Delete Record…") { drafts.deleteRecord(d) }   // 0228
+                            }
                             .background(open ? Theme.surfaceHover : Color.clear)
                             .overlay(Rectangle().stroke(open ? Theme.divider : Color.clear, lineWidth: 1))
                     }
