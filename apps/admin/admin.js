@@ -87,8 +87,30 @@
     var g = c.getContext('2d');
     g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, c.width, c.height);
-    return new Promise(function (resolve, reject) {
-      c.toBlob(function (b) { b ? resolve({ blob: b, canvas: c }) : reject(new Error('Could not convert ' + name + '.')); }, 'image/webp', 0.86);
+    return webpBlob(c, 0.86).then(function (b) { return { blob: b, canvas: c }; }, function () { throw new Error('Could not convert ' + name + '.'); });
+  }
+  // a canvas as WebP. Safari (Mac, iPhone) cannot make WebP from a canvas: toBlob hands back a PNG ten times heavier,
+  // which has no smaller copies either (decision 0237). Then the libwebp encoder in WebAssembly does it
+  // (vendor/webp, ~280 KB, loaded only the first time it is needed). Chrome and Firefox never load it.
+  var webpEncoder = null;
+  function loadWebpEncoder() {
+    if (!webpEncoder) webpEncoder = import(new URL('webp/webp_enc.js', document.baseURI).href)
+      .then(function (mod) { return mod.default({ noInitialRun: true }); })
+      .catch(function (e) { webpEncoder = null; throw e; });
+    return webpEncoder;
+  }
+  var WEBP_OPTIONS = { target_size: 0, target_PSNR: 0, method: 4, sns_strength: 50, filter_strength: 60, filter_sharpness: 0,
+    filter_type: 1, partitions: 0, segments: 4, pass: 1, show_compressed: 0, preprocessing: 0, autofilter: 0, partition_limit: 0,
+    alpha_compression: 1, alpha_filtering: 1, alpha_quality: 100, lossless: 0, exact: 0, image_hint: 0, emulate_jpeg_size: 0,
+    thread_level: 0, low_memory: 0, near_lossless: 100, use_delta_palette: 0, use_sharp_yuv: 0 };
+  function webpBlob(canvas, quality) {
+    return new Promise(function (resolve) { canvas.toBlob(resolve, 'image/webp', quality); }).then(async function (b) {
+      if (b && b.type === 'image/webp') return b;
+      var data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height);
+      var enc = await loadWebpEncoder();
+      var out = enc.encode(data.data, canvas.width, canvas.height, Object.assign({ quality: Math.round(quality * 100) }, WEBP_OPTIONS));
+      if (!out) throw new Error('WebP encoding failed');
+      return new Blob([out], { type: 'image/webp' });
     });
   }
   // the smaller copies of one photo, from `img` (the 1600 canvas, or the photo read back from storage)
@@ -567,7 +589,7 @@
     canvas.getContext('2d').putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
   }
   function canvasBlob(canvas) {
-    return new Promise(function (resolve, reject) { canvas.toBlob(function (b) { b ? resolve(b) : reject(new Error('Could not make the photo.')); }, 'image/webp', 0.9); });
+    return webpBlob(canvas, 0.9).catch(function () { throw new Error('Could not make the photo.'); });
   }
   // the live camera (back camera, full resolution: 3024 × 4032 on an iPhone 13 mini). Started once per page and kept on
   // between shots, so the browser asks for it once (Gio 2026-11-27). status = the viewer pill: the sheet's 4 markers in
@@ -3484,38 +3506,72 @@
   /* Settings → Photo sizes (decision 0108; not in Figma yet, design/open.md): makes the smaller copies of the photos
      uploaded before 2026-11-17, once. A photo whose last copy (images.js → lastKey) already loads is skipped; the
      others are read back from storage (needs GET in the R2 CORS policy), resized here and uploaded next to the photo.
-     Nothing changes in the database: the shop finds the copies at its next rebuild. */
+     Nothing changes in the database for those: the shop finds the copies at its next rebuild.
+     Decision 0237: a photo that is not a WebP (the PNGs Safari made from Take photo before 0237, ~3.5 MB each, without
+     copies) becomes a WebP with its copies under a NEW key; the listings that used the old key get the new one, the
+     old file goes to media_trash (purge-media deletes it after 7 days, only if nothing uses it), the shop is rebuilt. */
+  var OTHER_PHOTO = /^photos\/[0-9a-f-]{36}\.(png|jpe?g)$/;
   function PhotoSizes() {
-    var ss = useState(null), state = ss[0], setState = ss[1];   // null | { running, done, total, made, failed, error }
+    var ss = useState(null), state = ss[0], setState = ss[1];   // null | { running, done, total, made, converted, failed, error }
     async function run() {
-      setState({ running: true, done: 0, total: 0, made: 0, failed: 0 });
-      var res = await sb.from('listings').select('photo_keys');
+      setState({ running: true, done: 0, total: 0, made: 0, converted: 0, failed: 0 });
+      var res = await sb.from('listings').select('id, photo_keys');
       if (res.error) { setState({ error: 'Could not read the listings: ' + res.error.message }); return; }
       var keys = [];
-      res.data.forEach(function (r) { (r.photo_keys || []).forEach(function (k) { if (IMG.hasSizes(k) && keys.indexOf(k) < 0) keys.push(k); }); });
-      var made = 0, failed = 0, corsBlocked = false;
+      res.data.forEach(function (r) { (r.photo_keys || []).forEach(function (k) { if ((IMG.hasSizes(k) || OTHER_PHOTO.test(k)) && keys.indexOf(k) < 0) keys.push(k); }); });
+      var made = 0, converted = 0, failed = 0, unreadable = 0, corsBlocked = false;
       for (var i = 0; i < keys.length; i++) {
-        setState({ running: true, done: i, total: keys.length, made: made, failed: failed });
-        var has = await loadImage(mediaUrl(IMG.lastKey(keys[i]))).then(function () { return true; }, function () { return false; });
-        if (has) continue;
+        setState({ running: true, done: i, total: keys.length, made: made, converted: converted, failed: failed });
+        var convert = !IMG.hasSizes(keys[i]);
+        if (!convert) {
+          var has = await loadImage(mediaUrl(IMG.lastKey(keys[i]))).then(function () { return true; }, function () { return false; });
+          if (has) continue;
+        }
         var img;
         // own query string: the browser may hold this photo from an earlier, non-CORS load
         try { img = await loadImage(mediaUrl(keys[i]) + '?sizes=1', true); }
-        catch (e) { failed++; if (made === 0 && failed >= 3) { corsBlocked = true; break; } continue; }
-        try { await uploadSizes(keys[i], await sizedCopies(img, keys[i])); made++; }
-        catch (e) { failed++; }
+        catch (e) { failed++; unreadable++; if (made + converted === 0 && unreadable >= 3) { corsBlocked = true; break; } continue; }
+        try {
+          if (convert) {
+            var full = await webpOf(img, IMG.FULL, keys[i]);
+            var key = await upload('photo', full.blob, null);
+            await uploadSizes(key, await sizedCopies(full.canvas, keys[i]));
+            var old = keys[i];
+            var users = res.data.filter(function (r) { return (r.photo_keys || []).indexOf(old) >= 0; });
+            for (var u = 0; u < users.length; u++) {
+              var next = users[u].photo_keys.map(function (k) { return k === old ? key : k; });
+              var up = await sb.from('listings').update({ photo_keys: next }).eq('id', users[u].id);
+              if (up.error) throw new Error(up.error.message);
+              users[u].photo_keys = next;
+            }
+            await sb.from('media_trash').upsert({ key: old, trashed_at: new Date().toISOString() });
+            converted++;
+          } else {
+            await uploadSizes(keys[i], await sizedCopies(img, keys[i]));
+            made++;
+          }
+        } catch (e) { failed++; }
       }
-      setState({ running: false, done: keys.length, total: keys.length, made: made, failed: failed,
+      if (converted) await sb.rpc('mark_site_build');
+      setState({ running: false, done: keys.length, total: keys.length, made: made, converted: converted, failed: failed,
                  error: corsBlocked ? 'Storage does not let the admin read the photos back. In Cloudflare → R2 → store-media → Settings → CORS policy, add "GET" to AllowedMethods, then try again.' : null });
     }
     var st = state || {};
+    var doneText = function () {
+      var parts = [];
+      if (st.made) parts.push(st.made + (st.made === 1 ? ' photo now has its sizes.' : ' photos now have their sizes.'));
+      if (st.converted) parts.push(st.converted + (st.converted === 1 ? ' photo is' : ' photos are') + ' now WebP. The shop updates in about 2 minutes.');
+      if (!parts.length) parts.push('Every photo is already a WebP with its sizes.');
+      if (st.failed) parts.push(st.failed + ' could not be read.');
+      return parts.join(' ');
+    };
     return h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-photo-sizes' },
       h('h2', { id: 'settings-photo-sizes', className: 'label-medium' }, 'Photo sizes'),
-      h('p', { className: 'body-small', id: 'settings-photo-sizes-help' }, 'Every photo you upload gets smaller copies (' + IMG.WIDTHS.join(', ') + ' px), so cards, bag and player load light images. Photos uploaded before 17 November 2026 have none: make them here, once. The shop uses them from its next update (any listing you save or publish).'),
+      h('p', { className: 'body-small', id: 'settings-photo-sizes-help' }, 'Every photo you upload is a WebP with smaller copies (' + IMG.WIDTHS.join(', ') + ' px), so cards, bag and player load light images. Photos uploaded before 17 November 2026 have no copies, and photos taken in Safari before 16 December 2026 are heavy PNGs: fix both here, once.'),
       st.error ? h('p', { className: 'body-small admin-status--error', role: 'alert' }, st.error) : null,
       h('p', { className: 'body-small', role: 'status' },
-        st.running ? (st.total ? 'Checking photo ' + (st.done + 1) + ' of ' + st.total + '… ' + st.made + ' done.' : 'Reading the listings…')
-        : state && !st.error && st.total !== undefined ? (st.made ? st.made + (st.made === 1 ? ' photo' : ' photos') + ' now have their sizes. ' : 'Every photo already has its sizes. ') + (st.failed ? st.failed + ' could not be read.' : '')
+        st.running ? (st.total ? 'Checking photo ' + (st.done + 1) + ' of ' + st.total + '… ' + (st.made + st.converted) + ' done.' : 'Reading the listings…')
+        : state && !st.error && st.total !== undefined ? doneText()
         : ''),
       h('div', null, h(Z.Button, { hierarchy: 'secondary', 'aria-busy': st.running || undefined, 'aria-describedby': 'settings-photo-sizes-help',
         onClick: st.running ? undefined : run }, 'Make photo sizes')));
