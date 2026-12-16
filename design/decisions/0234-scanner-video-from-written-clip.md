@@ -1,6 +1,6 @@
 # 0234 — Scanner: make a clip's video later, from the file already written
 
-**Date.** 2026-12-16 · **Status.** proposed · **Asked by.** Gio ("generare i video anche dall'app desktop e anche a posteriori, non solo quando assegno il file WAV … un giorno la apro e dico ok, fammi il video di questo disco"). Extends 0177. Figma: BACKEND → `Scanner` → `clip slot` new variant `state=written` (2716:18069).
+**Date.** 2026-12-16 · **Status.** accepted · **Asked by.** Gio ("generare i video anche dall'app desktop e anche a posteriori, non solo quando assegno il file WAV … un giorno la apro e dico ok, fammi il video di questo disco"). Extends 0177. Figma: BACKEND → `Scanner` → `clip slot` new variant `state=written` (2716:18069).
 
 **Context.** The square video of 0177 was made only while the clip was assigned from the Zoom session: once the session was cleared (or the record moved, 0224) the slot looked empty and the Video tick was gone, so a video could no longer be made from the Mac (only from the admin's server Make video, 0195).
 
