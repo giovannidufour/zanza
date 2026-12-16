@@ -141,6 +141,9 @@
   var MUXER_SRC = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.js';
   var MUXER_SRI = 'sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs';
   var VIDEO_SIDE = 1080, VIDEO_FPS = 30, VIDEO_RATE = 48000;
+  // decision 0235: a video lasts at least 3:01, so YouTube never files it as a Short (square + 3:00 or less = Short);
+  // a shorter sample is followed by silence with the last photo still on screen. Same rule in .github/scripts/render-video.sh
+  var VIDEO_MIN_SECONDS = 181;
   var muxerLoading = null;
   function loadMuxer() {
     if (window.Mp4Muxer) return Promise.resolve(window.Mp4Muxer);
@@ -165,7 +168,8 @@
     try { for (var d = 0; d < res.length; d++) decoded.push(await ctx.decodeAudioData(await res[d][0].arrayBuffer())); } finally { ctx.close(); }
     var channels = Math.min(2, Math.max.apply(null, decoded.map(function (b) { return b.numberOfChannels; })));
     // the samples end to end, sample-exact: a mono part is copied to both channels
-    var length = decoded.reduce(function (n, b) { return n + b.length; }, 0), planes = [], starts = [];
+    // padded with silence up to VIDEO_MIN_SECONDS (0235): the planes start at zero and the last photo stays to the end
+    var length = Math.max(decoded.reduce(function (n, b) { return n + b.length; }, 0), VIDEO_MIN_SECONDS * VIDEO_RATE), planes = [], starts = [];
     for (var ch = 0; ch < channels; ch++) planes.push(new Float32Array(length));
     for (var q = 0, at0 = 0; q < decoded.length; q++) {
       starts.push(at0 / VIDEO_RATE);

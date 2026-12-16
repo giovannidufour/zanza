@@ -22,15 +22,28 @@ trap 'fail "render stopped at line $LINENO"' ERR
 
 start=$(call "$(jq -n --arg id "$JOB_ID" '{job_id:$id, action:"start"}')")
 n=$(jq '.parts | length' <<<"$start")
-inputs=(); filter=""; joins=""; total=0
+# decision 0235: at least 3:01, so YouTube never files the square video as a Short; a shorter video ends with silence
+# while the last photo stays on screen (the last part is stretched to fill the gap)
+MIN_SECONDS=181
+durs=(); total=0
 for ((i = 0; i < n; i++)); do
   curl -fsS -o "$work/a$i" "$(jq -r ".parts[$i].audio" <<<"$start")" || fail "could not read sample $((i + 1))"
   curl -fsS -o "$work/i$i" "$(jq -r ".parts[$i].image" <<<"$start")" || fail "could not read photo $((i + 1))"
-  d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/a$i")
-  total=$(awk -v a="$total" -v b="$d" 'BEGIN { print a + b }')
+  durs+=("$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$work/a$i")")
+  total=$(awk -v a="$total" -v b="${durs[$i]}" 'BEGIN { print a + b }')
+done
+gap=$(awk -v t="$total" -v m="$MIN_SECONDS" 'BEGIN { print (t < m ? m - t : 0) }')
+total=$(awk -v t="$total" -v g="$gap" 'BEGIN { print t + g }')
+inputs=(); filter=""; joins=""
+for ((i = 0; i < n; i++)); do
+  d=${durs[$i]}; pad=""
+  if ((i == n - 1)); then
+    d=$(awk -v a="$d" -v g="$gap" 'BEGIN { print a + g }')
+    pad=",apad=whole_dur=$d"
+  fi
   inputs+=(-loop 1 -framerate 30 -t "$d" -i "$work/i$i" -i "$work/a$i")
   filter+="[$((2 * i)):v]crop='min(iw,ih)':'min(iw,ih)',scale=1080:1080:flags=lanczos,setsar=1,format=yuv420p,trim=duration=$d,setpts=PTS-STARTPTS[v$i];"
-  filter+="[$((2 * i + 1)):a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS[a$i];"
+  filter+="[$((2 * i + 1)):a]aresample=48000,aformat=channel_layouts=stereo,asetpts=PTS-STARTPTS$pad[a$i];"
   joins+="[v$i][a$i]"
 done
 filter+="${joins}concat=n=$n:v=1:a=1[v][a]"
