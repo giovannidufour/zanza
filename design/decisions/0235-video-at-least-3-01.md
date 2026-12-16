@@ -1,4 +1,4 @@
-# 0235 — Admin record videos last at least 3:01 (never a YouTube Short)
+# 0235 — Record videos (admin and Scanner) last at least 3:01 (never a YouTube Short)
 
 **Date.** 2026-12-16 · **Status.** accepted · **Asked by.** Gio ("fai che i video che generi sono minimo di 3.01 minuti, con silenzio in coda ma immagine presente"). Extends 0180, 0191, 0195. No Figma change (no UI change).
 
@@ -9,8 +9,8 @@
 - When the samples together are shorter, the video goes on with **silence** after the last sample, and the **last photo stays on screen** to the end. Longer videos are unchanged.
 - Still square 1080, same encoding.
 
-**Rule.** An admin video is never shorter than 181 s; padding is silence under the last part's photo, never a new image or a loop of the audio.
+**Rule.** A record video is never shorter than 181 s; padding is silence under the last part's photo, never a new image or a loop of the audio.
 
-**Not covered.** The Scanner's Mac videos (0177, 0234) stay as long as their clip.
+**Scanner (same day, Gio "vai").** The Mac app's videos (0177, 0234) follow the same rule: silence after the clip, the label on screen to the end.
 
-**Where.** `.github/scripts/render-video.sh` (`MIN_SECONDS`, last part stretched + `apad`), `apps/admin/admin.js` (`VIDEO_MIN_SECONDS` in `makeVideo`).
+**Where.** `.github/scripts/render-video.sh` (`MIN_SECONDS`, last part stretched + `apad`), `apps/admin/admin.js` (`VIDEO_MIN_SECONDS` in `makeVideo`), `apps/scanner/Sources/VideoExport.swift` (`minSeconds`, `withSilence`).
