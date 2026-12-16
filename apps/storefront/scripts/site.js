@@ -1862,7 +1862,7 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-offer-price]'), function (s) {
       var id = s.getAttribute('data-offer-price'), o = statusFor(id) === 'reserved' && heldOffer(id);
       s.textContent = o && o.a ? 'Your offer \u00b7 ' + formatPrice(o.a) : 'Offer';
-      s.classList.toggle('hm-price', !(o && o.a));
+      if (o && o.a) s.setAttribute('data-outline', 'false'); else s.removeAttribute('data-outline');   // Price outline=off (0210)
     });
     // the PDP line of a Best offer copy (Figma `offer actions`): for the buyer of the accepted offer, state=accepted (0190)
     Array.prototype.forEach.call(document.querySelectorAll('[data-offer-note]'), function (p) {

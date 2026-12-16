@@ -38,14 +38,13 @@ const formatPrice = (p) => `${p.amount % 100 === 0 ? p.amount / 100 : (p.amount 
 const isOffers = (listing) => listing.section === 'sale' && listing.price_mode === 'offers';
 // decision 0207: a sale copy at a fixed price with no price yet (side A "Unset" in the admin): no price, no Add to bag
 const isUnpriced = (listing) => listing.section === 'sale' && !isOffers(listing) && !listing.price;
-// the price slot of a card, tile, PDP: the price in the ellipse (`.hm-price`, decision 0210); a trade copy says "Trade" and a
-// Best offer copy "Offer" in the same ellipse, at the price's size (decision 0230, Gio 2026-12-16: the samples no longer jump
-// left on a card without a price). The buyer of an accepted offer reads "Your offer · 25€" instead, without the ellipse:
+// the price slot of a card, tile, PDP: a Price (the ellipse, decision 0210); a trade copy says "Trade" and a Best offer copy
+// "Offer" in the same Price, at the price's size (decision 0230, Gio 2026-12-16: the samples no longer jump left on a card
+// without a price). The buyer of an accepted offer reads "Your offer · 25€" instead, outline off (data-outline="false"):
 // scripts/site.js swaps it in (decision 0191). Bag prices stay plain (they use formatPrice)
-const ellipse = (text, attrs) => React.createElement('span', Object.assign({ className: 'hm-price' }, attrs), text);
-const priceText = (listing) => listing.section !== 'sale' ? ellipse('Trade')
-  : isOffers(listing) ? ellipse('Offer', { 'data-offer-price': listing.id })
-  : isUnpriced(listing) ? null : ellipse(formatPrice(listing.price));
+const priceText = (listing) => listing.section !== 'sale' ? React.createElement(Z.Price, null, 'Trade')
+  : isOffers(listing) ? React.createElement(Z.Price, { 'data-offer-price': listing.id }, 'Offer')
+  : isUnpriced(listing) ? null : React.createElement(Z.Price, null, formatPrice(listing.price));
 // `name` comes from the database (custom title or the release lines, see data/products.js); JSON test content has none
 const productName = (r) => r.name || `${r.artist} - ${r.title}`;
 // a pre-release ("blank") of the label: "Pre" right after the label name (Gio, 2026-11-10)
