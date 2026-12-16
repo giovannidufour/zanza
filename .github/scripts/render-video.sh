@@ -8,7 +8,16 @@ work=$(mktemp -d)
 
 token() { curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=render-video" | jq -r .value; }
 call() { curl -sS --fail-with-body -X POST "$FUNCTION_URL" -H "Authorization: Bearer $(token)" -H 'Content-Type: application/json' -d "$1"; }
-fail() { call "$(jq -n --arg id "$JOB_ID" --arg e "$1" '{job_id:$id, action:"failed", error:$e}')" >/dev/null || true; echo "$1"; exit 1; }
+reported="${RUNNER_TEMP:-/tmp}/render-video-reported"   # set once the job got its end (failed or done)
+fail() { touch "$reported"; call "$(jq -n --arg id "$JOB_ID" --arg e "$1" '{job_id:$id, action:"failed", error:$e}')" >/dev/null || true; echo "$1"; exit 1; }
+# --stopped: the workflow's last step, when a step failed before or outside this script (e.g. ffmpeg install) or the run
+# timed out: report it unless the script already did
+if [[ "${1:-}" == "--stopped" ]]; then
+  [[ -e "$reported" ]] && exit 0
+  touch "$reported"
+  call "$(jq -n --arg id "$JOB_ID" '{job_id:$id, action:"failed", error:"the server stopped before the video was made: try again"}')" >/dev/null || true
+  exit 0
+fi
 trap 'fail "render stopped at line $LINENO"' ERR
 
 start=$(call "$(jq -n --arg id "$JOB_ID" '{job_id:$id, action:"start"}')")
