@@ -20,11 +20,20 @@ const IMAGE_SIZES = {
   gallery: `${queries.mobile} 100vw, 33vw`,
   tile: `${queries.mobile} 100vw, 25vw`   // home ProductTile: 3 per row in the 9-column main, full width on mobile
 };
-// a photo of `product` as a component image: + srcset when its smaller copies exist (data/products.js → markSized)
-function imageOf(product, src, url, { sizes, alt = '' } = {}) {
+// The largest copy a spot may load (decision 0237). Cards and home tiles stop at the 800 copy (~90 KB): a 2× screen
+// wider than ~1600 px, or a 3× phone, would otherwise pick the 1600 photo (~400 KB) for a tile ~420 px wide. 800 px
+// in a tile of at most ~480 px is still sharper than 1.5×. Only the PDP gallery (no cap) loads the 1600 photo.
+const IMAGE_MAX = { card: 800, tile: 800 };
+// a photo of `product` as a component image: + srcset when its smaller copies exist (data/products.js → markSized);
+// maxWidth = the largest copy it may use (src is that copy too, for browsers without srcset)
+function imageOf(product, src, url, { sizes, alt = '', maxWidth } = {}) {
   if (!src) return null;
   const sized = (product.sized || []).includes(src);
-  return { src: url(src), alt, srcSet: sized ? Images.srcSet(url(src)) : undefined, sizes: sized ? sizes : undefined };
+  if (!sized) return { src: url(src), alt };
+  const full = url(src);
+  const cap = maxWidth && Images.WIDTHS.includes(maxWidth) ? maxWidth : null;
+  const srcSet = cap ? Images.srcSet(full).split(', ').filter((e) => Number(e.split(' ')[1].replace('w', '')) <= cap).join(', ') : Images.srcSet(full);
+  return { src: cap ? Images.sizedKey(full, cap) : full, alt, srcSet, sizes };
 }
 // one file for a small fixed spot (player 48, offer 80): the smallest copy at least px × 2 wide (sharp on 2× screens)
 function smallImageUrl(product, src, px, url) {
@@ -342,7 +351,7 @@ function ProductCardFor({ product, url, headingLevel }) {
     'data-listing-status': listing.status,   // status at build time; site.js updates it live (Reserved)
     'data-listing-section': listing.section,
     href: productHref(product, url),
-    image: imageOf(product, release.cover, url, { sizes: IMAGE_SIZES.card }),
+    image: imageOf(product, release.cover, url, { sizes: IMAGE_SIZES.card, maxWidth: IMAGE_MAX.card }),
     title: productNameLinked(product, url, productHref(product, url)),
     headingLevel,
     releaseInfo: releaseInfoLinked(release, url),
@@ -369,4 +378,4 @@ function ProductCardFor({ product, url, headingLevel }) {
   });
 }
 
-module.exports = { isOffers, isUnpriced, priceText, IMAGE_SIZES, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };
+module.exports = { isOffers, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };

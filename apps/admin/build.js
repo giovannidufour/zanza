@@ -67,6 +67,9 @@ const files = {
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(OUT, name), body);
 // Favicon = the shop's logo illustration in negative, black ground (decisions 0097, 0127): single source in apps/storefront/public/
 for (const f of ['favicon-admin.svg', 'favicon-admin-32.png', 'apple-touch-icon-admin.png']) fs.copyFileSync(path.join(ROOT, 'apps/storefront/public', f), path.join(OUT, f));
+// the WebP encoder for Safari (decision 0237): loaded on demand from webp/, never on Chrome or Firefox
+fs.mkdirSync(path.join(OUT, 'webp'));
+for (const f of ['webp_enc.js', 'webp_enc.wasm']) fs.copyFileSync(path.join(APP, 'vendor/webp', f), path.join(OUT, 'webp', f));
 const v = (n) => `${n}?v=${hash(files[n])}`;
 const html = fs.readFileSync(path.join(APP, 'index.html'), 'utf8')
   .replace(/\{\{(\w[\w.-]*)\}\}/g, (m, n) => (n === 'title' ? cfg.title : files[n] !== undefined ? v(n) : m));

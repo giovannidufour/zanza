@@ -16,7 +16,7 @@
 const React = require('react');
 const Z = require('../../../packages/ui/components.js');
 const h = React.createElement;
-const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, productNameLinked, releaseInfoLinked,
+const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, IMAGE_MAX, productNameLinked, releaseInfoLinked,
   productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText } = require('./shell.js');
 
 const SHELF_COUNT = 12;   // New in: 4 rows of 3 tiles on desktop (Gio 2026-12-16, decision 0232)
@@ -40,7 +40,7 @@ function TileFor({ product, url }) {
     'data-listing-status': listing.status,
     'data-listing-section': listing.section,
     href,
-    images: photos.map((src, i) => imageOf(product, src, url, { sizes: IMAGE_SIZES.tile, alt: i === 0 ? productName(release) : '' })),
+    images: photos.map((src, i) => imageOf(product, src, url, { sizes: IMAGE_SIZES.tile, maxWidth: IMAGE_MAX.tile, alt: i === 0 ? productName(release) : '' })),
     title: productNameLinked(product, url, href),
     releaseInfo: releaseInfoLinked(release, url),
     'data-price-mode': isOffers(listing) ? 'offers' : undefined,
