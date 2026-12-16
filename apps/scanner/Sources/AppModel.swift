@@ -29,10 +29,25 @@ final class AppModel: ObservableObject {
         // Label A's name of each record (file-names.js runs here, on the main thread, cached)
         // 0225: Label A, else Label B (a record kept for side B only)
         let labelA: [(String, [String])] = store.records.compactMap { r in store.names(r).map { (r.id.uuidString, Array($0.images.prefix(2).map(\.name))) } }
-        let oldThumbs = disk.archiveThumbs, oldRips = disk.rips
-        DispatchQueue.global(qos: .utility).async {
+        diskGeneration += 1
+        let generation = diskGeneration
+        // one refresh at a time, in order (bug 2026-12-16: at launch many refreshes ran at once, each making every
+        // Archive thumbnail again, and the Shop rows showed "0 images" until they were done)
+        diskQueue.async {
+            guard generation == self.currentGeneration() else { return }   // a newer refresh is queued: skip this one
+            let (oldThumbs, oldRips) = DispatchQueue.main.sync { (self.disk.archiveThumbs, self.disk.rips) }
             let fm = FileManager.default
             var idx = DiskIndex()
+            // 1. the file lists (fast): published at once, with the thumbnails there are
+            for f in (try? fm.contentsOfDirectory(atPath: labels.path)) ?? [] where !f.hasPrefix(".") {
+                let a = try? fm.attributesOfItem(atPath: labels.appendingPathComponent(f).path)
+                idx.labels[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
+            }
+            for dir in [wav, mp3] {
+                for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".wav") || f.hasSuffix(".mp3") {
+                    idx.exported.insert((f as NSString).deletingPathExtension)
+                }
+            }
             // the Rips folders only: never read by the shop's code (Push, backfill)
             for f in (try? fm.contentsOfDirectory(atPath: ripsLabels.path)) ?? [] where !f.hasPrefix(".") {
                 let a = try? fm.attributesOfItem(atPath: ripsLabels.appendingPathComponent(f).path)
@@ -44,23 +59,23 @@ final class AppModel: ObservableObject {
                 }
             }
             let byBase = Dictionary(idx.rips.keys.map { (($0 as NSString).deletingPathExtension, $0) }, uniquingKeysWith: { a, _ in a })
+            var todo: [(String, String)] = []
             for (id, names) in labelA {   // the row thumbnail, made again only when that file changed
                 guard let file = names.lazy.compactMap({ byBase[$0] }).first else { continue }
-                if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t }
-                else if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
+                if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t } else { todo.append((id, file)) }
             }
-            for f in (try? fm.contentsOfDirectory(atPath: labels.path)) ?? [] where !f.hasPrefix(".") {
-                let a = try? fm.attributesOfItem(atPath: labels.appendingPathComponent(f).path)
-                idx.labels[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk = idx } }
+            // 2. the missing thumbnails (slow), then published again
+            guard !todo.isEmpty else { return }
+            for (id, file) in todo {
+                if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
             }
-            for dir in [wav, mp3] {
-                for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".wav") || f.hasSuffix(".mp3") {
-                    idx.exported.insert((f as NSString).deletingPathExtension)
-                }
-            }
-            DispatchQueue.main.async { self.disk = idx }
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk.archiveThumbs = idx.archiveThumbs } }
         }
     }
+    private var diskGeneration = 0
+    private let diskQueue = DispatchQueue(label: "disk-index", qos: .utility)
+    private func currentGeneration() -> Int { DispatchQueue.main.sync { diskGeneration } }
     private var forward: [AnyCancellable] = []
     /// per draft id: the slot files last pushed to the admin (synced = the same now), 0142
     @Published var pushed: [String: [String]] = (UserDefaults.standard.dictionary(forKey: "pushed") as? [String: [String]]) ?? [:] {
