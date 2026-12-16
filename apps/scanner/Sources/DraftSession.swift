@@ -441,6 +441,33 @@ final class DraftSession: ObservableObject {
         load(roles: max(3, onDisk.max() ?? 0))
     }
 
+    /// 0228: deletes an Archive record: from the admin's Personal collection (photos and clips to its media trash) and
+    /// from archive.json. Its files in the Rips folders stay on the Mac. One confirmation, no undo.
+    func deleteRecord(_ d: DraftSummary) {
+        guard let r = archive.record(d.id) else { return }
+        if app?.scanner.busy == true && draft?.id == d.id { app?.caption = "Wait for the scan to finish"; return }
+        if r.listingId != nil && !Backend.shared.signedIn { error = "Sign in under Shop to delete a record that is in the admin"; return }
+        let a = NSAlert()
+        a.messageText = "Delete “\(r.displayTitle.isEmpty ? "Untitled record" : r.displayTitle)”?"
+        a.informativeText = (r.listingId != nil ? "It is deleted from the admin’s Personal collection, with its photos and samples there. " : "")
+            + "Its files in the Rips folders stay on this Mac. This cannot be undone."
+        a.alertStyle = .warning
+        a.addButton(withTitle: "Delete"); a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        Task { @MainActor in
+            do {
+                if let id = r.listingId { try await Backend.shared.deletePersonal(id) }
+                if self.draft?.id == d.id { self.deselect() }
+                try self.archive.remove(r.id)
+                self.search()
+                self.app?.caption = "Deleted \(r.displayTitle.isEmpty ? "the record" : r.displayTitle) · files in Rips kept"
+                self.app?.refreshDisk()
+            } catch {
+                self.error = "Not deleted: \(error.localizedDescription)"
+            }
+        }
+    }
+
     /// No draft: free scans (0147). The list and the search stay as they are.
     func deselect() {
         if app?.scanner.busy == true { app?.caption = "Wait for the scan to finish"; return }

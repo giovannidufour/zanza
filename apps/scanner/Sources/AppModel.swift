@@ -750,7 +750,6 @@ final class AppModel: ObservableObject {
 
     /// Listed drafts a Push all would send: push or failed. Synced, empty and already queued ones are skipped.
     var pushAllPending: [DraftSummary] {
-        guard !drafts.isArchive else { return [] }
         return drafts.results.filter { d in
             switch pushState(d) { case .push, .failed: return true; default: return false }
         }
@@ -793,7 +792,8 @@ final class AppModel: ObservableObject {
                 body += "\n\nEverything else is added. Old files stay in storage."
                 if !failures.isEmpty { body += "\n\nNot checked (left out): " + failures.joined(separator: " · ") }
                 let a = NSAlert()
-                a.messageText = "Push \(n) draft\(n == 1 ? "" : "s") to the admin?"
+                let noun = self.drafts.isArchive ? "record" : "draft"
+                a.messageText = "Push \(n) \(noun)\(n == 1 ? "" : "s") to the admin?"
                 a.informativeText = body
                 let group = RadioGroup()
                 let replace = NSButton(radioButtonWithTitle: "Replace them with the Scanner’s files", target: group, action: #selector(RadioGroup.pick(_:)))
@@ -803,7 +803,7 @@ final class AppModel: ObservableObject {
                 let stack = NSStackView(views: [replace, keep]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 6
                 stack.frame = NSRect(x: 0, y: 0, width: 320, height: 44)
                 a.accessoryView = stack
-                a.addButton(withTitle: "Push \(n) draft\(n == 1 ? "" : "s")"); a.addButton(withTitle: "Cancel")
+                a.addButton(withTitle: "Push \(n) \(noun)\(n == 1 ? "" : "s")"); a.addButton(withTitle: "Cancel")
                 let ok = a.runModal() == .alertFirstButtonReturn
                 withExtendedLifetime(group) {}
                 guard ok else { items.forEach { $0.plan.discard() }; self.caption = "Push all cancelled: nothing changed in the admin"; return }
@@ -824,7 +824,7 @@ final class AppModel: ObservableObject {
     /// The `push all` row (Figma 2519:7929): ready | pushing | failed | synced, nil = hidden
     struct PushAllStatus { enum State { case ready, pushing, failed, synced }; let state: State; let summary: String; let button: String?; let count: Int }
     var pushAllStatus: PushAllStatus? {
-        guard !drafts.isArchive else { return nil }   // no Push all in the Archive (0218)
+        // 0228: Push all in the Archive too (records linked to the Personal collection)
         let listed = drafts.results
         guard !listed.isEmpty else { return nil }
         let states = listed.map { pushState($0) }
@@ -832,7 +832,8 @@ final class AppModel: ObservableObject {
         let failed = states.filter { if case .failed = $0 { return true }; return false }.count
         let pending = pushAllPending.count
         let active = pushAllBatch.filter { jobs.isActive($0, .push) }.count
-        if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) draft\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
+        let noun = drafts.isArchive ? "record" : "draft"
+        if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) \(noun)\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
         if active > 0 {
             let total = pushAllBatch.count, waiting = active - 1
             return PushAllStatus(state: .pushing, summary: "\(total - active + 1) of \(total)" + (waiting > 0 ? " · \(waiting) waiting" : ""), button: "Pushing…", count: 0)
@@ -849,6 +850,28 @@ final class AppModel: ObservableObject {
         }
         if synced > 0 { return PushAllStatus(state: .synced, summary: "All \(synced) synced", button: nil, count: 0) }
         return nil
+    }
+
+    // MARK: Level notes, one time (0226)
+
+    /// Adds the level note to every WAV and MP3 already in the Shop and Rips audio folders (Gio: "una tantum")
+    func addLevelNotes() {
+        let a = NSAlert()
+        a.messageText = "Add the level note to the audio files already written?"
+        a.informativeText = "Every WAV and MP3 in the Shop and Rips audio folders without a note gets: “\(AudioExport.backfillNote)”. The audio is not touched; files that have a note stay as they are. From then on they are never boosted a second time."
+        a.addButton(withTitle: "Add Notes"); a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let folders = [mp3Folder, wavFolder, drafts.archive.mp3, drafts.archive.wav]
+        caption = "Adding level notes…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = AudioExport.addLevelNotes(in: folders)
+            DispatchQueue.main.async {
+                var s = "Level notes: \(r.added) file\(r.added == 1 ? "" : "s") noted"
+                if r.had > 0 { s += " · \(r.had) already had one" }
+                if !r.skipped.isEmpty { s += " · not changed: " + r.skipped.prefix(5).joined(separator: ", ") + (r.skipped.count > 5 ? " +\(r.skipped.count - 5)" : "") }
+                self.caption = s
+            }
+        }
     }
 
     // MARK: Session: remove and clear (0141)

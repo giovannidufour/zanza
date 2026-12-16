@@ -29,6 +29,7 @@ struct ZanzaApp: App {
             CommandGroup(after: .appInfo) {
                 Button("Sign Out of the Admin") { model.drafts.signOut() }
                 Button("Clear Samples Session") { model.clearSession() }
+                Button("Add Level Notes to Written Audio…") { model.addLevelNotes() }   // 0226, one time
             }
         }
     }

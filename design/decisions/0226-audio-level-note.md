@@ -11,3 +11,5 @@ Before boosting, the Scanner reads the note of the source file. A file that alre
 **Existing files.** Files written before 0226 have no note; they get it at their next rewrite. 0224's rule still applies to them (Push from a written file uses web level only).
 
 **Where.** `apps/scanner/Sources/AudioExport.swift` (`Tags.level`, `levelNote(of:)`, `id3()`).
+
+**One-time backfill** (Gio 2026-12-16, "una tantum… a tutti i file fatti"): menu ZANZA → *Add Level Notes to Written Audio…* adds the note `up to +8 dB plain gain, peak max -2 dBFS (0157); noted afterwards` to every WAV/MP3 in the Shop and Rips audio folders that has none. Only the ID3 tag changes (audio untouched, modification date kept). Files with a tag we do not edit (other ID3 version, unsynchronised, extended header) are left and listed.
