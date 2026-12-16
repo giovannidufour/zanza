@@ -251,3 +251,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0228](0228-archive-push-all-and-delete.md) | Scanner Archive: Push all row as in the Shop; right-click Delete Record (admin Personal collection + archive.json, Rips files kept) | accepted |
 | [0229](0229-push-never-replaces.md) | Scanner Push / Push all only add what the admin lacks, no question; right-click "Push and Replace Admin Files" to replace | accepted |
 | [0230](0230-trade-and-offer-in-price-ellipse.md) | Trade and Best offer copies show "Trade" / "Offer" in the price ellipse instead of no price, so samples stay right | accepted |
+| [0231](0231-republish-is-new.md) | Publishing a draft (also a record unpublished and published again) resets `published_at` too, so it is first on the home shelves as in the shop lists | accepted |
