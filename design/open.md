@@ -141,3 +141,4 @@ Everything undecided, parked or to fix lives here and nowhere else. When an item
 - Component token tables in `docs/*/README.md` are still hand-written (API tables are generated).
 - **0141 red play buttons (Scanner clip preview)**: the start/end silence play icons use `surface/alert` (red) as icon fill; there is no `icon/alert` / `text/alert` semantic token yet. Add one if red icons spread.
 - **0150 one Discogs link**: ChosenRelease (and DiscogsCard) still draw their own "On Discogs ↗" `<a>`; make them render `DiscogsLink` (and in Figma nest the `discogs link` instance in `chosen release`) so the link has one source.
+- **Home position on mobile Listings ([0233](decisions/0233-home-position-in-live-list.md)), 2026-12-16.** Code shows the number left of the handle in the mobile `listing row` too; Figma has it only on desktop `listings table row`.

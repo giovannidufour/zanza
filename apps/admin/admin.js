@@ -1810,6 +1810,8 @@
   /* Figma BACKEND → Listings (2026-11-10, decisions 0024, 0025): status tabs, a bulk bar that is always there (fixed
      height: no layout shift), a table whose first column selects. Every action asks first in a Dialog; Publish /
      Unpublish / Archive then offer Undo. Each action moves only the rows it is allowed for. */
+  // the home's "New in" shelf shows this many sale records (apps/storefront/pages/home.js → SHELF_COUNT, decision 0232)
+  var HOME_NEW_IN = 12;
   // decision 0128: no All tab; Live first and default (reserved is still in the shop, so Live; traded closes like sold)
   var TABS = [
     ['live', 'Live', function (s) { return s === 'available' || s === 'reserved'; }],
@@ -1928,6 +1930,14 @@
 
     var words = fold(query).split(/\s+/).filter(Boolean);
     var all = rows.map(function (r) { return Object.assign({ eff: effectiveStatus(r) }, r); });
+    // decision 0233: on Live, the place of each record on the home's "New in" shelf (1 … HOME_NEW_IN), counted on every
+    // listing, not only the search results: the home takes the sale records (no Bargain crate) in this order (0232)
+    var homeRank = null;
+    if (tab === 'live' && !personal) {
+      homeRank = {};
+      all.filter(function (r) { return r.section === 'sale' && !r.bargain && (r.eff === 'available' || r.eff === 'reserved'); })
+        .slice(0, HOME_NEW_IN).forEach(function (r, i) { homeRank[r.id] = i + 1; });
+    }
     // the search narrows every tab, and the tab counts follow it (where the matches are)
     var withStatus = all.filter(function (r) { return matches(r, words); });
     var current = TABS.filter(function (t) { return t[0] === tab; })[0];
@@ -2133,8 +2143,8 @@
           onChange: function (e) { setQuery(e.target.value); setSelected([]); } }) }),
       // mobile (Figma page `admin` → Listings - mobile, decision 0089): rows instead of the table, the bulk bar after them
       // (sticky at the bottom while something is selected); desktop: bulk bar + table, after the Drafts filter column (0162)
-      mobile ? h(OrderedRows, { mobile: true, personal: personal, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText }) : null,
-      mobile ? bar : h(filterColumn ? 'div' : React.Fragment, filterColumn ? { className: 'admin-listings__body' } : null, filterColumn, h('div', { className: 'admin-listings__list' }, bar, h(OrderedRows, { personal: personal, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText,
+      mobile ? h(OrderedRows, { mobile: true, personal: personal, homeRank: homeRank, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText }) : null,
+      mobile ? bar : h(filterColumn ? 'div' : React.Fragment, filterColumn ? { className: 'admin-listings__body' } : null, filterColumn, h('div', { className: 'admin-listings__list' }, bar, h(OrderedRows, { personal: personal, homeRank: homeRank, rows: visible, onMove: canOrder ? moveRow : null, selected: selected, toggle: toggle, empty: emptyText,
         head: h('thead', null, h('tr', null,
           canOrder ? h('th', { className: 'handle' }, h('span', { className: 'hm-visually-hidden' }, 'Order')) : null,
           h('th', { className: 'select' }, visible.length ? h(Z.Checkbox, { id: 'select-all', hideLabel: true, label: 'Select all', checked: allOn, indeterminate: someOn, onChange: toggleAll }) : null),
@@ -2198,7 +2208,17 @@
     var d = Z.useDragOrder({ count: rows.length, onMove: move,
       keyOf: function (i) { return rows[i].id; }, nameOf: function (i) { return nameOf(rows[i]); } });
     function handle(r, i) {
-      return move ? h(Z.DragHandle, { index: d.slot(i).pos, count: rows.length, onMove: d.keyboardMove, name: nameOf(r) }) : null;
+      if (!move) return null;
+      var btn = h(Z.DragHandle, { index: d.slot(i).pos, count: rows.length, onMove: d.keyboardMove, name: nameOf(r) });
+      if (!props.homeRank) return btn;
+      // decision 0233 (Live only): the home position, a small number left of the handle; the slot stays empty past
+      // New in, so every handle stays in line
+      var rank = props.homeRank[r.id];
+      return h('span', { className: 'admin-home-rank' },
+        h('span', { className: 'admin-home-rank__num body-extra-small', title: rank ? 'Position ' + rank + ' in New in on the home' : undefined },
+          rank ? h('span', { 'aria-hidden': 'true' }, rank) : null,
+          rank ? h('span', { className: 'hm-visually-hidden' }, 'New in on the home, position ' + rank) : null),
+        btn);
     }
     function check(r) {
       return h(Z.Checkbox, { id: 'select-' + r.id, hideLabel: true, label: 'Select ' + nameOf(r),
