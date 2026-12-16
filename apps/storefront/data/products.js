@@ -88,7 +88,7 @@ function toProduct(row, mediaUrl, artists = []) {
       weight_g: row.weight_g || null,   // shipping: own weight; null = the format's (decision 0057)
       custom_title: row.custom_title,
       custom_title_links: titleLinksOf(row, artists),
-      published_at: row.published_at || null,   // the home's "This week" (decision 0120)
+      published_at: row.published_at || null,   // the dashboard; the home follows sort_order (decision 0232)
       bargain: !!row.bargain   // Bargain crate (migration 0046, decision 0201): /bargain-crate/, hidden elsewhere until ticked
     },
     release: {

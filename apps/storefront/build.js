@@ -378,7 +378,7 @@ for (const { c, products: inIt } of collectionPages) {
 }
 const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.name, href: url(`/collections/${c.slug}/`) }));
 
-// Home (Figma page `Home`, decision 0120): intro, genres, This week, newsletter, Recent. Its newsletter box replaces the
+// Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
 write('index.html', page({ template: 'home', title: Home.title, body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections })), footerNewsletter: false }));
 // Cloudflare Pages response headers (target pages only). Until launch the shop lives on staging.highmuzik.com
