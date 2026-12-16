@@ -17,6 +17,11 @@ struct DraftSummary: Codable, Identifiable, Equatable {
     let title: String
     let cat_no: String?
     let photo_key: String?
+    /// 0227: draft, available or reserved (scan-targets lists live listings too); nil = a draft (older function, Archive)
+    var status: String? = nil
+    /// "Draft", "Live" or "Reserved"
+    var statusText: String { status == "available" ? "Live" : status == "reserved" ? "Reserved" : "Draft" }
+    var isLive: Bool { status == "available" || status == "reserved" }
     var skuText: String { sku.map { String(format: "%05d", $0) } ?? "" }
     var photoURL: URL? {
         guard let k = photo_key, !Config.mediaBaseURL.isEmpty else { return nil }
@@ -266,6 +271,19 @@ final class Backend {
         let data = try await rest("PATCH", "/rest/v1/listings?id=eq.\(id)&status=eq.draft&select=id", ["section": section, "bargain": false])
         let rows = (try? JSONSerialization.jsonObject(with: data)) as? [[String: Any]] ?? []
         if rows.isEmpty { throw BackendError.server("Only a draft can move: publish nothing, or unpublish it first in the admin") }
+    }
+
+    /// 0228: deletes a Personal collection record in the admin (admin_delete_listings: its photos and clips go to the
+    /// media trash). Only a listing of the Personal collection: a shop listing is never deleted from here.
+    func deletePersonal(_ id: String) async throws {
+        let rows = (try JSONSerialization.jsonObject(with: try await rest("GET", "/rest/v1/listings?select=id,section&id=eq.\(id)", nil))) as? [[String: Any]] ?? []
+        guard let row = rows.first else { return }   // already gone in the admin
+        guard row["section"] as? String == "personal" else { throw BackendError.server("This record is no longer in the Personal collection: delete it in the admin") }
+        let data = try await rest("POST", "/rest/v1/rpc/admin_delete_listings", ["p_ids": [id]])
+        let out = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+        if let skipped = out["skipped"] as? [[String: Any]], let s = skipped.first(where: { $0["reason"] as? String != "not_found" }) {
+            throw BackendError.server("The admin did not delete it (\(s["reason"] as? String ?? "?"))")
+        }
     }
 
     func makePersonal(_ id: String) async throws {

@@ -48,6 +48,7 @@ struct ArchiveColumn: View {
             }
             .padding(.horizontal, 12).frame(height: 40).background(Theme.surfaceSubtle)
             Text(caption).labelStyle(10, color: Theme.textModerate)
+            if let status = model.pushAllStatus { PushAllRow(status: status) { model.pushAll() } }   // 0228
             ScrollView {
                 VStack(spacing: 0) {
                     ForEach(drafts.results) { d in
@@ -59,6 +60,7 @@ struct ArchiveColumn: View {
                                     push: model.pushState(d), onPush: { model.push(d) }, job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs,
                                     kicker: rec?.kicker ?? "", thumb: rec.flatMap { model.disk.archiveThumbs[$0.id.uuidString] })
                             .onTapGesture { drafts.pick(d); model.jobs.markSeen(d.id) }
+                            .contextMenu { Button("Delete Record…") { drafts.deleteRecord(d) } }   // 0228
                             .background(open ? Theme.surfaceHover : Color.clear)
                             .overlay(Rectangle().stroke(open ? Theme.divider : Color.clear, lineWidth: 1))
                     }
@@ -366,6 +368,8 @@ struct InfoColumn: View {
                     if let d = drafts.draft, let r = drafts.record(d.id) {   // 0224
                         Button { model.moveToShop(r) } label: { Text(drafts.infoBusy == "Moving…" ? "Moving…" : "Move to Shop").frame(maxWidth: .infinity) }
                             .buttonStyle(ZButtonStyle(primary: false)).disabled(drafts.infoBusy != nil || r.listingId == nil)
+                        Button { drafts.deleteRecord(d) } label: { Text("Delete record").frame(maxWidth: .infinity) }   // 0228 (Gio: a button, not only right-click)
+                            .buttonStyle(ZButtonStyle(primary: false)).disabled(drafts.infoBusy != nil)
                     }
                     if let e = drafts.infoError { Text(e).bodyStyle(12, color: Theme.alert).fixedSize(horizontal: false, vertical: true) }
                     else if let s = drafts.infoStatus { Text(s).bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true) }

@@ -29,10 +29,25 @@ final class AppModel: ObservableObject {
         // Label A's name of each record (file-names.js runs here, on the main thread, cached)
         // 0225: Label A, else Label B (a record kept for side B only)
         let labelA: [(String, [String])] = store.records.compactMap { r in store.names(r).map { (r.id.uuidString, Array($0.images.prefix(2).map(\.name))) } }
-        let oldThumbs = disk.archiveThumbs, oldRips = disk.rips
-        DispatchQueue.global(qos: .utility).async {
+        diskGeneration += 1
+        let generation = diskGeneration
+        // one refresh at a time, in order (bug 2026-12-16: at launch many refreshes ran at once, each making every
+        // Archive thumbnail again, and the Shop rows showed "0 images" until they were done)
+        diskQueue.async {
+            guard generation == self.currentGeneration() else { return }   // a newer refresh is queued: skip this one
+            let (oldThumbs, oldRips) = DispatchQueue.main.sync { (self.disk.archiveThumbs, self.disk.rips) }
             let fm = FileManager.default
             var idx = DiskIndex()
+            // 1. the file lists (fast): published at once, with the thumbnails there are
+            for f in (try? fm.contentsOfDirectory(atPath: labels.path)) ?? [] where !f.hasPrefix(".") {
+                let a = try? fm.attributesOfItem(atPath: labels.appendingPathComponent(f).path)
+                idx.labels[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
+            }
+            for dir in [wav, mp3] {
+                for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".wav") || f.hasSuffix(".mp3") {
+                    idx.exported.insert((f as NSString).deletingPathExtension)
+                }
+            }
             // the Rips folders only: never read by the shop's code (Push, backfill)
             for f in (try? fm.contentsOfDirectory(atPath: ripsLabels.path)) ?? [] where !f.hasPrefix(".") {
                 let a = try? fm.attributesOfItem(atPath: ripsLabels.appendingPathComponent(f).path)
@@ -44,23 +59,25 @@ final class AppModel: ObservableObject {
                 }
             }
             let byBase = Dictionary(idx.rips.keys.map { (($0 as NSString).deletingPathExtension, $0) }, uniquingKeysWith: { a, _ in a })
+            var todo: [(String, String)] = []
             for (id, names) in labelA {   // the row thumbnail, made again only when that file changed
                 guard let file = names.lazy.compactMap({ byBase[$0] }).first else { continue }
-                if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t }
-                else if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
+                if let t = oldThumbs[id], oldRips[file] == idx.rips[file] { idx.archiveThumbs[id] = t } else { todo.append((id, file)) }
             }
-            for f in (try? fm.contentsOfDirectory(atPath: labels.path)) ?? [] where !f.hasPrefix(".") {
-                let a = try? fm.attributesOfItem(atPath: labels.appendingPathComponent(f).path)
-                idx.labels[f] = "\((a?[.size] as? Int) ?? 0):\(Int((a?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0))"
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk = idx; self.diskLoaded = true } }
+            // 2. the missing thumbnails (slow), then published again
+            guard !todo.isEmpty else { return }
+            for (id, file) in todo {
+                if let t = DraftSession.thumbnail(ripsLabels.appendingPathComponent(file)) { idx.archiveThumbs[id] = t }
             }
-            for dir in [wav, mp3] {
-                for f in (try? fm.contentsOfDirectory(atPath: dir.path)) ?? [] where f.hasSuffix(".wav") || f.hasSuffix(".mp3") {
-                    idx.exported.insert((f as NSString).deletingPathExtension)
-                }
-            }
-            DispatchQueue.main.async { self.disk = idx }
+            DispatchQueue.main.async { if generation == self.diskGeneration { self.disk.archiveThumbs = idx.archiveThumbs } }
         }
     }
+    private var diskGeneration = 0
+    /// false until the first disk read is done: the rows show no counts and no Push yet (not "0", "Push 4")
+    @Published var diskLoaded = false
+    private let diskQueue = DispatchQueue(label: "disk-index", qos: .utility)
+    private func currentGeneration() -> Int { DispatchQueue.main.sync { diskGeneration } }
     private var forward: [AnyCancellable] = []
     /// per draft id: the slot files last pushed to the admin (synced = the same now), 0142
     @Published var pushed: [String: [String]] = (UserDefaults.standard.dictionary(forKey: "pushed") as? [String: [String]]) ?? [:] {
@@ -420,6 +437,7 @@ final class AppModel: ObservableObject {
     struct Media { let count: Int; let state: MediaState; let note: String }
 
     func imageMedia(_ d: DraftSummary) -> Media {
+        if !diskLoaded { return Media(count: 0, state: .none, note: "Reading the folders…") }
         let roles = Set(drafts.scannedRoles(d))
         var missing = [roles.contains(1) ? nil : "Label A", roles.contains(2) ? nil : "Label B"].compactMap { $0 }
         if roles.isEmpty { return Media(count: 0, state: .none, note: "No scans yet") }
@@ -434,6 +452,7 @@ final class AppModel: ObservableObject {
     }
 
     func clipMedia(_ d: DraftSummary) -> Media {
+        if !diskLoaded { return Media(count: 0, state: .none, note: "Reading the folders…") }
         let sku = d.skuText
         let rec = drafts.record(d.id)
         if ArchiveRecord.isArchive(d.id) && rec == nil { return Media(count: 0, state: .none, note: "Not in archive.json") }
@@ -498,6 +517,7 @@ final class AppModel: ObservableObject {
     func pushState(_ d: DraftSummary) -> PushState {
         // 0222: an Archive record is pushed once it has its listing in the admin (Personal collection)
         if ArchiveRecord.isArchive(d.id) && drafts.record(d.id)?.listingId == nil { return .none }
+        if !diskLoaded { return .none }   // the folders are not read yet
         if jobs.isActive(d.id, .push) { return .pushing }
         let now = pushItems(d)
         if now.isEmpty { return .none }
@@ -750,7 +770,6 @@ final class AppModel: ObservableObject {
 
     /// Listed drafts a Push all would send: push or failed. Synced, empty and already queued ones are skipped.
     var pushAllPending: [DraftSummary] {
-        guard !drafts.isArchive else { return [] }
         return drafts.results.filter { d in
             switch pushState(d) { case .push, .failed: return true; default: return false }
         }
@@ -793,7 +812,8 @@ final class AppModel: ObservableObject {
                 body += "\n\nEverything else is added. Old files stay in storage."
                 if !failures.isEmpty { body += "\n\nNot checked (left out): " + failures.joined(separator: " · ") }
                 let a = NSAlert()
-                a.messageText = "Push \(n) draft\(n == 1 ? "" : "s") to the admin?"
+                let noun = self.drafts.isArchive ? "record" : "draft"
+                a.messageText = "Push \(n) \(noun)\(n == 1 ? "" : "s") to the admin?"
                 a.informativeText = body
                 let group = RadioGroup()
                 let replace = NSButton(radioButtonWithTitle: "Replace them with the Scanner’s files", target: group, action: #selector(RadioGroup.pick(_:)))
@@ -803,7 +823,7 @@ final class AppModel: ObservableObject {
                 let stack = NSStackView(views: [replace, keep]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 6
                 stack.frame = NSRect(x: 0, y: 0, width: 320, height: 44)
                 a.accessoryView = stack
-                a.addButton(withTitle: "Push \(n) draft\(n == 1 ? "" : "s")"); a.addButton(withTitle: "Cancel")
+                a.addButton(withTitle: "Push \(n) \(noun)\(n == 1 ? "" : "s")"); a.addButton(withTitle: "Cancel")
                 let ok = a.runModal() == .alertFirstButtonReturn
                 withExtendedLifetime(group) {}
                 guard ok else { items.forEach { $0.plan.discard() }; self.caption = "Push all cancelled: nothing changed in the admin"; return }
@@ -824,7 +844,7 @@ final class AppModel: ObservableObject {
     /// The `push all` row (Figma 2519:7929): ready | pushing | failed | synced, nil = hidden
     struct PushAllStatus { enum State { case ready, pushing, failed, synced }; let state: State; let summary: String; let button: String?; let count: Int }
     var pushAllStatus: PushAllStatus? {
-        guard !drafts.isArchive else { return nil }   // no Push all in the Archive (0218)
+        // 0228: Push all in the Archive too (records linked to the Personal collection)
         let listed = drafts.results
         guard !listed.isEmpty else { return nil }
         let states = listed.map { pushState($0) }
@@ -832,7 +852,8 @@ final class AppModel: ObservableObject {
         let failed = states.filter { if case .failed = $0 { return true }; return false }.count
         let pending = pushAllPending.count
         let active = pushAllBatch.filter { jobs.isActive($0, .push) }.count
-        if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) draft\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
+        let noun = drafts.isArchive ? "record" : "draft"
+        if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) \(noun)\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
         if active > 0 {
             let total = pushAllBatch.count, waiting = active - 1
             return PushAllStatus(state: .pushing, summary: "\(total - active + 1) of \(total)" + (waiting > 0 ? " · \(waiting) waiting" : ""), button: "Pushing…", count: 0)
@@ -849,6 +870,28 @@ final class AppModel: ObservableObject {
         }
         if synced > 0 { return PushAllStatus(state: .synced, summary: "All \(synced) synced", button: nil, count: 0) }
         return nil
+    }
+
+    // MARK: Level notes, one time (0226)
+
+    /// Adds the level note to every WAV and MP3 already in the Shop and Rips audio folders (Gio: "una tantum")
+    func addLevelNotes() {
+        let a = NSAlert()
+        a.messageText = "Add the level note to the audio files already written?"
+        a.informativeText = "Every WAV and MP3 in the Shop and Rips audio folders without a note gets: “\(AudioExport.backfillNote)”. The audio is not touched; files that have a note stay as they are. From then on they are never boosted a second time."
+        a.addButton(withTitle: "Add Notes"); a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+        let folders = [mp3Folder, wavFolder, drafts.archive.mp3, drafts.archive.wav]
+        caption = "Adding level notes…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let r = AudioExport.addLevelNotes(in: folders)
+            DispatchQueue.main.async {
+                var s = "Level notes: \(r.added) file\(r.added == 1 ? "" : "s") noted"
+                if r.had > 0 { s += " · \(r.had) already had one" }
+                if !r.skipped.isEmpty { s += " · not changed: " + r.skipped.prefix(5).joined(separator: ", ") + (r.skipped.count > 5 ? " +\(r.skipped.count - 5)" : "") }
+                self.caption = s
+            }
+        }
     }
 
     // MARK: Session: remove and clear (0141)

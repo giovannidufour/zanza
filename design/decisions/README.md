@@ -245,3 +245,6 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0223](0223-scanner-archive-info-tab.md) | Scanner Archive Info tab (⌘3): Discogs release + Pull from Discogs, record fields as Add by hand; Save updates the admin listing then renames the Rips files | accepted |
 | [0224](0224-move-between-archive-and-shop.md) | Move a record between the Personal collection and the shop: drafts only; admin bulk Move to Shop / Move to Personal collection; Scanner Move to Shop (Info) / Move to Archive (Price), files copied with the other side's names | accepted |
 | [0225](0225-scan-any-side-first.md) | Scanner: click an empty image position to scan it next (Label B without Label A); Archive images chip asks only for sides with clips | accepted |
+| [0226](0226-audio-level-note.md) | Audio files carry a "HIGHMUZIK level" TXXX note of how their volume was processed; a noted file never gets a second boost | accepted |
+| [0227](0227-live-listings-in-scanner.md) | Scanner Shop list shows live listings too (add photos and clips); Move to Archive hidden on live | accepted |
+| [0228](0228-archive-push-all-and-delete.md) | Scanner Archive: Push all row as in the Shop; right-click Delete Record (admin Personal collection + archive.json, Rips files kept) | accepted |

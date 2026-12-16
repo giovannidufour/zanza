@@ -124,6 +124,14 @@ final class ArchiveStore: ObservableObject {
         nameCache = nameCache.filter { !$0.key.hasPrefix(r.id.uuidString) }
     }
 
+    /// 0228: a deleted record leaves archive.json (its files in the Rips stay)
+    func remove(_ id: UUID) throws {
+        guard let i = records.firstIndex(where: { $0.id == id }) else { return }
+        let old = records.remove(at: i)
+        do { try save() } catch { records.insert(old, at: i); throw error }
+        nameCache = nameCache.filter { !$0.key.hasPrefix(id.uuidString) }
+    }
+
     /// 0222: the base names of every file in the Rips folders (one listing per sync)
     /// The base names of the files in the Rips folders, without the admin's downloaded copies (`fetched`)
     func filesOnDisk() -> Set<String> {

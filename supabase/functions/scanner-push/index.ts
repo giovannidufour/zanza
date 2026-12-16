@@ -9,10 +9,12 @@
 //          clips: line = 1-based line of the release (the scan-targets clip row); one sample per line, as the admin.
 //          replace = the pushed roles/lines take the place of what the admin has there; roles and lines not pushed stay.
 //          fill    = only roles/lines that are empty in the admin are set; nothing already there changes.
-// Drafts only. Samples belong to the release (as in admin_save_listing): positions A, B… per line, sort = line order,
+// Drafts and live listings (0227). Samples belong to the release (as in admin_save_listing): positions A, B… per line, sort = line order,
 // additional samples (no line) stay after them untouched. A typed sample title in the admin is kept.
 // Admin only: the caller's Supabase session (email OTP) must belong to public.admins. Deploy with "Verify JWT" ON.
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+
+const OPEN = ["draft", "available", "reserved"];
 
 const headers = {
   "Access-Control-Allow-Origin": "*",   // a native app sends no Origin; the session token is what protects it
@@ -46,7 +48,9 @@ Deno.serve(async (req) => {
     .select("id,sku,status,photo_keys,release_id,release:releases(lines:release_lines(id,position))")
     .eq("id", body.id).maybeSingle();
   if (error) return json({ error: error.message }, 500);
-  if (!listing || listing.status !== "draft") return json({ error: "No draft with this id (published, deleted or not a draft)." }, 404);
+  // 0227: live listings too (available or reserved): the shop rebuilds by itself when photo_keys change, and is
+  // asked to when only samples changed (samples have no rebuild trigger)
+  if (!listing || !OPEN.includes(listing.status)) return json({ error: "No draft or live listing with this id (sold, archived or deleted)." }, 404);
 
   // deno-lint-ignore no-explicit-any
   const lines = ((listing as any).release?.lines ?? []) as { id: string; position: number }[];
@@ -81,7 +85,7 @@ Deno.serve(async (req) => {
   }
   const nextKeys = slots.filter((k): k is string => !!k);
   if (nextKeys.join() !== keys.join()) {
-    const { error: e } = await supabase.from("listings").update({ photo_keys: nextKeys }).eq("id", listing.id).eq("status", "draft");
+    const { error: e } = await supabase.from("listings").update({ photo_keys: nextKeys }).eq("id", listing.id).in("status", OPEN);
     if (e) return json({ error: e.message }, 500);
   }
 
@@ -114,6 +118,11 @@ Deno.serve(async (req) => {
       const { error: u } = await supabase.from("samples").update({ sort: i + 1 }).eq("id", ordered[i].id);
       if (u) return json({ error: u.message }, 500);
     }
+  }
+  // a live listing whose samples changed: touch the row so request_site_build (listings trigger) rebuilds the shop
+  if (clipCount && listing.status !== "draft" && nextKeys.join() === keys.join()) {
+    const { error: t } = await supabase.from("listings").update({ photo_keys: keys }).eq("id", listing.id);
+    if (t) return json({ error: "Clips saved, shop rebuild not requested: " + t.message }, 500);
   }
   return json({ photos: photos.length - skipped.filter((s) => s.kind === "photo").length, clips: clipCount, skipped });
 });
