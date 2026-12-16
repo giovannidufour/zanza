@@ -4,10 +4,13 @@ import CoreVideo
 import ImageIO
 
 /// The square video of one clip (0177): the label crop of its side, still and full frame, with the clip audio.
-/// 1080 × 1080, H.264 at 30 fps + AAC, one file for Instagram feed and Reels alike. Same trim and same +8 dB boost as the MP3 (0157).
+/// 1080 × 1080, H.264 at 30 fps + AAC, one file for Instagram feed and Reels alike, at least 3:01 (0235). Same trim and same +8 dB boost as the MP3 (0157).
 enum VideoExport {
     static let side = 1080
     static let fps: Int32 = 30
+    /// decision 0235: at least 3:01, so YouTube never files the square video as a Short; a shorter clip is followed by
+    /// silence while the label stays on screen (same rule as the admin's videos)
+    static let minSeconds: Double = 181
 
     /// `levelled`: the source is a WAV / MP3 we already wrote (0234), so it has the +8 dB: never boosted twice (as 0226)
     static func write(source: URL, trimStart: Double, trimEnd: Double = 0, label: URL, to out: URL, levelled: Bool = false) throws {
@@ -24,8 +27,9 @@ enum VideoExport {
         let tmpWAV = FileManager.default.temporaryDirectory.appendingPathComponent("zanza-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: tmpWAV) }
         let gain: Float = levelled || AudioExport.levelNote(of: source) != nil ? 1 : AudioExport.boost(buf)
-        try AudioExport.wavData(buf, bits: 16, rate: Int(rate), gain: gain, id3: nil).write(to: tmpWAV)
-        let duration = Double(buf.frameLength) / rate
+        let padded = try withSilence(buf, upTo: AVAudioFrameCount((minSeconds * rate).rounded(.up)))
+        try AudioExport.wavData(padded, bits: 16, rate: Int(rate), gain: gain, id3: nil).write(to: tmpWAV)
+        let duration = Double(padded.frameLength) / rate
         let channels = Int(fmt.channelCount)
 
         // reader: the WAV as PCM
@@ -91,6 +95,20 @@ enum VideoExport {
         }
         if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
         else { try FileManager.default.moveItem(at: tmp, to: out) }
+    }
+
+    /// The clip followed by silence up to `frames` (0235); a clip already that long is returned as it is
+    static func withSilence(_ buf: AVAudioPCMBuffer, upTo frames: AVAudioFrameCount) throws -> AVAudioPCMBuffer {
+        guard buf.frameLength < frames else { return buf }
+        guard let out = AVAudioPCMBuffer(pcmFormat: buf.format, frameCapacity: frames),
+              let src = buf.floatChannelData, let dst = out.floatChannelData else { throw ScanError.message("Cannot pad the clip") }
+        out.frameLength = frames
+        let n = Int(buf.frameLength), total = Int(frames)
+        for ch in 0..<Int(buf.format.channelCount) {
+            dst[ch].update(from: src[ch], count: n)
+            (dst[ch] + n).update(repeating: 0, count: total - n)
+        }
+        return out
     }
 
     /// The label scan, centre square, at most 1080 px (the crop is already square: 3.8" or 4", 0153)
