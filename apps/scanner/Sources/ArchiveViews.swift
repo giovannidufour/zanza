@@ -368,6 +368,8 @@ struct InfoColumn: View {
                     if let d = drafts.draft, let r = drafts.record(d.id) {   // 0224
                         Button { model.moveToShop(r) } label: { Text(drafts.infoBusy == "Moving…" ? "Moving…" : "Move to Shop").frame(maxWidth: .infinity) }
                             .buttonStyle(ZButtonStyle(primary: false)).disabled(drafts.infoBusy != nil || r.listingId == nil)
+                        Button { drafts.deleteRecord(d) } label: { Text("Delete record").frame(maxWidth: .infinity) }   // 0228 (Gio: a button, not only right-click)
+                            .buttonStyle(ZButtonStyle(primary: false)).disabled(drafts.infoBusy != nil)
                     }
                     if let e = drafts.infoError { Text(e).bodyStyle(12, color: Theme.alert).fixedSize(horizontal: false, vertical: true) }
                     else if let s = drafts.infoStatus { Text(s).bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true) }
