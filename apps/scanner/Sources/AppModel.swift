@@ -699,12 +699,13 @@ final class AppModel: ObservableObject {
         return r
     }
 
-    /// Push to admin (row button): check what the admin has, ask before replacing, upload (WebP + sizes, MP3 128),
-    /// attach. Works on any listed draft, open or not (0165).
-    func push(_ d: DraftSummary) {
+    /// Push to admin (row button): upload (WebP + sizes, MP3 128) and attach. 0229 (Gio 2026-12-16): what the admin
+    /// already has is never replaced by default and nothing is asked: only new photos and clips go up (scanner-push
+    /// mode fill). `replace` = the row's right-click "Push and Replace Admin Files". Works on any listed draft (0165).
+    func push(_ d: DraftSummary, replace: Bool = false) {
         guard !jobs.isActive(d.id, .push) else { return }
         let archive = ArchiveRecord.isArchive(d.id)
-        let sku = archive ? (drafts.record(d.id)?.sku).map { String(format: "%05d", $0) } ?? "" : d.skuText, recordTitle = d.title
+        let sku = archive ? (drafts.record(d.id)?.sku).map { String(format: "%05d", $0) } ?? "" : d.skuText
         let files = Set(session.assignments.filter { archive ? $0.value.draftID == d.id : $0.value.sku == sku }.map(\.key))
         jobs.enqueue(draftID: d.id, sku: archive ? "Archive" : sku, kind: .push, files: files) { progress in
             progress(0, "reading the draft")
@@ -713,27 +714,7 @@ final class AppModel: ObservableObject {
             progress(0, "checking the admin")
             let c: PushCheck
             do { c = try await self.check(plan) } catch { plan.discard(); throw error }
-            if !c.replaced.isEmpty {
-                // Figma `push · replace confirm` 2458:28040
-                let photos = plan.images.filter { c.has.photos.contains($0.role) }.count
-                let clips = plan.clips.filter { c.has.clips.contains($0.line) }.count
-                func count(_ n: Int, _ one: String, _ many: String) -> String? { n == 0 ? nil : "\(n) \(n == 1 ? one : many)" }
-                let what = [count(photos, "photo", "photos"), count(clips, "clip", "clips")].compactMap { $0 }.joined(separator: " and ")
-                var body = "SKU \(sku) · \(recordTitle)\n\nReplaced (already in the admin):\n"
-                body += c.replaced.map { "• \($0)" }.joined(separator: "\n")
-                if !c.added.isEmpty { body += "\n\nAdded:\n" + c.added.map { "• \($0)" }.joined(separator: "\n") }
-                body += c.replaced.count == 1 ? "\n\nThe old file stays in storage." : "\n\nThe old files stay in storage."
-                let text = body
-                let ok = await MainActor.run { () -> Bool in
-                    let a = NSAlert()
-                    a.messageText = "Replace \(what) in the admin?"
-                    a.informativeText = text
-                    a.addButton(withTitle: "Replace and push"); a.addButton(withTitle: "Cancel")
-                    return a.runModal() == .alertFirstButtonReturn
-                }
-                if !ok { plan.discard(); return ("Cancelled: nothing changed in the admin", nil) }
-            }
-            return (try await self.send(plan, fill: false, has: c.has, progress: progress), nil)
+            return (try await self.send(plan, fill: !replace, has: c.has, progress: progress), nil)
         }
     }
 
@@ -800,35 +781,7 @@ final class AppModel: ObservableObject {
                 self.caption = failures.isEmpty ? "Nothing to push" : "Push all: " + failures.joined(separator: " · ")
                 return
             }
-            var fill = false
-            let withFiles = items.filter { !$0.check.replaced.isEmpty }
-            if !withFiles.isEmpty {
-                // Figma `push all · replace confirm` 2519:7935: one question for the whole batch
-                let n = items.count
-                var body = "\(withFiles.count == 1 ? "1 of them already has" : "\(withFiles.count) of them already have") files in the admin:\n"
-                for it in withFiles {
-                    body += "\nSKU \(it.plan.draft.skuText) · \(it.plan.draft.title)\n• " + it.check.replaced.joined(separator: " · ")
-                }
-                body += "\n\nEverything else is added. Old files stay in storage."
-                if !failures.isEmpty { body += "\n\nNot checked (left out): " + failures.joined(separator: " · ") }
-                let a = NSAlert()
-                let noun = self.drafts.isArchive ? "record" : "draft"
-                a.messageText = "Push \(n) \(noun)\(n == 1 ? "" : "s") to the admin?"
-                a.informativeText = body
-                let group = RadioGroup()
-                let replace = NSButton(radioButtonWithTitle: "Replace them with the Scanner’s files", target: group, action: #selector(RadioGroup.pick(_:)))
-                let keep = NSButton(radioButtonWithTitle: "Keep them, add only what is missing", target: group, action: #selector(RadioGroup.pick(_:)))
-                replace.state = .on
-                group.buttons = [replace, keep]
-                let stack = NSStackView(views: [replace, keep]); stack.orientation = .vertical; stack.alignment = .leading; stack.spacing = 6
-                stack.frame = NSRect(x: 0, y: 0, width: 320, height: 44)
-                a.accessoryView = stack
-                a.addButton(withTitle: "Push \(n) \(noun)\(n == 1 ? "" : "s")"); a.addButton(withTitle: "Cancel")
-                let ok = a.runModal() == .alertFirstButtonReturn
-                withExtendedLifetime(group) {}
-                guard ok else { items.forEach { $0.plan.discard() }; self.caption = "Push all cancelled: nothing changed in the admin"; return }
-                fill = keep.state == .on
-            }
+            let fill = true   // 0229: never replace what the admin has, no question
             self.pushAllBatch = items.map(\.plan.draft.id)
             for it in items {
                 let plan = it.plan, has = it.check.has

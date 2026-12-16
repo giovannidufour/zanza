@@ -83,6 +83,7 @@ struct DraftColumn: View {
                                         push: model.pushState(d), onPush: { model.push(d) },
                                         job: model.jobs.latest(for: d.id).flatMap { $0.seen ? nil : $0 }, jobs: model.jobs)
                                 .onTapGesture { drafts.pick(d); model.jobs.markSeen(d.id) }
+                                .contextMenu { Button("Push and Replace Admin Files") { model.push(d, replace: true) } }   // 0229
                         }
                         .background(open ? Theme.surfaceHover : Color.clear)
                         .overlay(Rectangle().stroke(open ? Theme.divider : Color.clear, lineWidth: 1))
