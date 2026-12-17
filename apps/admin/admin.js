@@ -2629,7 +2629,7 @@
     return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
   }
   // a database error "field: message" → { field, text }
-  function fieldError(msg) { var m = /^(name|slug|discogs_id): (.*)$/.exec(msg || ''); return m ? { field: m[1], text: cap(m[2]) + '.' } : null; }
+  function fieldError(msg) { var m = /^(name|slug|discogs_id|parent_id): (.*)$/.exec(msg || ''); return m ? { field: m[1], text: cap(m[2]) + '.' } : null; }
   // Merge: pre-selected = the one with a Discogs ID, then the most records (Figma notes)
   function bestToKeep(rows) {
     return rows.slice().sort(function (a, b) { return (b.discogs_id ? 1 : 0) - (a.discogs_id ? 1 : 0) || b.records - a.records; })[0];
@@ -2868,12 +2868,13 @@
 
     useEffect(function () {
       sb.rpc('admin_attributes').then(function (res) { if (!res.error) setLists(res.data); });
-      if (isNew) { setF({ name: '', slug: '', discogs: '', aliases: [] }); return; }
+      if (isNew) { setF({ name: '', slug: '', discogs: '', aliases: [], parent: [], sublabels: [] }); return; }
       sb.rpc('admin_entity', { p_kind: kind.key, p_id: props.id }).then(function (res) {
         if (res.error) { setError(res.error.message); return; }
         var e = res.data;
         setF({ name: e.name, slug: e.slug, discogs: e.discogs_id ? String(e.discogs_id) : '',
-               aliases: (e.aliases || []).map(function (a) { return { id: null, name: a }; }) });
+               aliases: (e.aliases || []).map(function (a) { return { id: null, name: a }; }),
+               parent: e.parent ? [{ id: e.parent.id, name: e.parent.name }] : [], sublabels: e.sublabels || [] });
         if (kind.links) return;   // genres and tags: RecordChecklist loads the catalog and reports the count
         setCount(e.listing_ids.length);
         if (e.listing_ids.length) {
@@ -2899,7 +2900,8 @@
       if (Object.keys(e).length) { setMessage({ error: true, text: 'Check the highlighted fields.' }); return; }
       setSaving(true); setMessage(null);
       var res = await sb.rpc('admin_save_entity', { p_kind: kind.key, p_id: isNew ? null : props.id,
-        p: { name: f.name, slug: f.slug, discogs_id: f.discogs.trim(), aliases: f.aliases.map(function (a) { return a.name; }) } });
+        p: Object.assign({ name: f.name, slug: f.slug, discogs_id: f.discogs.trim(), aliases: f.aliases.map(function (a) { return a.name; }) },
+          kind.key === 'label' ? { parent_id: f.parent.length ? f.parent[0].id : null } : {}) });
       setSaving(false);
       if (res.error) {
         var fe2 = fieldError(res.error.message);
@@ -2908,7 +2910,7 @@
         return;
       }
       if (isNew) { location.hash = '#attributes/' + kind.key + '/' + res.data; return; }
-      setMessage({ error: false, text: 'Saved.' + (kind.key === 'genre' || kind.key === 'tag' ? ' The shop updates in about 2 minutes.' : '') });
+      setMessage({ error: false, text: 'Saved.' + (kind.key === 'genre' || kind.key === 'tag' || kind.key === 'label' ? ' The shop updates in about 2 minutes.' : '') });
     }
     async function doDelete() {
       setSaving(true);
@@ -2937,6 +2939,18 @@
     var options = lists ? (lists[kind.list] || []).filter(function (x) { return x.id !== props.id; })
       .map(function (x) { return { id: x.id, name: x.name, aliases: x.aliases || [] }; }) : null;
     var title = isNew ? 'New ' + kind.one : (f.name.trim() || cap(kind.one));
+    // label families (decision 0238): the parent can be any label but this one and its sublabels (no loops)
+    var parentOptions = null;
+    if (kind.key === 'label' && lists) {
+      var all = lists.labels || [], below = {};
+      below[props.id] = true;
+      for (var grew = true; grew;) {
+        grew = false;
+        all.forEach(function (x) { if (x.parent_id && below[x.parent_id] && !below[x.id]) { below[x.id] = true; grew = true; } });
+      }
+      parentOptions = all.filter(function (x) { return !below[x.id]; })
+        .map(function (x) { return { id: x.id, name: x.name, aliases: x.aliases || [] }; });
+    }
 
     var main = h('div', { className: 'admin-main' },
       h('h1', { className: 'label-extra-large' }, title),
@@ -2953,7 +2967,18 @@
             value: f.discogs, error: errors.discogs_id, onChange: function (e) { set({ discogs: e.target.value }); } }) : null,
           h(Z.Input, { className: 'span-4', id: 'slug', label: 'Slug', value: f.slug, error: errors.slug,
             onChange: function (e) { slugTouched.current = true; set({ slug: e.target.value }); },
-            supportText: f.slug ? 'Page address: /' + kind.list + '/' + f.slug : 'Made from the name on save.' }))),
+            supportText: f.slug ? 'Page address: /' + kind.list + '/' + f.slug : 'Made from the name on save.' })),
+        kind.key === 'label' ? h('div', { className: 'admin-row' },
+          h(Z.EntityField, { className: 'span-8', id: 'parent', label: 'Parent label', optional: true, multiple: false, allowCreate: false,
+            placeholder: 'Search labels', options: parentOptions, value: f.parent, error: errors.parent_id,
+            onChange: function (chips) { set({ parent: chips.filter(function (c) { return c.id; }) }); },
+            supportText: 'As on Discogs. In the shop, a label link also shows its parent and the other sublabels.' })) : null,
+        kind.key === 'label' && f.sublabels.length ? h('div', { className: 'admin-row' },
+          h('div', { className: 'span-8' },
+            h('h2', { id: 'sublabels-title', className: 'label-medium' }, 'Sublabels ' + f.sublabels.length),
+            h('ul', { className: 'admin-links body-small', 'aria-labelledby': 'sublabels-title' }, f.sublabels.map(function (x) {
+              return h('li', { key: x.id }, h('a', { href: '#attributes/label/' + x.id }, x.name));
+            })))) : null),
       isNew || kind.links ? null : h(Z.Divider),
       isNew || kind.links ? null : h('section', { className: 'admin-section', 'aria-labelledby': 'records-title' },
         h('h2', { id: 'records-title', className: 'label-medium' }, 'Records ' + n),   // Figma: one text "Records 2"

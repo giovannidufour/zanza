@@ -26,7 +26,8 @@ const FACETS = [
 // Values are entity slugs (label / artist), so a misspelt credit still matches; `refs` give the names.
 const HIDDEN_FACETS = [
   { key: 'artist', label: 'Artist', refs: (p) => artistRefs(p.release) },
-  { key: 'label', label: 'Label', refs: (p) => [labelRef(p.release)].filter(Boolean) }
+  // a label matches its whole family (decision 0238): ?label=xterminator also finds Exterminator and its other sublabels
+  { key: 'label', label: 'Label', refs: (p) => { const l = labelRef(p.release); return l ? [l, ...(l.family || [])] : []; } }
 ].map((f) => Object.assign(f, { values: (p) => f.refs(p).map((r) => r.slug) }));
 // slug → name of each hidden facet on the page (chip text)
 function hiddenFacetsOf(products) {
