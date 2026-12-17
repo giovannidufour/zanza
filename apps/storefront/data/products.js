@@ -71,7 +71,7 @@ function titleLinksOf(row, artists) {
   });
 }
 
-function toProduct(row, mediaUrl, artists = []) {
+function toProduct(row, mediaUrl, artists = [], families = {}) {
   const r = row.release;
   const lines = (r.lines || []).slice().sort((a, b) => a.position - b.position);
   const photos = row.photo_keys.map(mediaUrl);
@@ -105,7 +105,8 @@ function toProduct(row, mediaUrl, artists = []) {
           .filter((a) => a.artist).map((a) => ({ slug: a.artist.slug, name: a.artist.name, join: a.join_text }))
       })),
       label: r.label,
-      label_ref: r.label_entity ? { slug: r.label_entity.slug, name: r.label_entity.name } : null,   // the label entity
+      label_ref: r.label_entity ? { slug: r.label_entity.slug, name: r.label_entity.name,   // the label entity
+        family: families[r.label_entity.slug] || [] } : null,   // its parent and sublabels (decision 0238)
       pre_release: !!r.pre_release,
       cat_no: r.cat_no,
       year: r.year,
@@ -178,7 +179,40 @@ async function fromSupabase(env, site, fetchImpl = fetch) {
     if (!ar.ok) throw new Error(`Supabase artists: ${ar.status} ${await ar.text()}`);
     artists = await ar.json();
   }
-  return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists));
+  const families = await labelFamilies(env, fetchImpl);
+  return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists, families));
+}
+
+// label families (migration 0053, decision 0238): slug → the other labels of its family [{ slug, name }], i.e. every
+// label under the same top label (the top one included). The PLP's ?label= then matches the whole family. A database
+// before 0053 has no parent_id (PostgREST answers 400): no families.
+async function labelFamilies(env, fetchImpl = fetch) {
+  const res = await fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/labels?select=id,slug,name,parent_id`, {
+    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' }
+  });
+  if (res.status === 400) return {};
+  if (!res.ok) throw new Error(`Supabase labels: ${res.status} ${await res.text()}`);
+  return familiesOf(await res.json());
+}
+function familiesOf(labels) {
+  const byId = new Map(labels.map((b) => [b.id, b]));
+  const rootOf = (b) => {
+    const seen = new Set();
+    while (b.parent_id && byId.has(b.parent_id) && !seen.has(b.id)) { seen.add(b.id); b = byId.get(b.parent_id); }
+    return b.id;
+  };
+  const groups = new Map();
+  for (const b of labels) {
+    const root = rootOf(b);
+    if (!groups.has(root)) groups.set(root, []);
+    groups.get(root).push(b);
+  }
+  const out = {};
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const b of group) out[b.slug] = group.filter((x) => x !== b).map((x) => ({ slug: x.slug, name: x.name }));
+  }
+  return out;
 }
 
 // shop-wide switches (migration 0023, decision 0102; migration 0025, decision 0106): shop_settings in the database is
@@ -288,4 +322,4 @@ async function loadProducts(site, { source } = {}) {
   return { products, source: useDb ? 'supabase' : 'json' };
 }
 
-module.exports = { loadProducts, loadCollections, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase };
+module.exports = { loadProducts, loadCollections, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };
