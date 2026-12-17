@@ -1717,7 +1717,7 @@
       mobile ? shopBtn : panelButtons.length ? h(Z.ActionPanel, null, panelButtons) : null,
       mobile ? null : note,
       isNew || personal ? null : statusPanel(),
-      personal ? h('p', { className: 'body-small' }, 'Only you see this record: it is never in the shop. Move it to the Bargain crate from the Personal collection list.') : shopPreview());
+      personal ? h('p', { className: 'body-small' }, 'Only you see this record: it is never in the shop. Copy it to the shop, or move it to the shop or the Bargain crate, from the Personal collection list.') : shopPreview());
 
     function shopPreview() {
       var title = previewName(f), tags = previewTags(f);
@@ -1879,7 +1879,7 @@
   function pickedCount(picked) { return Object.keys(picked).reduce(function (n, k) { return n + picked[k].length; }, 0); }
   var BULK = [['publish', 'Publish'], ['unpublish', 'Unpublish'], ['archive', 'Archive'], ['personal', 'Move to Personal collection'], ['delete', 'Delete']];
   var UNDO = { publish: 'unpublish', unpublish: 'publish', archive: 'restore' };
-  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate', sale: 'moved to the shop', personal: 'moved to the Personal collection' };
+  var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate', sale: 'moved to the shop', copy: 'copied to the shop', personal: 'moved to the Personal collection' };
   var purgeAsked = false;
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   // a live Stripe checkout holds the copy (reserved with an expiry; a manual hold has none)
@@ -1905,6 +1905,10 @@
     sale:      { ok: function (r) { return r.eff === 'draft'; },
                  one: 'moves to the shop as a draft: give it a price, then publish it from Drafts.',
                  many: 'move to the shop as drafts: give them a price, then publish them from Drafts.' },
+    // decision 0239: a shop draft made from a personal record, which stays in the Personal collection
+    copy:      { ok: function () { return true; },
+                 one: 'stays in the Personal collection. A new shop draft gets its photos, Full photos, samples, videos and Paid: give it a price, then publish it from Drafts.',
+                 many: 'stay in the Personal collection. New shop drafts get their photos, Full photos, samples, videos and Paid: give them a price, then publish them from Drafts.' },
     personal:  { ok: function (r) { return r.eff === 'draft'; },
                  one: 'moves to the Personal collection: never for sale, its price stays saved.',
                  many: 'move to the Personal collection: never for sale, their prices stay saved.' }
@@ -1915,7 +1919,7 @@
 
   /* decision 0221: Personal collection = the Listings page on section 'personal' (records Gio keeps, never for sale):
      no status tabs, no shop order, no price; bulk actions Move to Bargain crate and Delete */
-  var PERSONAL_BULK = [['sale', 'Move to Shop'], ['bargain', 'Move to Bargain crate'], ['delete', 'Delete']];
+  var PERSONAL_BULK = [['copy', 'Copy to Shop'], ['sale', 'Move to Shop'], ['bargain', 'Move to Bargain crate'], ['delete', 'Delete']];
   function Listings(props) {
     var mobile = useIsMobile();
     var personal = !!props.personal, bulkActions = personal ? PERSONAL_BULK : BULK;
@@ -2059,9 +2063,64 @@
       var undoTo = back || (to === 'personal' ? 'sale' : 'personal');
       toast(isUndo ? 'Undone: ' + text : text, isUndo || !moved.length ? null : function () { moveSection(moved, undoTo, true); });
     }
+    // decision 0239: Personal collection → Copy to Shop. Each record gets a new shop draft (new SKU, section sale) with
+    // the same media, which stay where they are in storage (a key in use by any listing or sample is never purged):
+    // photos and Full photos (same keys), samples (same release when it has a Discogs id, 0024; else the same audio keys
+    // on a release of its own), videos (video_jobs rows copied onto the draft), Paid and title links. Undo deletes the drafts.
+    async function copyToShop(ok) {
+      setBusy(true);
+      var made = [], failed = [];
+      for (var i = 0; i < ok.length; i++) {
+        try { made.push(await copyOne(ok[i].id)); }
+        catch (e) { failed.push('“' + nameOf(ok[i]) + '”: ' + e.message); }
+      }
+      setBusy(false);
+      setConfirm(null);
+      setSelected([]);
+      await load();
+      if (failed.length) setMessage({ error: true, text: 'Not copied: ' + failed.join(' · ') });
+      else setMessage(null);
+      if (!made.length) return;
+      var text = (made.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === made[0].from; })[0] || {}) + '” copied to the shop · SKU ' + made[0].sku
+        : plural(made.length, 'record') + ' copied to the shop') + ', in Drafts.';
+      toast(text, function () {
+        sb.rpc('admin_delete_listings', { p_ids: made.map(function (m) { return m.id; }) }).then(function (res) {
+          toast(res.error ? 'Copies not removed: ' + res.error.message : 'Undone: the shop drafts are removed.');
+          load();
+        });
+      });
+    }
+    async function copyOne(id) {
+      var got = await sb.from('listings').select(LISTING_FULL).eq('id', id).single();
+      if (got.error) throw new Error(got.error.message);
+      var row = got.data, f = formFromRow(row);
+      Object.assign(f, { listingId: null, sku: null, slug: null, status: 'draft', section: 'sale', bargain: false, priceMode: 'fixed' });
+      var payload = payloadOf(f, 'draft');
+      // a Discogs release is shared by its copies (0024): sending no samples keeps the release's own
+      if (payload.release.discogs_release_id) payload.samples = [];
+      var res = await sb.rpc('admin_save_listing', { payload: payload });
+      if (res.error) throw new Error(res.error.message);
+      var d = res.data, problems = [];
+      var up = await sb.from('listings').update({ original_keys: row.original_keys || [], custom_title_links: row.custom_title_links || null, bargain: false })
+        .eq('id', d.listing_id);
+      if (up.error) problems.push('Full photos: ' + up.error.message);
+      if (row.cost && row.cost.paid_cents !== null && row.cost.paid_cents !== undefined) {
+        var pc = await sb.from('listing_costs').upsert({ listing_id: d.listing_id, paid_cents: row.cost.paid_cents, updated_at: new Date().toISOString() });
+        if (pc.error) problems.push('Paid: ' + pc.error.message);
+      }
+      var jobs = await sb.from('video_jobs').select('audio_keys,image_keys,name,status,video_key').eq('listing_id', id).eq('status', 'done');
+      if (jobs.error) problems.push('Videos: ' + jobs.error.message);
+      else if (jobs.data.length) {
+        var vj = await sb.from('video_jobs').insert(jobs.data.map(function (j) { return Object.assign({}, j, { listing_id: d.listing_id }); }));
+        if (vj.error) problems.push('Videos: ' + vj.error.message);
+      }
+      if (problems.length) toast('SKU ' + d.sku + ' made, but not copied: ' + problems.join(' · '));
+      return { id: d.listing_id, sku: d.sku, from: id };
+    }
     function confirmed() {
       var c = confirm;
       if (c.action === 'delete') { doDelete(c.ok); return; }
+      if (c.action === 'copy') { copyToShop(c.ok); return; }
       if (c.action === 'bargain' || c.action === 'sale' || c.action === 'personal') {
         // Undo of a shop draft that was in the Bargain crate puts it back there
         var wasBargain = c.action === 'personal' && c.ok.every(function (r) { return r.bargain; });
@@ -2149,8 +2208,8 @@
           : ' from ' + (rest === 1 ? 'its' : 'their') + ' status') + ' and stays as it is.';
       if (rest > 1) restText = restText.replace(' stays as it is.', ' stay as they are.');
       dialog = h(Z.Dialog, { open: true, busy: busy,
-        title: MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) + ' to ' + MOVE_TO[confirm.action] + '?' : verb + ' ' + plural(n, noun) + '?',
-        confirmLabel: MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) : verb + ' ' + plural(n, noun),
+        title: confirm.action === 'copy' ? 'Copy ' + plural(n, noun) + ' to the shop?' : MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) + ' to ' + MOVE_TO[confirm.action] + '?' : verb + ' ' + plural(n, noun) + '?',
+        confirmLabel: confirm.action === 'copy' ? 'Copy ' + plural(n, noun) : MOVE_TO[confirm.action] ? 'Move ' + plural(n, noun) : verb + ' ' + plural(n, noun),
         onCancel: function () { setConfirm(null); }, onConfirm: confirmed },
         h('p', null, list + ' ' + what + restText));
     } else dialog = h(Z.Dialog, { open: false, title: '', confirmLabel: '', onCancel: function () {}, onConfirm: function () {} }, '');
@@ -2304,11 +2363,13 @@
       emptyMessage: failed ? 'Could not load the listings.' : undefined });
   }
 
+  var LISTING_FULL = '*,release:releases(*,label_entity:labels(id,name),genre_rows:release_genres(position,genre:genres(id,name)),tag_rows:release_tags(position,tag:tags(id,name)),lines:release_lines(*,credits:release_line_artists(position,artist:artists(id,name))),samples(*)),cost:listing_costs(paid_cents)';
+
   function EditLoader(props) {
     var st = useState(null), initial = st[0], setInitial = st[1];
     var er = useState(null), error = er[0], setError = er[1];
     useEffect(function () {
-      sb.from('listings').select('*,release:releases(*,label_entity:labels(id,name),genre_rows:release_genres(position,genre:genres(id,name)),tag_rows:release_tags(position,tag:tags(id,name)),lines:release_lines(*,credits:release_line_artists(position,artist:artists(id,name))),samples(*)),cost:listing_costs(paid_cents)').eq('id', props.id).single()
+      sb.from('listings').select(LISTING_FULL).eq('id', props.id).single()
         .then(function (res) { if (res.error) setError(res.error.message); else setInitial(formFromRow(res.data)); });
     }, [props.id]);
     if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not open this listing: ' + error);
