@@ -11,4 +11,4 @@
 
 **Where.** `supabase/migrations/20261217000000_label_parents.sql`, `apps/admin/admin.js` (`AttributeForm`), `apps/storefront/data/products.js` (`labelFamilies`, `familiesOf`, `label_ref.family`), `apps/storefront/pages/plp.js` (`HIDDEN_FACETS`).
 
-**Not yet.** Filling the parent from Discogs (`/labels/{id}` → `parent_label`) needs an Edge Function change; Figma Attributes › label edit gets the two new rows.
+**Not yet.** Filling the parent from Discogs (`/labels/{id}` → `parent_label`) needs an Edge Function change. Figma: Attributes page → frame "Label - desktop · edit (parent label, sublabels)" (2718:1382).
