@@ -331,6 +331,7 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__add { display: flex; gap: 8px; align-items: end; }
 .admin-play__add > :first-child { flex: 1 1 auto; min-width: 0; }
 .admin-play__skip { align-self: center; }
+.admin-play__skips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .admin-play__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .admin-play__pair:focus, .admin-play h1:focus { outline: none; }   /* programmatic focus target (decision 0043) */
 .admin-play__word { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
