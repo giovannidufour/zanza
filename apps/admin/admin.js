@@ -4146,7 +4146,8 @@
      phone, to settle the shop's taxonomy before genres and tags are cleaned up. Four games:
      · Which shelf: one style per record · Which decade: the records with no year · Your picks: Gio's own flags
      · Same or different: pairs of look-alike genre / tag words.
-     A card = the label photos (the record's first two photos), its clips (the 128 kbps copies, one <audio>), what the
+     A card = the label photos (the record's first two photos), its Discogs link, its clips (the 128 kbps copies, in the
+     shop's Player docked at the bottom, decision 0242), what the
      record says today, and the answers. An answer is saved at once in public.play_answers and changes NOTHING in the
      shop; "Undo" takes the last one back. The vocabulary (styles, picks, pairs) is packages/taxonomy, a proposal.
      Records = releases: copies of the same release are one card (genres and years live on the release).
@@ -4169,7 +4170,7 @@
   function loadPlay() {
     return Promise.all([
       sb.from('listings').select('id,sku,slug,status,section,custom_title,photo_keys,original_keys,sort_order,created_at,release_id,' +
-        'release:releases(year,year_precision,format,country,genres,label_entity:labels(name),tag_rows:release_tags(tag:tags(name)),' +
+        'release:releases(year,year_precision,format,country,genres,discogs_release_id,label_entity:labels(name),tag_rows:release_tags(tag:tags(name)),' +
         'lines:release_lines(position,artist,title),samples(id,title,track_position,audio_key,sort))')
         .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
       sb.from('play_answers').select('game,subject,answer')]);
@@ -4188,7 +4189,8 @@
       var photos = (row.photo_keys || []).length ? row.photo_keys : (row.original_keys || []);
       return { id: id, name: nameOf(row), genres: r.genres || [],
         tags: (r.tag_rows || []).map(function (t) { return t.tag && t.tag.name; }).filter(Boolean),
-        year: r.year, meta: [r.label_entity && r.label_entity.name, yearText(r.year, r.year_precision) || 'No year', r.format, r.country].filter(Boolean).join(' · '),
+        year: r.year, discogs: r.discogs_release_id ? 'https://www.discogs.com/release/' + r.discogs_release_id : null,
+        meta: [r.label_entity && r.label_entity.name, yearText(r.year, r.year_precision) || 'No year', r.format, r.country].filter(Boolean).join(' · '),
         photos: photos.slice(0, 2).map(mediaUrl).filter(Boolean),
         samples: (r.samples || []).slice().sort(function (a, b) { return a.sort - b.sort || String(a.track_position).localeCompare(String(b.track_position)); }) };
     });
@@ -4231,8 +4233,26 @@
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
     var ds = useState(null), draft = ds[0], setDraft = ds[1];   // Your picks: the flags ticked on the card · Quiz: { a, order, styles }
     var ns = useState(''), newStyle = ns[0], setNewStyle = ns[1];
+    var es = useState(null), editing = es[0], setEditing = es[1];   // Quiz: { q, o } = the question open in the Drawer (decision 0243)
     var pl = useState(null), playing = pl[0], setPlaying = pl[1];   // sample id
-    var audioRef = useRef(null), carry = useRef(false), headRef = useRef(null);
+    // the shop's Player docked at the bottom, as in Edit listing (decision 0242): opens on the first play of a card,
+    // its native audio element is the one that plays
+    var op = useState(null), openId = op[0], setOpenId = op[1];   // sample id in the player
+    var audioRef = useRef(null), openRef = useRef(null), playerRef = useRef(null), carry = useRef(false), headRef = useRef(null);
+    openRef.current = openId;
+    var bindAudio = useRef(function (el) {   // the clip buttons follow the audio element, also when it is paused from its own controls
+      audioRef.current = el;
+      if (!el) return;
+      el.onplay = function () { setPlaying(openRef.current); };
+      el.onpause = el.onended = function () { setPlaying(null); };
+    }).current;
+    useEffect(function () {   // while it is open, the page keeps clear of it
+      var root = document.documentElement;
+      if (!openId || !playerRef.current) { root.style.removeProperty('--admin-player-height'); document.body.removeAttribute('data-player-open'); return; }
+      root.style.setProperty('--admin-player-height', playerRef.current.offsetHeight + 'px');
+      document.body.setAttribute('data-player-open', '');
+    }, [openId]);
+    useEffect(function () { return function () { document.documentElement.style.removeProperty('--admin-player-height'); document.body.removeAttribute('data-player-open'); }; }, []);
     var game = props.game && PLAY_GAMES.some(function (g) { return g[0] === props.game; }) ? props.game : null;
 
     useEffect(function () {
@@ -4251,20 +4271,23 @@
     var current = round && round.i < round.queue.length ? round.queue[round.i] : null;
     var record = current && round.game !== 'pairs' ? data.records.filter(function (r) { return r.id === current; })[0] : null;
     useEffect(function () {   // a new card: its first clip goes on by itself only if one was playing at the answer
-      var a = audioRef.current;
-      setPlaying(null);
-      if (a) { a.pause(); a.removeAttribute('src'); }
-      if (record && carry.current && record.samples.length) toggleSample(record.samples[0]);
+      var go = record && carry.current && record.samples.length;
       carry.current = false;
+      if (go) toggleSample(record.samples[0]); else closePlayer();
       if (headRef.current && round && round.log.length) headRef.current.focus();   // keyboard and screen reader follow the new card
     }, [current]);
     function toggleSample(s) {
-      var a = audioRef.current, url = mediaUrl(s.audio_key);
+      var a = audioRef.current, url = s && mediaUrl(s.audio_key);
       if (!a || !url) return;
-      if (playing === s.id && !a.paused) { a.pause(); return; }
+      if (openId === s.id && !a.paused) { a.pause(); return; }
       if (a.getAttribute('src') !== url) a.src = url;
-      setPlaying(s.id);
-      a.play().catch(function () { setPlaying(null); });
+      openRef.current = s.id; setOpenId(s.id);
+      a.play().catch(function () {});
+    }
+    function closePlayer() {
+      var a = audioRef.current;
+      openRef.current = null; setOpenId(null); setPlaying(null);
+      if (a) { a.pause(); if (a.getAttribute('src')) { a.removeAttribute('src'); a.load(); } }
     }
     function setAnswer(subject, answer) {   // local copy of the table; answer null = no row
       setData(function (cur) {
@@ -4324,6 +4347,8 @@
     }
 
     var title = PLAY_GAMES.filter(function (g) { return g[0] === round.game; })[0][1];
+    // the Player as in the shop and in Edit listing: label photo, clip title, record, previous / next through its clips
+    var queue = record ? record.samples : [], cur = openId ? queue.filter(function (x) { return x.id === openId; })[0] : null, at = cur ? queue.indexOf(cur) : -1;
     var last = round.log[round.log.length - 1];
     var lastLine = last ? h('p', { className: 'admin-play__last body-small', role: 'status' },
       h('span', null, 'Last: ' + last.label + (last.note ? '. ' + last.note : '')),
@@ -4358,7 +4383,7 @@
     }
 
     // ── a card ──
-    var body, question, answers, more = null;
+    var body, question, answers, more = null, tool = null;
     function choice(label, onClick, extra) { return h(Z.Button, Object.assign({ key: label, size: 'large', hierarchy: 'secondary', disabled: busy, onClick: onClick }, extra), label); }
     if (round.game === 'pairs') {
       var pair = TX.pairs().filter(function (p) { return p.id === current; })[0];
@@ -4381,6 +4406,7 @@
         })) : null,
         h('h1', { className: 'label-large', tabIndex: -1, ref: headRef }, record.name),
         h('p', { className: 'body-small admin-play__moderate' }, record.meta),
+        record.discogs ? h(Z.DiscogsLink, { href: record.discogs }) : h('p', { className: 'body-small admin-play__moderate' }, 'No Discogs release on this record.'),
         words.length ? h(Z.TagGroup, { 'aria-label': 'On the record now' }, words.map(function (w, i) { return h(Z.Tag, { key: w + i }, w); }))
           : h('p', { className: 'body-small admin-play__moderate' }, 'No genre or tag on this record.'),
         record.samples.length ? h('div', { className: 'admin-play__clips' }, record.samples.map(function (s, i) {
@@ -4401,9 +4427,33 @@
           answers = QZ.options(step, full).map(function (o) {
             return h(Z.Button, { key: o.id, size: 'large', hierarchy: 'secondary', disabled: busy, onClick: function () {
               var a = Object.assign({}, qd.a); a[step.id] = o.id;
-              setDraft({ a: a, order: qd.order.concat([step.id]), styles: null });
+              setDraft({ a: a, order: qd.order.concat([step.id]), styles: null }); setNewStyle('');
             } }, o.hint ? h('span', { className: 'admin-play__option' }, o.label, h('span', { className: 'body-small' }, o.hint)) : o.label);
           });
+          tool = h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { setEditing({ q: step.id, o: null }); } }, 'Edit answers');
+          // none fits: a new answer to this question, kept in the cascade (decision 0242); its rules come later, in Edit the quiz
+          more = h('form', { className: 'admin-play__add', onSubmit: function (e) {
+            e.preventDefault();
+            var made = QZ.addOption(def, step.id, newStyle);
+            if (!made.id || busy) return;
+            function go() {
+              var a = Object.assign({}, qd.a); a[step.id] = made.id;
+              setDraft({ a: a, order: qd.order.concat([step.id]), styles: null }); setNewStyle('');
+            }
+            if (made.def === def) { go(); return; }
+            setBusy(true); setError(null);
+            sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: QUIZ_ROW, answer: made.def, updated_at: new Date().toISOString() }).then(function (res) {
+              setBusy(false);
+              if (res.error) { setError('Not added: ' + playError(res.error.message)); return; }
+              setData(function (cur) {
+                var all = Object.assign({}, cur.answers), row = {}; row[QUIZ_ROW] = made.def; all[QUIZ_DEF] = row;
+                return Object.assign({}, cur, { answers: all });
+              });
+              go();
+            });
+          } },
+            h(Z.Input, { 'aria-label': 'Another answer', placeholder: 'Another answer', value: newStyle, onChange: function (e) { setNewStyle(e.target.value); } }),
+            h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: busy || !newStyle.trim() }, 'Add and use it'));
         } else {
           var sug = QZ.derive(def, full), chosen = qd.styles || sug.styles;
           body = h(React.Fragment, null, body, trail,
@@ -4459,14 +4509,35 @@
         h('p', { className: 'label-small admin-play__step' }, title + ' · ' + (round.i + 1) + ' of ' + round.queue.length)),
       h(Z.ProgressBar, { value: round.i / round.queue.length * 100, 'aria-label': 'Round progress' }),
       body,
-      h('audio', { ref: audioRef, preload: 'none', onPause: function () { setPlaying(null); }, onEnded: function () { setPlaying(null); } }),
       h(Z.Divider),
       error ? h(Z.Alert, null, error) : null,
       lastLine,
-      h('p', { className: 'label-medium', id: 'play-question' }, question),
+      h('div', { className: 'admin-play__ask' }, h('p', { className: 'label-medium', id: 'play-question' }, question), tool),
       h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'play-question' }, answers),
       more,
-      h(Z.Button, { className: 'admin-play__skip', hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'));
+      h(Z.Button, { className: 'admin-play__skip', hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'),
+      // the answers of the question in hand, changed without leaving the card (decision 0243): the cascade editor of 0241 in a Drawer
+      editing ? h(Z.Drawer, { title: 'Edit the answers', onClose: function () { setEditing(null); } },
+        h(PlayCascade, { q: editing.q, o: editing.o, embedded: { root: editing.q,
+          go: function (q, o) { setEditing({ q: q, o: o }); },
+          onDef: function (next, moved) {
+            setData(function (cur) {
+              var all = Object.assign({}, cur.answers), row = {}; row[QUIZ_ROW] = next; all[QUIZ_DEF] = row;
+              if (moved) all.quiz = Object.assign({}, all.quiz, moved);
+              return Object.assign({}, cur, { answers: all });
+            });
+          } } })) : null,
+      h('div', { className: 'admin-player', ref: playerRef, 'data-open': cur ? '' : undefined, 'aria-hidden': cur ? undefined : 'true' },
+        h(Z.Player, {
+          image: record && record.photos[0] ? { src: IMG.smallest(record.photos[0], 96) } : undefined,
+          sampleTitle: cur ? cur.title || 'Side ' + (cur.track_position || at + 1) : '',
+          productName: record ? record.name : '',
+          index: Math.max(at + 1, 1), total: queue.length, playing: !!cur && playing === cur.id, audioRef: bindAudio,
+          onPrevious: function () { toggleSample(queue[at - 1]); },
+          onNext: function () { toggleSample(queue[at + 1]); },
+          onTogglePlay: function () { if (cur) toggleSample(cur); },
+          onClose: closePlayer
+        })));
   }
 
   // what the Quiz answers say a style is (the games page): per style, the commonest combinations heard
@@ -4486,7 +4557,7 @@
      #play/cascade = the questions · /<question> = its text, when to skip it, its answers · /<question>/<answer> = the
      answer, what it says about each style (a tap goes nothing → leans → strongly → rules out), what it adds, when to
      offer it, and "Merge into" another answer of the same question. Every change is saved at once (one row). */
-  function PlayCascade(props) {
+  function PlayCascade(props) {   // props.embedded = { root, go(q, o), onDef(def, moved) }: see the Drawer in Play
     var st = useState(null), state = st[0], setState = st[1];   // { def, quiz: { subject: answer }, styles }
     var er = useState(null), error = er[0], setError = er[1];
     var ss = useState(''), status = ss[0], setStatus = ss[1];
@@ -4494,6 +4565,17 @@
     var mg = useState(''), mergeInto = mg[0], setMergeInto = mg[1];
     var ad = useState(null), addsDraft = ad[0], setAddsDraft = ad[1];   // { key, text }: "Also adds" while it is typed
     var timer = useRef(null), latest = useRef(null);
+    // embedded = inside the Drawer of a quiz card (decision 0243): one question and its answers, no route changes
+    var emb = props.embedded || null, H = emb ? 'h3' : 'h1';
+    function to(qid, oid) { if (emb) emb.go(qid || emb.root, oid || null); else location.hash = '#play/cascade' + (qid ? '/' + qid : '') + (oid ? '/' + oid : ''); }
+    function told(def, moved) { if (emb && emb.onDef) emb.onDef(def, moved || null); }
+    function follow(e) {   // embedded: the editor's own links (#play/cascade/…) move inside the drawer
+      var link = e.target.closest ? e.target.closest('a[href^="#play/cascade"]') : null;
+      if (!link) return;
+      e.preventDefault();
+      var parts = link.getAttribute('href').split('/'); to(parts[2], parts[3]);
+    }
+    function shell() { return h.apply(null, ['div', { className: 'admin-section admin-play', onClick: emb ? follow : undefined }].concat(Array.prototype.slice.call(arguments))); }
     useEffect(function () {
       sb.from('play_answers').select('game,subject,answer').in('game', ['quiz', QUIZ_DEF, 'shelf']).then(function (res) {
         if (res.error) { setError(res.error.message); return; }
@@ -4516,12 +4598,12 @@
       var def = JSON.parse(JSON.stringify(state.def));
       fn(def);
       setState(Object.assign({}, state, { def: def }));
-      latest.current = def; setStatus('Saving…');
+      latest.current = def; setStatus('Saving…'); told(def);
       if (timer.current) clearTimeout(timer.current);
       if (now) flush(); else timer.current = setTimeout(flush, 600);
       return def;
     }
-    if (error && !state) return h('div', { className: 'admin-section' }, h('h1', { className: 'label-extra-large' }, 'Edit the quiz'), h(Z.Alert, null, error));
+    if (error && !state) return h('div', { className: 'admin-section' }, h(H, { className: 'label-extra-large' }, 'Edit the quiz'), h(Z.Alert, null, error));
     if (!state) return h('p', { className: 'body-medium' }, 'Loading…');
 
     var def = state.def, qi = -1, oi = -1;
@@ -4550,11 +4632,11 @@
 
     // ── an answer ──
     if (o) {
-      var others = q.opts.filter(function (x) { return x.id !== o.id; });
-      return h('div', { className: 'admin-section admin-play' },
-        h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade/' + q.id }, 'Back'),
+      var others = q.opts.filter(function (x) { return x.id !== o.id; }), subs = QZ.followUps(def, q.id, o.id);
+      return shell(
+        h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade/' + q.id }, emb ? 'All the answers' : 'Back'),
           h('p', { className: 'label-small admin-play__step' }, q.q || 'New question')),
-        h('h1', { className: 'label-extra-large' }, o.label || 'New answer'),
+        h(H, { className: 'label-extra-large' }, o.label || 'New answer'),
         error ? h(Z.Alert, null, error) : null,
         h(Z.Input, { id: 'cascade-answer', label: 'Answer', value: o.label, onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].opts[oi].label = v; }); } }),
         h(Z.Input, { id: 'cascade-hint', label: 'Hint under it', optional: true, value: o.hint || '', onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].opts[oi].hint = v; }); } }),
@@ -4569,6 +4651,17 @@
         h(Z.Input, { id: 'cascade-adds', label: 'Also adds', optional: true, supportText: 'A sound or a form, comma separated. For example Digi.', value: addsDraft && addsDraft.key === q.id + '/' + o.id ? addsDraft.text : (o.adds || []).join(', '),
           onChange: function (e) { var v = e.target.value; setAddsDraft({ key: q.id + '/' + o.id, text: v }); change(function (d) { var t = d.questions[qi].opts[oi]; t.adds = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean); }); } }),
         condition('cascade-only', 'Offer it only when', o.only, function (c) { change(function (d) { d.questions[qi].opts[oi].only = c; }, true); }),
+        // follow-up questions (decision 0244): asked only after this answer, for its subtypes
+        h('h2', { className: 'label-medium' }, 'Follow-up questions'),
+        h('p', { className: 'body-small admin-play__moderate' }, 'Asked only after this answer: use them for its subtypes. They go when the answer is removed.'),
+        subs.length ? h('ul', { className: 'admin-rows' }, subs.map(function (x) {
+          return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: plural(x.opts.length, 'answer') });
+        })) : null,
+        h('div', { className: 'admin-play__tools' },
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            var id; change(function (d) { var made = QZ.addFollowUp(d, q.id, o.id); d.n = made.def.n; d.questions = made.def.questions; id = made.id; }, true);
+            to(id);
+          } }, 'Add a follow-up question')),
         h(Z.Divider),
         others.length ? h('form', { className: 'admin-play__add', onSubmit: function (e) {
           e.preventDefault();
@@ -4578,8 +4671,9 @@
           rows.push({ game: QUIZ_DEF, subject: QUIZ_ROW, answer: next, updated_at: new Date().toISOString() });
           sb.from('play_answers').upsert(rows).then(function (res) {
             if (res.error) { setError('Not merged: ' + playError(res.error.message)); return; }
+            told(next, moved); setState(Object.assign({}, state, { def: next, quiz: Object.assign({}, state.quiz, moved) }));
             toast('Merged into ' + QZ.label(next, q.id, into) + (rows.length > 1 ? ': ' + plural(rows.length - 1, 'record') + ' moved' : ''));
-            location.hash = '#play/cascade/' + q.id;
+            to(q.id);
           });
         } },
           h(Z.Input, { variant: 'select', id: 'cascade-merge', label: 'Merge into', supportText: 'The rules add up and the records answered with this one move over.', value: mergeInto || others[0].id, onChange: function (e) { setMergeInto(e.target.value); } },
@@ -4588,20 +4682,32 @@
         h('div', { className: 'admin-play__tools' },
           h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: oi === 0, onClick: function () { change(function (d) { move(d.questions[qi].opts, oi, -1); }, true); } }, 'Move up'),
           h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: oi === q.opts.length - 1, onClick: function () { change(function (d) { move(d.questions[qi].opts, oi, 1); }, true); } }, 'Move down'),
-          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { change(function (d) { d.questions[qi].opts.splice(oi, 1); }, true); location.hash = '#play/cascade/' + q.id; } }, 'Remove answer')),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            change(function (d) {
+              d.questions[qi].opts.splice(oi, 1);
+              d.questions = d.questions.filter(function (x) {   // its follow-up questions go with it
+                if (!x.when || x.when.q !== q.id || x.when.in.indexOf(o.id) === -1) return true;
+                x.when.in = x.when.in.filter(function (id) { return id !== o.id; });
+                return x.when.in.length > 0;
+              });
+            }, true); to(q.id);
+          } }, 'Remove answer')),
         saved);
     }
 
     // ── a question ──
     if (q) {
-      return h('div', { className: 'admin-section admin-play' },
-        h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade' }, 'Back'),
+      var parent = q.when && q.when.in && q.when.in.length ? QZ.question(def, q.when.q) : null;
+      var parentHref = parent ? '#play/cascade/' + parent.id + '/' + q.when.in[0] : '#play/cascade';
+      return shell(
+        emb && !parent ? null : h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: emb ? parentHref : '#play/cascade' }, 'Back'),
           h('p', { className: 'label-small admin-play__step' }, 'Question ' + (qi + 1) + ' of ' + def.questions.length)),
-        h('h1', { className: 'label-extra-large' }, q.q || 'New question'),
+        h(H, { className: 'label-extra-large' }, q.q || 'New question'),
         error ? h(Z.Alert, null, error) : null,
         h(Z.Input, { id: 'cascade-question', label: 'Question', value: q.q, supportText: q.id === 'decade' ? 'When the record has a year, this one answers itself.' : undefined,
           onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].q = v; }); } }),
-        qi > 0 ? condition('cascade-skip', 'Skip it when', q.skip, function (c) { change(function (d) { d.questions[qi].skip = c; }, true); }) : null,
+        parent ? h('p', { className: 'body-small admin-play__moderate' }, 'Follow-up: asked only after ', h('a', { href: parentHref }, (parent.q || 'New question') + ' → ' + q.when.in.map(function (id) { return QZ.label(def, parent.id, id); }).join(', ')), '.') : null,
+        qi > 0 && !emb ? condition('cascade-skip', 'Skip it when', q.skip, function (c) { change(function (d) { d.questions[qi].skip = c; }, true); }) : null,
         h('h2', { className: 'label-medium' }, 'Answers'),
         q.opts.length ? h('ul', { className: 'admin-rows' }, q.opts.map(function (x) {
           return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + q.id + '/' + x.id, title: x.label || 'New answer', meta: QZ.ruleText(x) || 'Says nothing about the style' });
@@ -4609,27 +4715,30 @@
         h('div', { className: 'admin-play__tools' },
           h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
             var id; change(function (d) { id = uid(d, 'o'); d.questions[qi].opts.push({ id: id, label: '', hint: '', only: null, lean: {}, adds: [] }); }, true);
-            location.hash = '#play/cascade/' + q.id + '/' + id;
+            to(q.id, id);
           } }, 'Add an answer'),
-          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === 0, onClick: function () { change(function (d) { move(d.questions, qi, -1); }, true); } }, 'Move up'),
-          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === def.questions.length - 1, onClick: function () { change(function (d) { move(d.questions, qi, 1); }, true); } }, 'Move down'),
-          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { change(function (d) { d.questions.splice(qi, 1); }, true); location.hash = '#play/cascade'; } }, 'Remove question')),
+          emb ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === 0, onClick: function () { change(function (d) { move(d.questions, qi, -1); }, true); } }, 'Move up'),
+          emb ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === def.questions.length - 1, onClick: function () { change(function (d) { move(d.questions, qi, 1); }, true); } }, 'Move down'),
+          emb && !parent ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            change(function (d) { d.questions = d.questions.filter(function (x) { return x.id !== q.id && !(x.when && x.when.q === q.id); }); }, true);
+            if (parent) to(parent.id, q.when.in[0]); else to();
+          } }, 'Remove question')),
         saved);
     }
 
     // ── the questions ──
     return h('div', { className: 'admin-section admin-play' },
       h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Back')),
-      h('h1', { className: 'label-extra-large' }, 'Edit the quiz'),
+      h(H, { className: 'label-extra-large' }, 'Edit the quiz'),
       h('p', { className: 'body-medium' }, 'Questions are asked top to bottom. A style wins on points: an answer that leans gives 2, strongly gives 4, and one that rules a style out removes it. A second style is kept when it ends close to the first.'),
       error ? h(Z.Alert, null, error) : null,
       h('ul', { className: 'admin-rows' }, def.questions.map(function (x, i) {
-        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ' · ' + plural(x.opts.length, 'answer') + (x.skip ? ' · sometimes skipped' : '') });
+        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ' · ' + plural(x.opts.length, 'answer') + (x.skip ? ' · sometimes skipped' : '') + (x.when ? ' · follow-up' : '') });
       })),
       h('div', { className: 'admin-play__tools' },
         h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
           var id; change(function (d) { id = uid(d, 'q'); d.questions.push({ id: id, q: '', skip: null, opts: [] }); }, true);
-          location.hash = '#play/cascade/' + id;
+          to(id);
         } }, 'Add a question'),
         h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
           if (!confirmReset) { setConfirmReset(true); return; }

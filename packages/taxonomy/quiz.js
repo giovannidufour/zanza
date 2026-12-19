@@ -70,8 +70,24 @@
   function known(def, year) { var a = {}; if (year && question(def, 'decade')) a.decade = Math.floor(year / 10) * 10 + 's'; return a; }
   // the first question with no answer that the answers so far do not skip; null = time for the verdict
   function next(def, a) {
-    return def.questions.filter(function (q) { return a[q.id] === undefined && q.opts.length && !holds(q.skip, a); })[0] || null;
+    return def.questions.filter(function (q) { return a[q.id] === undefined && q.opts.length && !holds(q.skip, a) && asked(q, a); })[0] || null;
   }
+  // a follow-up question (decision 0244) has `when`: it is asked only after one of those answers to an earlier question
+  function asked(q, a) { return !(q.when && q.when.q && q.when.in && q.when.in.length) || holds(q.when, a); }
+  // a new follow-up question for an answer, placed after its question and the follow-ups already there.
+  // Returns { def: <new cascade>, id }.
+  function addFollowUp(def, qid, oid) {
+    var next = JSON.parse(JSON.stringify(def)), at = -1;
+    next.questions.forEach(function (x, i) { if (x.id === qid) at = i; });
+    if (at < 0) return { def: def, id: null };
+    next.n = (next.n || 100) + 1;
+    var i = at + 1;
+    while (i < next.questions.length && next.questions[i].when && next.questions[i].when.q === qid) i++;
+    next.questions.splice(i, 0, { id: 'q' + next.n, q: '', skip: null, when: { q: qid, in: [oid] }, opts: [] });
+    return { def: next, id: 'q' + next.n };
+  }
+  // the follow-up questions of an answer
+  function followUps(def, qid, oid) { return def.questions.filter(function (x) { return x.when && x.when.q === qid && (x.when.in || []).indexOf(oid) !== -1; }); }
   // the answers offered now; if the conditions hide them all, every answer is offered rather than none
   function options(q, a) { var list = q.opts.filter(function (o) { return !blocks(o.only, a); }); return list.length ? list : q.opts; }
   function derive(def, a) {
@@ -137,8 +153,22 @@
       c.in = c.in.filter(function (x) { return x !== fromId; });
       if (c.in.indexOf(intoId) === -1) c.in.push(intoId);
     }
-    next.questions.forEach(function (x) { fix(x.skip); x.opts.forEach(function (o) { fix(o.only); }); });
+    next.questions.forEach(function (x) { fix(x.skip); fix(x.when); x.opts.forEach(function (o) { fix(o.only); }); });
     return next;
+  }
+  // a new answer to a question, added while playing (decision 0242): no hint, no condition, no rules yet, placed before
+  // the answers that say nothing (Something else, Not sure). A name the question already has gives that answer back.
+  // Returns { def: <new cascade, or the same one>, id }.
+  function addOption(def, qid, label) {
+    var name = String(label || '').trim(), q = question(def, qid);
+    if (!q || !name) return { def: def, id: null };
+    var same = q.opts.filter(function (o) { return o.label.trim().toLowerCase() === name.toLowerCase(); })[0];
+    if (same) return { def: def, id: same.id };
+    var next = JSON.parse(JSON.stringify(def)), opts = question(next, qid).opts, at = opts.length;
+    next.n = (next.n || 100) + 1;
+    while (at > 0 && VAGUE.test(opts[at - 1].id)) at--;
+    opts.splice(at, 0, { id: 'o' + next.n, label: name, hint: '', only: null, lean: {}, adds: [] });
+    return { def: next, id: 'o' + next.n };
   }
   // the saved quiz answers that gave the merged answer, rewritten to the kept one: { <subject>: <new answer> }
   function remapAnswers(saved, qid, fromId, intoId) {
@@ -155,5 +185,5 @@
   }
 
   return { POINTS: POINTS, LEAN_NEXT: LEAN_NEXT, LEAN_TEXT: LEAN_TEXT, VAGUE: VAGUE, defaultQuiz: defaultQuiz, valid: valid, question: question, label: label,
-    known: known, next: next, options: options, derive: derive, styles: styles, signature: signature, definitions: definitions, ruleText: ruleText, mergeOption: mergeOption, remapAnswers: remapAnswers };
+    known: known, next: next, options: options, derive: derive, styles: styles, signature: signature, definitions: definitions, ruleText: ruleText, mergeOption: mergeOption, remapAnswers: remapAnswers, addOption: addOption, addFollowUp: addFollowUp, followUps: followUps };
 });
