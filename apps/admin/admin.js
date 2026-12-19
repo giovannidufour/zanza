@@ -4232,6 +4232,16 @@
     return message;
   }
   function quizDefOf(answers) { var saved = (answers[QUIZ_DEF] || {})[QUIZ_ROW]; return QZ.valid(saved) ? QZ.upgrade(saved) : QZ.defaultQuiz(); }
+  // what was measured from a record's first clip (decision 0250): one play_answers row (quiz_def / measures),
+  // { by: { <release id>: { bpm, swing, sure } } }. bpm is in double time; swing 0.5 = straight, 0.67 = triplet.
+  // Read only: the line sits on the card, it never answers a question.
+  var MEASURES_ROW = 'measures';
+  function playMeasured(answers, id) {
+    var m = (((answers[QUIZ_DEF] || {})[MEASURES_ROW] || {}).by || {})[id];
+    if (!m || !m.bpm) return null;
+    var feel = m.swing < 0.54 ? 'straight' : m.swing < 0.62 ? 'light swing' : 'triplet swing';
+    return 'Measured from the clip: ' + Math.round(m.bpm) + ' BPM (' + Math.round(m.bpm / 2) + ') · swing ' + Math.round(m.swing * 100) + '%, ' + feel + (m.sure ? '' : ' · not reliable');
+  }
   var GROUPS_ROW = 'groups';   // the candidate labels of Play → Groups (decision 0246), next to the cascade
   function groupsOf(answers, def) { return GR.clean(def, (answers[QUIZ_DEF] || {})[GROUPS_ROW]); }
   // "On 8 records" for an answer of the quiz, with the working styles noted on them when there are any
@@ -4471,7 +4481,8 @@
           : h('p', { className: 'body-small admin-play__moderate' }, 'No genre or tag on this record.'),
         record.samples.length ? h('div', { className: 'admin-play__clips' }, record.samples.map(function (s, i) {
           return h(Z.PlayerButton, { key: s.id, playing: playing === s.id, onClick: function () { toggleSample(s); } }, s.title || 'Side ' + (s.track_position || i + 1));
-        })) : h('p', { className: 'body-small admin-play__moderate' }, 'No clip on this record.'));
+        })) : h('p', { className: 'body-small admin-play__moderate' }, 'No clip on this record.'),
+        playStore(round.game) === 'quiz' && playMeasured(data.answers, record.id) ? h('p', { className: 'body-small admin-play__moderate' }, playMeasured(data.answers, record.id)) : null);
       if (round.game === 'quiz') {
         var qbefore = (data.answers.quiz || {})[current];   // a record to redo: only the questions it has no answer to are asked
         var def = quizDefOf(data.answers), qd = draft || { a: qbefore && qbefore.a ? Object.assign({}, qbefore.a) : {}, order: [], styles: qbefore && (qbefore.styles || []).length ? qbefore.styles : null };
@@ -4518,7 +4529,7 @@
                 setBusy(false);
                 if (res.error) { setError('Not added: ' + playError(res.error.message)); return; }
                 setData(function (cur) {
-                  var all = Object.assign({}, cur.answers), row = {}; row[QUIZ_ROW] = made.def; all[QUIZ_DEF] = row;
+                  var all = Object.assign({}, cur.answers), row = Object.assign({}, all[QUIZ_DEF]); row[QUIZ_ROW] = made.def; all[QUIZ_DEF] = row;
                   return Object.assign({}, cur, { answers: all });
                 });
                 give(made.id);
@@ -4662,7 +4673,7 @@
           go: function (q, o) { setEditing({ q: q, o: o }); },
           onDef: function (next, moved) {
             setData(function (cur) {
-              var all = Object.assign({}, cur.answers), row = {}; row[QUIZ_ROW] = next; all[QUIZ_DEF] = row;
+              var all = Object.assign({}, cur.answers), row = Object.assign({}, all[QUIZ_DEF]); row[QUIZ_ROW] = next; all[QUIZ_DEF] = row;
               if (moved) all.quiz = Object.assign({}, all.quiz, moved);
               return Object.assign({}, cur, { answers: all });
             });

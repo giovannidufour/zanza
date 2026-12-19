@@ -270,3 +270,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0247](0247-quiz-never-ask.md) | Quiz: "Never ask this one" next to "Skip this one" leaves a record out of the Quiz and Groups for good (`{ never: true }`); Undo, and "Bring them back" on the games page | accepted |
 | [0248](0248-play-checklist.md) | Play → Checklist: the Quiz's questions on one page as checkboxes, record left / questions right, any number of answers per question, nothing hidden; same rows as the Quiz, so Groups reads both | accepted, to try |
 | [0249](0249-play-redo-described-records.md) | Play: a described record marked `redo` comes back first in Quiz and Checklist with its remaining answers filled in; bulk changes to answers keep the rows and back them up | accepted |
+| [0250](0250-play-measured-from-the-clip.md) | Play: BPM (double time) and swing measured from the clip are a read-only line on the record in Quiz and Checklist; never an answer | trial |
