@@ -59,6 +59,7 @@ const files = {
   'crate-photo.js': fs.readFileSync(path.join(ROOT, 'packages/crate-photo/crate-photo.js'), 'utf8'),   // decision 0200
   'listing-draft.js': fs.readFileSync(path.join(ROOT, 'packages/listing-draft/listing-draft.js'), 'utf8'),   // decision 0145
   'collections.js': fs.readFileSync(path.join(ROOT, 'packages/collections/collections.js'), 'utf8'),   // decision 0174
+  'taxonomy.js': fs.readFileSync(path.join(ROOT, 'packages/taxonomy/taxonomy.js'), 'utf8'),   // decision 0240
   // the texts of page Content (decision 0106): the blocks + today's texts as defaults (site.json → owner, legal Markdown)
   'content.js': fs.readFileSync(path.join(ROOT, 'packages/content/content.js'), 'utf8') + contentDefaults(),
   'config.js': `window.ADMIN_CONFIG = ${JSON.stringify(config, null, 2)};\n`,
