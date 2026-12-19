@@ -4632,7 +4632,7 @@
 
     // ── an answer ──
     if (o) {
-      var others = q.opts.filter(function (x) { return x.id !== o.id; });
+      var others = q.opts.filter(function (x) { return x.id !== o.id; }), subs = QZ.followUps(def, q.id, o.id);
       return shell(
         h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade/' + q.id }, emb ? 'All the answers' : 'Back'),
           h('p', { className: 'label-small admin-play__step' }, q.q || 'New question')),
@@ -4651,6 +4651,17 @@
         h(Z.Input, { id: 'cascade-adds', label: 'Also adds', optional: true, supportText: 'A sound or a form, comma separated. For example Digi.', value: addsDraft && addsDraft.key === q.id + '/' + o.id ? addsDraft.text : (o.adds || []).join(', '),
           onChange: function (e) { var v = e.target.value; setAddsDraft({ key: q.id + '/' + o.id, text: v }); change(function (d) { var t = d.questions[qi].opts[oi]; t.adds = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean); }); } }),
         condition('cascade-only', 'Offer it only when', o.only, function (c) { change(function (d) { d.questions[qi].opts[oi].only = c; }, true); }),
+        // follow-up questions (decision 0244): asked only after this answer, for its subtypes
+        h('h2', { className: 'label-medium' }, 'Follow-up questions'),
+        h('p', { className: 'body-small admin-play__moderate' }, 'Asked only after this answer: use them for its subtypes. They go when the answer is removed.'),
+        subs.length ? h('ul', { className: 'admin-rows' }, subs.map(function (x) {
+          return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: plural(x.opts.length, 'answer') });
+        })) : null,
+        h('div', { className: 'admin-play__tools' },
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            var id; change(function (d) { var made = QZ.addFollowUp(d, q.id, o.id); d.n = made.def.n; d.questions = made.def.questions; id = made.id; }, true);
+            to(id);
+          } }, 'Add a follow-up question')),
         h(Z.Divider),
         others.length ? h('form', { className: 'admin-play__add', onSubmit: function (e) {
           e.preventDefault();
@@ -4671,19 +4682,31 @@
         h('div', { className: 'admin-play__tools' },
           h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: oi === 0, onClick: function () { change(function (d) { move(d.questions[qi].opts, oi, -1); }, true); } }, 'Move up'),
           h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: oi === q.opts.length - 1, onClick: function () { change(function (d) { move(d.questions[qi].opts, oi, 1); }, true); } }, 'Move down'),
-          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { change(function (d) { d.questions[qi].opts.splice(oi, 1); }, true); to(q.id); } }, 'Remove answer')),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            change(function (d) {
+              d.questions[qi].opts.splice(oi, 1);
+              d.questions = d.questions.filter(function (x) {   // its follow-up questions go with it
+                if (!x.when || x.when.q !== q.id || x.when.in.indexOf(o.id) === -1) return true;
+                x.when.in = x.when.in.filter(function (id) { return id !== o.id; });
+                return x.when.in.length > 0;
+              });
+            }, true); to(q.id);
+          } }, 'Remove answer')),
         saved);
     }
 
     // ── a question ──
     if (q) {
+      var parent = q.when && q.when.in && q.when.in.length ? QZ.question(def, q.when.q) : null;
+      var parentHref = parent ? '#play/cascade/' + parent.id + '/' + q.when.in[0] : '#play/cascade';
       return shell(
-        emb ? null : h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade' }, 'Back'),
+        emb && !parent ? null : h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: emb ? parentHref : '#play/cascade' }, 'Back'),
           h('p', { className: 'label-small admin-play__step' }, 'Question ' + (qi + 1) + ' of ' + def.questions.length)),
         h(H, { className: 'label-extra-large' }, q.q || 'New question'),
         error ? h(Z.Alert, null, error) : null,
         h(Z.Input, { id: 'cascade-question', label: 'Question', value: q.q, supportText: q.id === 'decade' ? 'When the record has a year, this one answers itself.' : undefined,
           onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].q = v; }); } }),
+        parent ? h('p', { className: 'body-small admin-play__moderate' }, 'Follow-up: asked only after ', h('a', { href: parentHref }, (parent.q || 'New question') + ' → ' + q.when.in.map(function (id) { return QZ.label(def, parent.id, id); }).join(', ')), '.') : null,
         qi > 0 && !emb ? condition('cascade-skip', 'Skip it when', q.skip, function (c) { change(function (d) { d.questions[qi].skip = c; }, true); }) : null,
         h('h2', { className: 'label-medium' }, 'Answers'),
         q.opts.length ? h('ul', { className: 'admin-rows' }, q.opts.map(function (x) {
@@ -4696,7 +4719,10 @@
           } }, 'Add an answer'),
           emb ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === 0, onClick: function () { change(function (d) { move(d.questions, qi, -1); }, true); } }, 'Move up'),
           emb ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === def.questions.length - 1, onClick: function () { change(function (d) { move(d.questions, qi, 1); }, true); } }, 'Move down'),
-          emb ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { change(function (d) { d.questions.splice(qi, 1); }, true); to(); } }, 'Remove question')),
+          emb && !parent ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            change(function (d) { d.questions = d.questions.filter(function (x) { return x.id !== q.id && !(x.when && x.when.q === q.id); }); }, true);
+            if (parent) to(parent.id, q.when.in[0]); else to();
+          } }, 'Remove question')),
         saved);
     }
 
@@ -4707,7 +4733,7 @@
       h('p', { className: 'body-medium' }, 'Questions are asked top to bottom. A style wins on points: an answer that leans gives 2, strongly gives 4, and one that rules a style out removes it. A second style is kept when it ends close to the first.'),
       error ? h(Z.Alert, null, error) : null,
       h('ul', { className: 'admin-rows' }, def.questions.map(function (x, i) {
-        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ' · ' + plural(x.opts.length, 'answer') + (x.skip ? ' · sometimes skipped' : '') });
+        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ' · ' + plural(x.opts.length, 'answer') + (x.skip ? ' · sometimes skipped' : '') + (x.when ? ' · follow-up' : '') });
       })),
       h('div', { className: 'admin-play__tools' },
         h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {

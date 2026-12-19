@@ -72,4 +72,19 @@ assert.ok(Q.options(Q.question(added.def, 'rhythm'), { decade: '1980s', drums: '
 assert.deepStrictEqual(Q.addOption(def, 'rhythm', 'one DROP'), { def: def, id: 'onedrop' });
 assert.strictEqual(Q.addOption(def, 'rhythm', '  ').id, null);
 assert.ok(Q.valid(added.def));
+// a follow-up question: asked only after its answer, placed right after the question, follows a merge
+const fu = Q.addFollowUp(def, 'rhythm', 'rolls');
+const fuAt = fu.def.questions.findIndex((q) => q.id === fu.id);
+assert.strictEqual(fu.def.questions[fuAt - 1].id, 'rhythm');
+assert.deepStrictEqual(fu.def.questions[fuAt].when, { q: 'rhythm', in: ['rolls'] });
+assert.strictEqual(def.questions.length, fu.def.questions.length - 1);
+const fuDef = Q.addOption(fu.def, fu.id, 'Two Friends').def;
+Q.question(fuDef, fu.id).q = 'Which kind of rolls?';
+assert.strictEqual(Q.next(fuDef, { decade: '1990s', drums: 'machine', rhythm: 'rolls' }).id, fu.id);
+assert.strictEqual(Q.next(fuDef, { decade: '1990s', drums: 'machine', rhythm: 'dembow' }).id, 'voice');
+assert.strictEqual(Q.next(fuDef, { decade: '1990s', drums: 'machine' }).id, 'rhythm');
+assert.strictEqual(Q.followUps(fuDef, 'rhythm', 'rolls').length, 1);
+assert.strictEqual(Q.addFollowUp(fuDef, 'rhythm', 'juggling').def.questions[fuAt + 1].when.in[0], 'juggling');
+assert.deepStrictEqual(Q.question(Q.mergeOption(fuDef, 'rhythm', 'rolls', 'juggling'), fu.id).when.in, ['juggling']);
+assert.ok(/Two Friends/.test(Q.signature(fuDef, { drums: 'machine', rhythm: 'rolls', [fu.id]: Q.question(fuDef, fu.id).opts[0].id })));
 console.log('taxonomy: ok');
