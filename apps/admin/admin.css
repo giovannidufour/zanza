@@ -336,3 +336,14 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__word > ul, .admin-play__counts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .admin-play__word > ul { color: var(--text-moderate); }
 .admin-play__counts > li { display: flex; justify-content: space-between; gap: 16px; }
+/* Play → Quiz and Edit the quiz (decision 0241) */
+.admin-play__trail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.admin-play__option { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.admin-play__option > span { text-transform: none; letter-spacing: 0; }
+.admin-play__verdict { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--surface-subtle); }
+.admin-play__defs, .admin-play__cond { display: flex; flex-direction: column; gap: 8px; }
+.admin-play__defs ul { list-style: none; margin: 0; padding: 0; }
+.admin-play__checks { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-play__checks > legend { padding: 0; margin-bottom: 8px; color: var(--text-moderate); }
+.admin-play__tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin-play__out { text-decoration: line-through; }

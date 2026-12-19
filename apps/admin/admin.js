@@ -4151,10 +4151,16 @@
      shop; "Undo" takes the last one back. The vocabulary (styles, picks, pairs) is packages/taxonomy, a proposal.
      Records = releases: copies of the same release are one card (genres and years live on the release).
      If a clip was playing when an answer is given, the next record's first clip starts by itself; if not, it stays silent.
-     Routes: #play (the games) · #play/shelf · #play/decade · #play/pairs · #play/picks (a round) */
-  var TX = window.HighmuzikTaxonomy;
+     Routes: #play (the games) · #play/shelf · #play/decade · #play/pairs · #play/picks (a round)
+     Quiz (decision 0241, migration 0055): #play/quiz asks what Gio hears, question by question, and the style follows
+     from the answers; he confirms or changes it. The cascade (questions, answers, conditions, rules) is his: he edits
+     it in #play/cascade (· /<question> · /<question>/<answer>), saved as one play_answers row (game 'quiz_def').
+     The logic is packages/taxonomy/quiz.js. */
+  var TX = window.HighmuzikTaxonomy, QZ = window.HighmuzikQuiz;
+  var QUIZ_DEF = 'quiz_def', QUIZ_ROW = 'cascade';
   var PLAY_ROUND = 10;
   var PLAY_GAMES = [
+    ['quiz', 'Quiz', 'What you hear, question by question. The style follows.'],
     ['shelf', 'Which shelf', 'One record, one style. First instinct.'],
     ['decade', 'Which decade', 'Records with no year. Your ear is enough.'],
     ['pairs', 'Same or different', 'Two words that look alike: keep both, or make them one.'],
@@ -4192,7 +4198,7 @@
     if (game === 'pairs') return TX.pairs().filter(function (p) { return !done[p.id]; }).map(function (p) { return p.id; });
     var list = records.filter(function (r) { return !done[r.id] && (game !== 'decade' || !r.year); });
     // Which shelf: the records whose own words give no style come first (nothing set, or only a decade word)
-    if (game === 'shelf') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
+    if (game === 'shelf' || game === 'quiz') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
     return list.map(function (r) { return r.id; });
   }
   function playTotal(game, records) { return game === 'pairs' ? TX.pairs().length : game === 'decade' ? records.filter(function (r) { return !r.year; }).length : records.length; }
@@ -4208,15 +4214,22 @@
     if (game === 'shelf') return answer.style === TX.NONE ? 'None of these' : answer.style;
     if (game === 'decade') return answer.decade === TX.UNKNOWN ? 'Don’t know' : answer.decade;
     if (game === 'picks') return (answer.picks || []).length ? answer.picks.join(', ') : 'No flag';
+    if (game === 'quiz') return (answer.styles || []).length ? answer.styles.join(' + ') : 'No style';
     return answer.same === true ? 'Same thing' : answer.same === false ? 'Different' : 'Not sure';
   }
+
+  function playError(message) {
+    if (/play_answers_game_check/.test(message)) return 'The Quiz needs migration 0055 on the database.';
+    return message;
+  }
+  function quizDefOf(answers) { var saved = (answers[QUIZ_DEF] || {})[QUIZ_ROW]; return QZ.valid(saved) ? saved : QZ.defaultQuiz(); }
 
   function Play(props) {
     var st = useState(null), data = st[0], setData = st[1];   // { records, answers: { game: { subject: answer } } }
     var er = useState(null), error = er[0], setError = er[1];
     var rs = useState(null), round = rs[0], setRound = rs[1];   // { game, queue, i, log: [{ subject, label, note, prev, skipped }] }
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
-    var ds = useState(null), draft = ds[0], setDraft = ds[1];   // Your picks: the flags ticked on the card
+    var ds = useState(null), draft = ds[0], setDraft = ds[1];   // Your picks: the flags ticked on the card · Quiz: { a, order, styles }
     var ns = useState(''), newStyle = ns[0], setNewStyle = ns[1];
     var pl = useState(null), playing = pl[0], setPlaying = pl[1];   // sample id
     var audioRef = useRef(null), carry = useRef(false), headRef = useRef(null);
@@ -4267,7 +4280,7 @@
       var prev = (data.answers[round.game] || {})[current] || null;
       var res = await sb.from('play_answers').upsert({ game: round.game, subject: current, answer: value, updated_at: new Date().toISOString() });
       setBusy(false);
-      if (res.error) { setError('Not saved: ' + res.error.message); return; }
+      if (res.error) { setError('Not saved: ' + playError(res.error.message)); return; }
       carry.current = !!(audioRef.current && !audioRef.current.paused);
       setAnswer(current, value); setDraft(null); setNewStyle('');
       setRound(function (r) { return Object.assign({}, r, { i: r.i + 1, log: r.log.concat([{ subject: current, label: playLabel(r.game, value), note: note || '', prev: prev }]) }); });
@@ -4305,7 +4318,9 @@
           return h(Z.ListingRow, { key: g[0], href: '#play/' + g[0], title: g[1], meta: g[2],
             price: left ? left + ' left of ' + total : 'Done',
             status: h(Z.ProgressBar, { value: total ? (total - left) / total * 100 : 100, 'aria-label': g[1] + ': answered' }) });
-        })));
+        })),
+        h(Z.Button, { hierarchy: 'secondary', href: '#play/cascade' }, 'Edit the quiz'),
+        quizDefinitions(quizDefOf(data.answers), data.answers.quiz));
     }
 
     var title = PLAY_GAMES.filter(function (g) { return g[0] === round.game; })[0][1];
@@ -4325,6 +4340,10 @@
         var agreed = judged.filter(function (l) { return l.note === 'Same as the record said.'; }).length;
         if (judged.length) notes.push(agreed + ' of ' + judged.length + ' matched what the record already said.');
         if (counts['None of these'] >= 3) notes.push('“None of these” came up ' + counts['None of these'] + ' times: a style may be missing.');
+      }
+      if (round.game === 'quiz' && real.length) {
+        var asIs = real.filter(function (l) { return l.note === 'As the answers suggested.'; }).length;
+        notes.push(asIs + ' of ' + real.length + ' went as the answers suggested.' + (asIs < real.length ? ' Where you changed it, a rule is wrong or a question is missing.' : ''));
       }
       return h('div', { className: 'admin-section admin-play' },
         h('p', { className: 'label-small admin-play__step' }, title + ' · round done'),
@@ -4367,7 +4386,47 @@
         record.samples.length ? h('div', { className: 'admin-play__clips' }, record.samples.map(function (s, i) {
           return h(Z.PlayerButton, { key: s.id, playing: playing === s.id, onClick: function () { toggleSample(s); } }, s.title || 'Side ' + (s.track_position || i + 1));
         })) : h('p', { className: 'body-small admin-play__moderate' }, 'No clip on this record.'));
-      if (round.game === 'shelf') {
+      if (round.game === 'quiz') {
+        var def = quizDefOf(data.answers), qd = draft || { a: {}, order: [], styles: null };
+        var full = Object.assign(QZ.known(def, record.year), qd.a), step = QZ.next(def, full);
+        var trail = qd.order.length ? h('div', { className: 'admin-play__trail' },
+          h(Z.TagGroup, { 'aria-label': 'Your answers' }, qd.order.map(function (k) { return h(Z.Tag, { key: k }, QZ.label(def, k, qd.a[k])); })),
+          h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', disabled: busy, onClick: function () {
+            var order = qd.order.slice(0, -1), a = Object.assign({}, qd.a); delete a[qd.order[qd.order.length - 1]];
+            setDraft({ a: a, order: order, styles: null });
+          } }, 'Back one question')) : null;
+        if (step) {
+          body = h(React.Fragment, null, body, trail);
+          question = step.q;
+          answers = QZ.options(step, full).map(function (o) {
+            return h(Z.Button, { key: o.id, size: 'large', hierarchy: 'secondary', disabled: busy, onClick: function () {
+              var a = Object.assign({}, qd.a); a[step.id] = o.id;
+              setDraft({ a: a, order: qd.order.concat([step.id]), styles: null });
+            } }, o.hint ? h('span', { className: 'admin-play__option' }, o.label, h('span', { className: 'body-small' }, o.hint)) : o.label);
+          });
+        } else {
+          var sug = QZ.derive(def, full), chosen = qd.styles || sug.styles;
+          body = h(React.Fragment, null, body, trail,
+            h('div', { className: 'admin-play__verdict' },
+              h('p', { className: 'label-small admin-play__moderate' }, 'From your answers'),
+              h('p', { className: 'label-large' }, sug.styles.length ? sug.styles.join(' + ') : 'No style follows from these answers'),
+              sug.why.map(function (w) { return h('p', { key: w, className: 'body-small admin-play__moderate' }, w); }),
+              sug.adds.length ? h('p', { className: 'body-small admin-play__moderate' }, 'Also: ' + sug.adds.join(', ')) : null));
+          question = 'Does that fit? Change it if not. One or two styles.';
+          answers = QZ.styles(def, playNames('style', data.answers)).map(function (s) {
+            var on = chosen.indexOf(s) >= 0;
+            return choice(s, function () {
+              var nextStyles = on ? chosen.filter(function (x) { return x !== s; }) : chosen.concat([s]).slice(-2);
+              setDraft(Object.assign({}, qd, { styles: nextStyles }));
+            }, { hierarchy: on ? 'primary' : 'secondary', 'aria-pressed': on ? 'true' : 'false' });
+          });
+          more = h(Z.Button, { size: 'large', disabled: busy, onClick: function () {
+            var agreed = chosen.slice().sort().join('|') === sug.styles.slice().sort().join('|');
+            answer({ a: full, styles: chosen, suggested: sug.styles, agreed: agreed, adds: sug.adds },
+              agreed ? 'As the answers suggested.' : 'You changed it from ' + (sug.styles.join(' + ') || 'no style') + '.');
+          } }, chosen.length ? 'Save ' + chosen.join(' + ') : 'Save with no style');
+        }
+      } else if (round.game === 'shelf') {
         var said = TX.facetOf('style', record.genres, record.tags);
         var pick = function (style) {
           var note = style === TX.NONE ? '' : !said.length ? 'The record had no style.' : said.length === 1 && said[0] === style ? 'Same as the record said.' : 'The record said ' + said.join(', ') + '.';
@@ -4408,6 +4467,177 @@
       h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'play-question' }, answers),
       more,
       h(Z.Button, { className: 'admin-play__skip', hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'));
+  }
+
+  // what the Quiz answers say a style is (the games page): per style, the commonest combinations heard
+  function quizDefinitions(def, saved) {
+    var defs = QZ.definitions(def, saved);
+    if (!defs.length) return null;
+    return h('section', { className: 'admin-play__defs', 'aria-labelledby': 'play-defs' },
+      h('h2', { className: 'label-medium', id: 'play-defs' }, 'What your answers say each style is'),
+      defs.map(function (d) {
+        return h('div', { key: d.style },
+          h('p', { className: 'body-medium' }, d.style, h('span', { className: 'body-small admin-play__moderate' }, ' ' + plural(d.n, 'record') + (d.fixed ? ', ' + d.fixed + ' corrected by you' : ''))),
+          h('ul', { className: 'body-small admin-play__moderate' }, d.sigs.map(function (g) { return h('li', { key: g.text }, g.text + ' (' + g.n + ')'); })));
+      }));
+  }
+
+  /* Play → Edit the quiz (decision 0241): the cascade, one place per level like the rest of the admin.
+     #play/cascade = the questions · /<question> = its text, when to skip it, its answers · /<question>/<answer> = the
+     answer, what it says about each style (a tap goes nothing → leans → strongly → rules out), what it adds, when to
+     offer it, and "Merge into" another answer of the same question. Every change is saved at once (one row). */
+  function PlayCascade(props) {
+    var st = useState(null), state = st[0], setState = st[1];   // { def, quiz: { subject: answer }, styles }
+    var er = useState(null), error = er[0], setError = er[1];
+    var ss = useState(''), status = ss[0], setStatus = ss[1];
+    var cf = useState(false), confirmReset = cf[0], setConfirmReset = cf[1];
+    var mg = useState(''), mergeInto = mg[0], setMergeInto = mg[1];
+    var ad = useState(null), addsDraft = ad[0], setAddsDraft = ad[1];   // { key, text }: "Also adds" while it is typed
+    var timer = useRef(null), latest = useRef(null);
+    useEffect(function () {
+      sb.from('play_answers').select('game,subject,answer').in('game', ['quiz', QUIZ_DEF, 'shelf']).then(function (res) {
+        if (res.error) { setError(res.error.message); return; }
+        var answers = {};
+        res.data.forEach(function (a) { (answers[a.game] = answers[a.game] || {})[a.subject] = a.answer; });
+        setState({ def: quizDefOf(answers), quiz: answers.quiz || {}, styles: playNames('style', answers) });
+      });
+      return function () { if (timer.current) { clearTimeout(timer.current); flush(); } };
+    }, []);
+    function flush() {
+      timer.current = null;
+      if (!latest.current) return;
+      var def = latest.current; latest.current = null;
+      sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: QUIZ_ROW, answer: def, updated_at: new Date().toISOString() }).then(function (res) {
+        if (res.error) { setError('Not saved: ' + playError(res.error.message)); setStatus(''); } else { setError(null); setStatus('Saved'); }
+      });
+    }
+    // change the cascade: mutate a copy, show it, save it a moment later (typing saves once)
+    function change(fn, now) {
+      var def = JSON.parse(JSON.stringify(state.def));
+      fn(def);
+      setState(Object.assign({}, state, { def: def }));
+      latest.current = def; setStatus('Saving…');
+      if (timer.current) clearTimeout(timer.current);
+      if (now) flush(); else timer.current = setTimeout(flush, 600);
+      return def;
+    }
+    if (error && !state) return h('div', { className: 'admin-section' }, h('h1', { className: 'label-extra-large' }, 'Edit the quiz'), h(Z.Alert, null, error));
+    if (!state) return h('p', { className: 'body-medium' }, 'Loading…');
+
+    var def = state.def, qi = -1, oi = -1;
+    def.questions.forEach(function (x, i) { if (x.id === props.q) qi = i; });
+    var q = qi >= 0 ? def.questions[qi] : null;
+    if (q) q.opts.forEach(function (x, i) { if (x.id === props.o) oi = i; });
+    var o = oi >= 0 ? q.opts[oi] : null;
+    function uid(d, prefix) { d.n = (d.n || 100) + 1; return prefix + d.n; }
+    function move(list, i, by) { var j = i + by; if (j < 0 || j >= list.length) return; var x = list[i]; list[i] = list[j]; list[j] = x; }
+    var saved = h('p', { className: 'body-small admin-play__moderate', role: 'status' }, status);
+    // a condition: <earlier question> is <any of these answers>
+    function condition(idv, label, c, set) {
+      var src = c && QZ.question(def, c.q);
+      return h('div', { className: 'admin-play__cond' },
+        h(Z.Input, { variant: 'select', id: idv, label: label, value: c ? c.q : '', onChange: function (e) { var v = e.target.value; set(v ? { q: v, in: [] } : null); } },
+          h('option', { value: '' }, 'Never'),
+          def.questions.slice(0, qi).map(function (x) { return h('option', { key: x.id, value: x.id }, x.q || 'New question'); })),
+        src ? h('fieldset', { className: 'admin-play__checks' }, h('legend', { className: 'body-small' }, 'When the answer is'),
+          src.opts.map(function (x) {
+            return h(Z.Checkbox, { key: x.id, label: x.label || 'New answer', checked: c.in.indexOf(x.id) >= 0, onChange: function (e) {
+              var list = c.in.filter(function (id) { return id !== x.id; }); if (e.target.checked) list.push(x.id);
+              set({ q: c.q, in: list });
+            } });
+          })) : null);
+    }
+
+    // ── an answer ──
+    if (o) {
+      var others = q.opts.filter(function (x) { return x.id !== o.id; });
+      return h('div', { className: 'admin-section admin-play' },
+        h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade/' + q.id }, 'Back'),
+          h('p', { className: 'label-small admin-play__step' }, q.q || 'New question')),
+        h('h1', { className: 'label-extra-large' }, o.label || 'New answer'),
+        error ? h(Z.Alert, null, error) : null,
+        h(Z.Input, { id: 'cascade-answer', label: 'Answer', value: o.label, onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].opts[oi].label = v; }); } }),
+        h(Z.Input, { id: 'cascade-hint', label: 'Hint under it', optional: true, value: o.hint || '', onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].opts[oi].hint = v; }); } }),
+        h('p', { className: 'label-medium', id: 'cascade-styles' }, 'What it says about the style'),
+        h('p', { className: 'body-small admin-play__moderate' }, 'Tap a style to change it: leans (2 points), strongly (4), rules out.'),
+        h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'cascade-styles' }, QZ.styles(def, state.styles).map(function (s) {
+          var v = (o.lean || {})[s] || '';
+          return h(Z.Button, { key: s, hierarchy: v === 'strong' ? 'primary' : 'secondary', suffix: v ? QZ.LEAN_TEXT[v] : undefined, 'aria-label': s + ': ' + (v ? QZ.LEAN_TEXT[v] : 'says nothing'),
+            className: v === 'out' ? 'admin-play__out' : undefined,
+            onClick: function () { change(function (d) { var t = d.questions[qi].opts[oi], n = QZ.LEAN_NEXT[v]; t.lean = t.lean || {}; if (n) t.lean[s] = n; else delete t.lean[s]; }, true); } }, s);
+        })),
+        h(Z.Input, { id: 'cascade-adds', label: 'Also adds', optional: true, supportText: 'A sound or a form, comma separated. For example Digi.', value: addsDraft && addsDraft.key === q.id + '/' + o.id ? addsDraft.text : (o.adds || []).join(', '),
+          onChange: function (e) { var v = e.target.value; setAddsDraft({ key: q.id + '/' + o.id, text: v }); change(function (d) { var t = d.questions[qi].opts[oi]; t.adds = v.split(',').map(function (x) { return x.trim(); }).filter(Boolean); }); } }),
+        condition('cascade-only', 'Offer it only when', o.only, function (c) { change(function (d) { d.questions[qi].opts[oi].only = c; }, true); }),
+        h(Z.Divider),
+        others.length ? h('form', { className: 'admin-play__add', onSubmit: function (e) {
+          e.preventDefault();
+          var into = mergeInto || others[0].id, moved = QZ.remapAnswers(state.quiz, q.id, o.id, into), next = QZ.mergeOption(def, q.id, o.id, into);
+          var rows = Object.keys(moved).map(function (k) { return { game: 'quiz', subject: k, answer: moved[k], updated_at: new Date().toISOString() }; });
+          if (timer.current) { clearTimeout(timer.current); timer.current = null; } latest.current = null;
+          rows.push({ game: QUIZ_DEF, subject: QUIZ_ROW, answer: next, updated_at: new Date().toISOString() });
+          sb.from('play_answers').upsert(rows).then(function (res) {
+            if (res.error) { setError('Not merged: ' + playError(res.error.message)); return; }
+            toast('Merged into ' + QZ.label(next, q.id, into) + (rows.length > 1 ? ': ' + plural(rows.length - 1, 'record') + ' moved' : ''));
+            location.hash = '#play/cascade/' + q.id;
+          });
+        } },
+          h(Z.Input, { variant: 'select', id: 'cascade-merge', label: 'Merge into', supportText: 'The rules add up and the records answered with this one move over.', value: mergeInto || others[0].id, onChange: function (e) { setMergeInto(e.target.value); } },
+            others.map(function (x) { return h('option', { key: x.id, value: x.id }, x.label || 'New answer'); })),
+          h(Z.Button, { type: 'submit', hierarchy: 'secondary' }, 'Merge')) : null,
+        h('div', { className: 'admin-play__tools' },
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: oi === 0, onClick: function () { change(function (d) { move(d.questions[qi].opts, oi, -1); }, true); } }, 'Move up'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: oi === q.opts.length - 1, onClick: function () { change(function (d) { move(d.questions[qi].opts, oi, 1); }, true); } }, 'Move down'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { change(function (d) { d.questions[qi].opts.splice(oi, 1); }, true); location.hash = '#play/cascade/' + q.id; } }, 'Remove answer')),
+        saved);
+    }
+
+    // ── a question ──
+    if (q) {
+      return h('div', { className: 'admin-section admin-play' },
+        h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/cascade' }, 'Back'),
+          h('p', { className: 'label-small admin-play__step' }, 'Question ' + (qi + 1) + ' of ' + def.questions.length)),
+        h('h1', { className: 'label-extra-large' }, q.q || 'New question'),
+        error ? h(Z.Alert, null, error) : null,
+        h(Z.Input, { id: 'cascade-question', label: 'Question', value: q.q, supportText: q.id === 'decade' ? 'When the record has a year, this one answers itself.' : undefined,
+          onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].q = v; }); } }),
+        qi > 0 ? condition('cascade-skip', 'Skip it when', q.skip, function (c) { change(function (d) { d.questions[qi].skip = c; }, true); }) : null,
+        h('h2', { className: 'label-medium' }, 'Answers'),
+        q.opts.length ? h('ul', { className: 'admin-rows' }, q.opts.map(function (x) {
+          return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + q.id + '/' + x.id, title: x.label || 'New answer', meta: QZ.ruleText(x) || 'Says nothing about the style' });
+        })) : h('p', { className: 'body-small admin-play__moderate' }, 'No answer yet: the question is not asked.'),
+        h('div', { className: 'admin-play__tools' },
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+            var id; change(function (d) { id = uid(d, 'o'); d.questions[qi].opts.push({ id: id, label: '', hint: '', only: null, lean: {}, adds: [] }); }, true);
+            location.hash = '#play/cascade/' + q.id + '/' + id;
+          } }, 'Add an answer'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === 0, onClick: function () { change(function (d) { move(d.questions, qi, -1); }, true); } }, 'Move up'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: qi === def.questions.length - 1, onClick: function () { change(function (d) { move(d.questions, qi, 1); }, true); } }, 'Move down'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { change(function (d) { d.questions.splice(qi, 1); }, true); location.hash = '#play/cascade'; } }, 'Remove question')),
+        saved);
+    }
+
+    // ── the questions ──
+    return h('div', { className: 'admin-section admin-play' },
+      h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Back')),
+      h('h1', { className: 'label-extra-large' }, 'Edit the quiz'),
+      h('p', { className: 'body-medium' }, 'Questions are asked top to bottom. A style wins on points: an answer that leans gives 2, strongly gives 4, and one that rules a style out removes it. A second style is kept when it ends close to the first.'),
+      error ? h(Z.Alert, null, error) : null,
+      h('ul', { className: 'admin-rows' }, def.questions.map(function (x, i) {
+        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ' · ' + plural(x.opts.length, 'answer') + (x.skip ? ' · sometimes skipped' : '') });
+      })),
+      h('div', { className: 'admin-play__tools' },
+        h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+          var id; change(function (d) { id = uid(d, 'q'); d.questions.push({ id: id, q: '', skip: null, opts: [] }); }, true);
+          location.hash = '#play/cascade/' + id;
+        } }, 'Add a question'),
+        h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
+          if (!confirmReset) { setConfirmReset(true); return; }
+          setConfirmReset(false); change(function (d) { var fresh = QZ.defaultQuiz(); d.n = fresh.n; d.questions = fresh.questions; }, true);
+        } }, confirmReset ? 'Replace my questions' : 'Start again from the example')),
+      confirmReset ? h('p', { className: 'body-small admin-play__moderate', role: 'status' }, 'This replaces your questions with the example. Press again to confirm.') : null,
+      h(Z.Button, { size: 'large', href: '#play/quiz' }, 'Try it on a record'),
+      saved);
   }
 
   // ── Dashboard ─────────────────────────────────────────────────────────────
@@ -4570,6 +4800,7 @@
     else if (/^#attributes/.test(hash)) body = h(Attributes, { key: 'attributes', kind: hash.split('/')[1] || 'artist' });
     else if (/^#collections\/[^/]+$/.test(hash)) body = h(CollectionForm, { key: hash + route.visit, id: hash.split('/')[1] });
     else if (hash === '#collections') body = h(Collections, { key: 'collections-' + route.visit });
+    else if (/^#play\/cascade(\/[\w-]+){0,2}$/.test(hash)) body = h(PlayCascade, { key: 'cascade' + route.visit, q: hash.split('/')[2] || null, o: hash.split('/')[3] || null });   // decision 0241
     else if (/^#play(\/[a-z]+)?$/.test(hash)) body = h(Play, { key: hash + route.visit, game: hash.split('/')[1] || null });   // decision 0240
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
