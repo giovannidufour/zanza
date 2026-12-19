@@ -4334,9 +4334,8 @@
         h('p', { className: 'body-small admin-play__moderate' }, left ? left + ' left in this game.' : 'This game is finished.'),
         error ? h(Z.Alert, null, error) : null,
         lastLine,
-        h('div', { className: 'admin-play__answers' },
-          left ? h(Z.Button, { size: 'large', onClick: start }, 'Another ' + Math.min(PLAY_ROUND, left)) : null,
-          h(Z.Button, { size: 'large', hierarchy: 'secondary', href: '#play' }, 'Back to the games')));
+        left ? h(Z.Button, { size: 'large', onClick: start }, 'Another ' + Math.min(PLAY_ROUND, left)) : null,
+        h(Z.Button, { size: 'large', hierarchy: 'secondary', href: '#play' }, 'Back to the games'));
     }
 
     // ── a card ──

@@ -1,6 +1,6 @@
 # 0240 — Admin → Play: the taxonomy questions as short rounds on the phone
 
-**Date.** 2026-12-19 · **Status.** accepted · **Asked by.** Gio ("vorrei una versione mobile gamificata… nei tempi morti… ma non forzare l'aspetto gioco"; then "portiamolo in admin così ci sono i clip" and "mi dai anche una preview della label") · migration 0054 · Figma: BACKEND → `Play` (to draw, `design/open.md`).
+**Date.** 2026-12-19 · **Status.** accepted · **Asked by.** Gio ("vorrei una versione mobile gamificata… nei tempi morti… ma non forzare l'aspetto gioco"; then "portiamolo in admin così ci sono i clip" and "mi dai anche una preview della label") · migration 0054 · Figma: BACKEND → `Play` (components `play photos`, `play round head`, `play record`, `play last answer`, `play answers` (game), `play pair`, `play round done`, `play game row`; mobile screens for the games list, each game and round done; no desktop screen, same column at max 560).
 
 **Context.** The shop has 36 genres and 10 tags for about 130 records; many genres came from Discogs and were never chosen by hand. Before the words are cleaned up and the home shelves are redone, Gio needs to answer, record by record, what he would call each one. He wants to do it in spare minutes, on the phone, listening to the clip.
 
