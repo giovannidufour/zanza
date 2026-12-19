@@ -340,13 +340,21 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__counts > li { display: flex; justify-content: space-between; gap: 16px; }
 /* Play → Quiz and Edit the quiz (decision 0241) */
 .admin-play__trail { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+/* an answer with kinds (decision 0245): the whole row; the kinds hang under it, behind a rule */
+.admin-play__group { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; }
+.admin-play__group > .hm-button { width: 100%; }
+.admin-play__kinds { display: flex; flex-wrap: wrap; gap: 8px; margin-left: 8px; padding-left: 8px; border-left: 1px solid var(--border-divider-strong); }
+.admin-play__add--kind { flex-wrap: wrap; }
+.admin-play__add--kind > :first-child { flex-basis: 100%; }
+.admin-play__add--kind > :nth-child(2) { flex: 1 1 0; min-width: 0; }
 .admin-play__option { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .admin-play__option > span { text-transform: none; letter-spacing: 0; }
-.admin-play__verdict { display: flex; flex-direction: column; gap: 4px; padding: 8px; background: var(--surface-subtle); }
-.admin-play__defs, .admin-play__cond { display: flex; flex-direction: column; gap: 8px; }
+/* Play → Groups (decision 0246): a group's definition (question → answers) and its records */
+.admin-play__def { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 16px; margin: 0; }
+.admin-play__def > dd { margin: 0; }
+.admin-play__records { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 24px; }
+.admin-play__records > li { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.admin-play__records p { margin: 0; overflow-wrap: anywhere; }
+.admin-play__defs { display: flex; flex-direction: column; gap: 8px; }
 .admin-play__defs ul { list-style: none; margin: 0; padding: 0; }
-.admin-play__checks { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.admin-play__checks > legend { padding: 0; margin-bottom: 8px; color: var(--text-moderate); }
 .admin-play__tools { display: flex; flex-wrap: wrap; gap: 8px; }
-.admin-play__rules { display: flex; flex-direction: column; gap: 8px; }   /* one per row: the suffix (leans, rules out) needs the width */
-.admin-play__out { text-decoration: line-through; }

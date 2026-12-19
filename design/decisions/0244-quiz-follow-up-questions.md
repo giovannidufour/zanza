@@ -1,6 +1,6 @@
 # 0244 — Quiz: follow-up questions for an answer (subtypes)
 
-**Date.** 2026-12-19 · **Status.** accepted · **Asked by.** Gio, testing the Quiz ("questo è dancehall with rolls, ma come sottotipo lo definirei per il momento stile two-friends, col tipico rimshot sul 3 battito, un po' stile one drop… come farei?") · Figma: BACKEND → `Play` → screen "edit an answer" (Follow-up questions).
+**Date.** 2026-12-19 · **Status.** replaced by [0245](0245-quiz-learns-from-answers.md) · **Asked by.** Gio, testing the Quiz ("questo è dancehall with rolls, ma come sottotipo lo definirei per il momento stile two-friends, col tipico rimshot sul 3 battito, un po' stile one drop… come farei?") · Figma: BACKEND → `Play` → screen "edit an answer" (Follow-up questions).
 
 **Context.** An answer can be right and still too wide: "Dancehall, with rolls" holds several patterns Gio tells apart by ear (Two Friends: rimshot on the three). Adding each as one more answer to the same question loses the link to its parent and makes the list of rhythms grow without end.
 
