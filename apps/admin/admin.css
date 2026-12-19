@@ -313,3 +313,26 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 /* Personal collection (decision 0220): a record's photos, two per row */
 .admin-personal__photos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }   /* as the crops of Take photos */
 .admin-personal__photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* Figma BACKEND → Play (decision 0240): one column, made for the phone (max 560), sections gap 16. The label photos
+   are squares on surface-media, two per row; the answers are large Buttons, two per row, full width. */
+.admin-play { width: 100%; max-width: 560px; }
+.admin-play__top { display: flex; align-items: center; gap: 16px; }
+.admin-play__step, .admin-play__moderate { color: var(--text-moderate); }
+.admin-play__photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.admin-play__photos > img { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: var(--surface-media); }
+.admin-play__clips { display: flex; flex-wrap: wrap; gap: 16px; }
+.admin-play__last { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 8px; background: var(--surface-subtle); color: var(--text-moderate); }
+.admin-play__answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.admin-play__answers > * { min-width: 0; white-space: normal; text-align: center; }
+.admin-play > .hm-button[data-size="large"] { width: 100%; }
+.admin-play__add { display: flex; gap: 8px; align-items: end; }
+.admin-play__add > :first-child { flex: 1 1 auto; min-width: 0; }
+.admin-play__skip { align-self: center; }
+.admin-play__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.admin-play__pair:focus, .admin-play h1:focus { outline: none; }   /* programmatic focus target (decision 0043) */
+.admin-play__word { display: flex; flex-direction: column; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.admin-play__word > h2 { margin: 0; }
+.admin-play__word > ul, .admin-play__counts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-play__word > ul { color: var(--text-moderate); }
+.admin-play__counts > li { display: flex; justify-content: space-between; gap: 16px; }

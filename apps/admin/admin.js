@@ -4141,6 +4141,276 @@
       reading ? h(Z.ProgressBar, { value: progress, 'aria-label': 'Reading the photo' }) : null,
       h('p', { className: 'body-small admin-photo__status', role: 'status' }, st.text));
   }
+  // ── Play ──────────────────────────────────────────────────────────────────
+  /* Figma BACKEND → Play (decision 0240, migration 0054): questions about the catalogue, ten at a time, made for the
+     phone, to settle the shop's taxonomy before genres and tags are cleaned up. Four games:
+     · Which shelf: one style per record · Which decade: the records with no year · Your picks: Gio's own flags
+     · Same or different: pairs of look-alike genre / tag words.
+     A card = the label photos (the record's first two photos), its clips (the 128 kbps copies, one <audio>), what the
+     record says today, and the answers. An answer is saved at once in public.play_answers and changes NOTHING in the
+     shop; "Undo" takes the last one back. The vocabulary (styles, picks, pairs) is packages/taxonomy, a proposal.
+     Records = releases: copies of the same release are one card (genres and years live on the release).
+     If a clip was playing when an answer is given, the next record's first clip starts by itself; if not, it stays silent.
+     Routes: #play (the games) · #play/shelf · #play/decade · #play/pairs · #play/picks (a round) */
+  var TX = window.HighmuzikTaxonomy;
+  var PLAY_ROUND = 10;
+  var PLAY_GAMES = [
+    ['shelf', 'Which shelf', 'One record, one style. First instinct.'],
+    ['decade', 'Which decade', 'Records with no year. Your ear is enough.'],
+    ['pairs', 'Same or different', 'Two words that look alike: keep both, or make them one.'],
+    ['picks', 'Your picks', 'Flag what you would point a friend to.']
+  ];
+  function loadPlay() {
+    return Promise.all([
+      sb.from('listings').select('id,sku,slug,status,section,custom_title,photo_keys,original_keys,sort_order,created_at,release_id,' +
+        'release:releases(year,year_precision,format,country,genres,label_entity:labels(name),tag_rows:release_tags(tag:tags(name)),' +
+        'lines:release_lines(position,artist,title),samples(id,title,track_position,audio_key,sort))')
+        .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
+      sb.from('play_answers').select('game,subject,answer')]);
+  }
+  // one record per release: the copy with photos (a shop copy before a personal one) stands for it
+  function playRecords(rows) {
+    var by = {}, order = [];
+    rows.forEach(function (row) {
+      var cur = by[row.release_id];
+      function weight(x) { return ((x.photo_keys || []).length ? 0 : 2) + (x.section === 'personal' ? 1 : 0); }
+      if (!cur) { by[row.release_id] = row; order.push(row.release_id); }
+      else if (weight(row) < weight(cur)) by[row.release_id] = row;
+    });
+    return order.map(function (id) {
+      var row = by[id], r = row.release || {};
+      var photos = (row.photo_keys || []).length ? row.photo_keys : (row.original_keys || []);
+      return { id: id, name: nameOf(row), genres: r.genres || [],
+        tags: (r.tag_rows || []).map(function (t) { return t.tag && t.tag.name; }).filter(Boolean),
+        year: r.year, meta: [r.label_entity && r.label_entity.name, yearText(r.year, r.year_precision) || 'No year', r.format, r.country].filter(Boolean).join(' · '),
+        photos: photos.slice(0, 2).map(mediaUrl).filter(Boolean),
+        samples: (r.samples || []).slice().sort(function (a, b) { return a.sort - b.sort || String(a.track_position).localeCompare(String(b.track_position)); }) };
+    });
+  }
+  function playPool(game, records, answers) {
+    var done = answers[game] || {};
+    if (game === 'pairs') return TX.pairs().filter(function (p) { return !done[p.id]; }).map(function (p) { return p.id; });
+    var list = records.filter(function (r) { return !done[r.id] && (game !== 'decade' || !r.year); });
+    // Which shelf: the records whose own words give no style come first (nothing set, or only a decade word)
+    if (game === 'shelf') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
+    return list.map(function (r) { return r.id; });
+  }
+  function playTotal(game, records) { return game === 'pairs' ? TX.pairs().length : game === 'decade' ? records.filter(function (r) { return !r.year; }).length : records.length; }
+  // the styles and picks offered: the proposal + any name Gio added in an earlier answer
+  function playNames(facet, answers) {
+    var names = TX.names(facet).slice();
+    function add(n) { if (n && n !== TX.NONE && names.indexOf(n) < 0) names.push(n); }
+    if (facet === 'style') Object.keys(answers.shelf || {}).forEach(function (k) { add(answers.shelf[k].style); });
+    if (facet === 'pick') Object.keys(answers.picks || {}).forEach(function (k) { (answers.picks[k].picks || []).forEach(add); });
+    return names;
+  }
+  function playLabel(game, answer) {
+    if (game === 'shelf') return answer.style === TX.NONE ? 'None of these' : answer.style;
+    if (game === 'decade') return answer.decade === TX.UNKNOWN ? 'Don’t know' : answer.decade;
+    if (game === 'picks') return (answer.picks || []).length ? answer.picks.join(', ') : 'No flag';
+    return answer.same === true ? 'Same thing' : answer.same === false ? 'Different' : 'Not sure';
+  }
+
+  function Play(props) {
+    var st = useState(null), data = st[0], setData = st[1];   // { records, answers: { game: { subject: answer } } }
+    var er = useState(null), error = er[0], setError = er[1];
+    var rs = useState(null), round = rs[0], setRound = rs[1];   // { game, queue, i, log: [{ subject, label, note, prev, skipped }] }
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    var ds = useState(null), draft = ds[0], setDraft = ds[1];   // Your picks: the flags ticked on the card
+    var ns = useState(''), newStyle = ns[0], setNewStyle = ns[1];
+    var pl = useState(null), playing = pl[0], setPlaying = pl[1];   // sample id
+    var audioRef = useRef(null), carry = useRef(false), headRef = useRef(null);
+    var game = props.game && PLAY_GAMES.some(function (g) { return g[0] === props.game; }) ? props.game : null;
+
+    useEffect(function () {
+      loadPlay().then(function (res) {
+        var bad = res[0].error || res[1].error;
+        if (bad) { setError(/play_answers/.test(bad.message) ? 'Play needs migration 0054 (play_answers) on the database.' : bad.message); return; }
+        var answers = {};
+        res[1].data.forEach(function (a) { (answers[a.game] = answers[a.game] || {})[a.subject] = a.answer; });
+        setData({ records: playRecords(res[0].data), answers: answers });
+      });
+      return function () { if (audioRef.current) audioRef.current.pause(); };
+    }, []);
+    function start() { setRound({ game: game, queue: playPool(game, data.records, data.answers).slice(0, PLAY_ROUND), i: 0, log: [] }); setDraft(null); setNewStyle(''); }
+    useEffect(function () { if (data && game && !round) start(); }, [!!data, game]);
+
+    var current = round && round.i < round.queue.length ? round.queue[round.i] : null;
+    var record = current && round.game !== 'pairs' ? data.records.filter(function (r) { return r.id === current; })[0] : null;
+    useEffect(function () {   // a new card: its first clip goes on by itself only if one was playing at the answer
+      var a = audioRef.current;
+      setPlaying(null);
+      if (a) { a.pause(); a.removeAttribute('src'); }
+      if (record && carry.current && record.samples.length) toggleSample(record.samples[0]);
+      carry.current = false;
+      if (headRef.current && round && round.log.length) headRef.current.focus();   // keyboard and screen reader follow the new card
+    }, [current]);
+    function toggleSample(s) {
+      var a = audioRef.current, url = mediaUrl(s.audio_key);
+      if (!a || !url) return;
+      if (playing === s.id && !a.paused) { a.pause(); return; }
+      if (a.getAttribute('src') !== url) a.src = url;
+      setPlaying(s.id);
+      a.play().catch(function () { setPlaying(null); });
+    }
+    function setAnswer(subject, answer) {   // local copy of the table; answer null = no row
+      setData(function (cur) {
+        var all = Object.assign({}, cur.answers), mine = Object.assign({}, all[round.game]);
+        if (answer) mine[subject] = answer; else delete mine[subject];
+        all[round.game] = mine;
+        return Object.assign({}, cur, { answers: all });
+      });
+    }
+    async function answer(value, note) {
+      if (busy) return;
+      setBusy(true); setError(null);
+      var prev = (data.answers[round.game] || {})[current] || null;
+      var res = await sb.from('play_answers').upsert({ game: round.game, subject: current, answer: value, updated_at: new Date().toISOString() });
+      setBusy(false);
+      if (res.error) { setError('Not saved: ' + res.error.message); return; }
+      carry.current = !!(audioRef.current && !audioRef.current.paused);
+      setAnswer(current, value); setDraft(null); setNewStyle('');
+      setRound(function (r) { return Object.assign({}, r, { i: r.i + 1, log: r.log.concat([{ subject: current, label: playLabel(r.game, value), note: note || '', prev: prev }]) }); });
+    }
+    function skip() {
+      carry.current = !!(audioRef.current && !audioRef.current.paused); setDraft(null); setNewStyle('');
+      setRound(function (r) { return Object.assign({}, r, { i: r.i + 1, log: r.log.concat([{ subject: current, label: 'Skipped', note: '', skipped: true }]) }); });
+    }
+    async function undo() {
+      var last = round.log[round.log.length - 1];
+      if (!last || busy) return;
+      if (!last.skipped) {
+        setBusy(true); setError(null);
+        var q = sb.from('play_answers');
+        var res = last.prev ? await q.upsert({ game: round.game, subject: last.subject, answer: last.prev, updated_at: new Date().toISOString() })
+          : await q.delete().eq('game', round.game).eq('subject', last.subject);
+        setBusy(false);
+        if (res.error) { setError('Not undone: ' + res.error.message); return; }
+        setAnswer(last.subject, last.prev);
+      }
+      setDraft(null);
+      setRound(function (r) { return Object.assign({}, r, { i: r.i - 1, log: r.log.slice(0, -1) }); });
+    }
+
+    if (error && !data) return h('div', { className: 'admin-section' }, h('h1', { className: 'label-extra-large' }, 'Play'), h(Z.Alert, null, error));
+    if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
+
+    // ── the games ──
+    if (!game || !round) {
+      return h('div', { className: 'admin-section admin-play' },
+        h('h1', { className: 'label-extra-large' }, 'Play'),
+        h('p', { className: 'body-medium' }, 'Ten answers at a time. Nothing here changes the shop: the answers are kept apart until you apply them.'),
+        h('ul', { className: 'admin-rows' }, PLAY_GAMES.map(function (g) {
+          var total = playTotal(g[0], data.records), left = playPool(g[0], data.records, data.answers).length;
+          return h(Z.ListingRow, { key: g[0], href: '#play/' + g[0], title: g[1], meta: g[2],
+            price: left ? left + ' left of ' + total : 'Done',
+            status: h(Z.ProgressBar, { value: total ? (total - left) / total * 100 : 100, 'aria-label': g[1] + ': answered' }) });
+        })));
+    }
+
+    var title = PLAY_GAMES.filter(function (g) { return g[0] === round.game; })[0][1];
+    var last = round.log[round.log.length - 1];
+    var lastLine = last ? h('p', { className: 'admin-play__last body-small', role: 'status' },
+      h('span', null, 'Last: ' + last.label + (last.note ? '. ' + last.note : '')),
+      h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', disabled: busy, onClick: undo }, 'Undo')) : null;
+
+    // ── round done ──
+    if (!current) {
+      var real = round.log.filter(function (l) { return !l.skipped; }), counts = {};
+      real.forEach(function (l) { counts[l.label] = (counts[l.label] || 0) + 1; });
+      var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
+      var left = playPool(round.game, data.records, data.answers).length, notes = [];
+      if (round.game === 'shelf') {
+        var judged = real.filter(function (l) { return l.label !== 'None of these'; });
+        var agreed = judged.filter(function (l) { return l.note === 'Same as the record said.'; }).length;
+        if (judged.length) notes.push(agreed + ' of ' + judged.length + ' matched what the record already said.');
+        if (counts['None of these'] >= 3) notes.push('“None of these” came up ' + counts['None of these'] + ' times: a style may be missing.');
+      }
+      return h('div', { className: 'admin-section admin-play' },
+        h('p', { className: 'label-small admin-play__step' }, title + ' · round done'),
+        h('h1', { className: 'label-extra-large', tabIndex: -1, ref: headRef }, real.length ? plural(real.length, 'answer') + ' saved' : 'Nothing answered this round'),
+        keys.length ? h('ul', { className: 'admin-play__counts body-medium' }, keys.map(function (k) { return h('li', { key: k }, h('span', null, k), h('span', null, counts[k])); })) : null,
+        notes.map(function (n) { return h('p', { key: n, className: 'body-medium' }, n); }),
+        h('p', { className: 'body-small admin-play__moderate' }, left ? left + ' left in this game.' : 'This game is finished.'),
+        error ? h(Z.Alert, null, error) : null,
+        lastLine,
+        h('div', { className: 'admin-play__answers' },
+          left ? h(Z.Button, { size: 'large', onClick: start }, 'Another ' + Math.min(PLAY_ROUND, left)) : null,
+          h(Z.Button, { size: 'large', hierarchy: 'secondary', href: '#play' }, 'Back to the games')));
+    }
+
+    // ── a card ──
+    var body, question, answers, more = null;
+    function choice(label, onClick, extra) { return h(Z.Button, Object.assign({ key: label, size: 'large', hierarchy: 'secondary', disabled: busy, onClick: onClick }, extra), label); }
+    if (round.game === 'pairs') {
+      var pair = TX.pairs().filter(function (p) { return p.id === current; })[0];
+      var side = function (w) {
+        var uses = data.records.filter(function (r) { return (w.kind === 'genre' ? r.genres : r.tags).some(function (x) { return x.toLowerCase() === w.word.toLowerCase(); }); });
+        return h('div', { className: 'admin-play__word' },
+          h('h2', { className: 'label-large' }, w.word),
+          h('p', { className: 'body-small admin-play__moderate' }, (w.kind === 'tag' ? 'Tag' : 'Genre') + ' · ' + (uses.length ? plural(uses.length, 'record') : 'no record uses it')),
+          uses.length ? h('ul', { className: 'body-small' }, uses.slice(0, 3).map(function (r) { return h('li', { key: r.id }, r.name); })) : null);
+      };
+      body = h('div', { className: 'admin-play__pair', tabIndex: -1, ref: headRef }, side(pair.a), side(pair.b));
+      question = 'On your shelves, are these the same thing?';
+      answers = [choice('Same thing', function () { answer({ same: true }); }), choice('Different', function () { answer({ same: false }); }), choice('Not sure', function () { answer({ same: null }); })];
+    } else {
+      var words = record.genres.concat(record.tags);
+      body = h(React.Fragment, null,
+        record.photos.length ? h('div', { className: 'admin-play__photos' }, record.photos.map(function (url, i) {
+          return h('img', { key: url, src: IMG.smallest(url, 400), srcSet: IMG.srcSet(url) || undefined, sizes: IMG.srcSet(url) ? '(max-width: 959px) 50vw, 280px' : undefined,
+            alt: i === 0 ? 'Label, side A' : 'Label, side B', width: 400, height: 400, decoding: 'async' });
+        })) : null,
+        h('h1', { className: 'label-large', tabIndex: -1, ref: headRef }, record.name),
+        h('p', { className: 'body-small admin-play__moderate' }, record.meta),
+        words.length ? h(Z.TagGroup, { 'aria-label': 'On the record now' }, words.map(function (w, i) { return h(Z.Tag, { key: w + i }, w); }))
+          : h('p', { className: 'body-small admin-play__moderate' }, 'No genre or tag on this record.'),
+        record.samples.length ? h('div', { className: 'admin-play__clips' }, record.samples.map(function (s, i) {
+          return h(Z.PlayerButton, { key: s.id, playing: playing === s.id, onClick: function () { toggleSample(s); } }, s.title || 'Side ' + (s.track_position || i + 1));
+        })) : h('p', { className: 'body-small admin-play__moderate' }, 'No clip on this record.'));
+      if (round.game === 'shelf') {
+        var said = TX.facetOf('style', record.genres, record.tags);
+        var pick = function (style) {
+          var note = style === TX.NONE ? '' : !said.length ? 'The record had no style.' : said.length === 1 && said[0] === style ? 'Same as the record said.' : 'The record said ' + said.join(', ') + '.';
+          answer({ style: style }, note);
+        };
+        question = 'Which shelf would you file it on?';
+        answers = playNames('style', data.answers).map(function (s) { return choice(s, function () { pick(s); }); })
+          .concat([choice('None of these', function () { pick(TX.NONE); })]);
+        more = h('form', { className: 'admin-play__add', onSubmit: function (e) { e.preventDefault(); var v = newStyle.trim(); if (v) pick(v); } },
+          h(Z.Input, { 'aria-label': 'Another style', placeholder: 'Another style', value: newStyle, onChange: function (e) { setNewStyle(e.target.value); } }),
+          h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: busy || !newStyle.trim() }, 'Use it'));
+      } else if (round.game === 'decade') {
+        question = 'Which decade is it from?';
+        answers = TX.DECADES.map(function (d) { return choice(d, function () { answer({ decade: d }); }); })
+          .concat([choice('Don’t know', function () { answer({ decade: TX.UNKNOWN }); })]);
+      } else {
+        var ticked = draft || TX.facetOf('pick', record.genres, record.tags);
+        question = 'Would you flag it? Pick any, or none.';
+        answers = playNames('pick', data.answers).map(function (p) {
+          var on = ticked.indexOf(p) >= 0;
+          return choice(p, function () { setDraft(on ? ticked.filter(function (x) { return x !== p; }) : ticked.concat([p])); },
+            { hierarchy: on ? 'primary' : 'secondary', 'aria-pressed': on ? 'true' : 'false' });
+        });
+        more = h(Z.Button, { size: 'large', disabled: busy, onClick: function () { answer({ picks: ticked }); } }, ticked.length ? 'Save ' + ticked.length + ' and next' : 'No flag, next');
+      }
+    }
+    return h('div', { className: 'admin-section admin-play' },
+      h('div', { className: 'admin-play__top' },
+        h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Stop'),
+        h('p', { className: 'label-small admin-play__step' }, title + ' · ' + (round.i + 1) + ' of ' + round.queue.length)),
+      h(Z.ProgressBar, { value: round.i / round.queue.length * 100, 'aria-label': 'Round progress' }),
+      body,
+      h('audio', { ref: audioRef, preload: 'none', onPause: function () { setPlaying(null); }, onEnded: function () { setPlaying(null); } }),
+      h(Z.Divider),
+      error ? h(Z.Alert, null, error) : null,
+      lastLine,
+      h('p', { className: 'label-medium', id: 'play-question' }, question),
+      h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'play-question' }, answers),
+      more,
+      h(Z.Button, { className: 'admin-play__skip', hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'));
+  }
+
   // ── Dashboard ─────────────────────────────────────────────────────────────
   /* Figma BACKEND → Dashboard (decision 0169): the admin landing page. Read-only figures computed here from what the
      admin can already read (orders, listings, listing_status_log, admin_offers): no migration. "Now" = current state; "Sales" =
@@ -4301,6 +4571,7 @@
     else if (/^#attributes/.test(hash)) body = h(Attributes, { key: 'attributes', kind: hash.split('/')[1] || 'artist' });
     else if (/^#collections\/[^/]+$/.test(hash)) body = h(CollectionForm, { key: hash + route.visit, id: hash.split('/')[1] });
     else if (hash === '#collections') body = h(Collections, { key: 'collections-' + route.visit });
+    else if (/^#play(\/[a-z]+)?$/.test(hash)) body = h(Play, { key: hash + route.visit, game: hash.split('/')[1] || null });   // decision 0240
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
     else if (hash === '#content') body = h(Content, { key: 'content-' + route.visit });
@@ -4320,7 +4591,7 @@
   /* Admin navigation (Figma page `admin`, decision 0089): AdminBar (desktop buttons / mobile Menu · title)
      + the mobile menu, a full-screen native modal <dialog> with a MenuLayer, like the shop's (0060): Esc, × or
      following a link closes it, focus goes back to the Menu button. */
-  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content'], ['personal', 'Personal collection', '#personal']];
+  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['play', 'Play', '#play'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content'], ['personal', 'Personal collection', '#personal']];
   function sectionOf(hash) {
     if (!hash || hash === '#' || /^#dashboard/.test(hash)) return 'dashboard';
     if (hash === '#bargain' || hash === '#photos') return 'photos';   // Take photos (0203, 0220): an action, no section lit
@@ -4329,6 +4600,7 @@
     if (/^#offers/.test(hash)) return 'offers';
     if (/^#attributes/.test(hash)) return 'attributes';
     if (/^#collections/.test(hash)) return 'collections';
+    if (/^#play/.test(hash)) return 'play';
     if (hash === '#shipping') return 'shipping';
     if (hash === '#settings') return 'settings';
     if (/^#content/.test(hash)) return 'content';
