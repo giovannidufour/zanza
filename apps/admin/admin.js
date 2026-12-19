@@ -4163,6 +4163,7 @@
   var PLAY_ROUND = 10;
   var PLAY_GAMES = [
     ['quiz', 'Quiz', 'What you hear, question by question. The groups come from it.'],
+    ['sheet', 'Checklist', 'One record, every question on one page. Tick all that fits.'],
     ['shelf', 'Which shelf', 'One record, one style. First instinct.'],
     ['decade', 'Which decade', 'Records with no year. Your ear is enough.'],
     ['pairs', 'Same or different', 'Two words that look alike: keep both, or make them one.'],
@@ -4196,12 +4197,14 @@
         samples: (r.samples || []).slice().sort(function (a, b) { return a.sort - b.sort || String(a.track_position).localeCompare(String(b.track_position)); }) };
     });
   }
+  // the Checklist (decision 0248) is another way to fill the Quiz's rows: a record described in one is done in both
+  function playStore(game) { return game === 'sheet' ? 'quiz' : game; }
   function playPool(game, records, answers) {
-    var done = answers[game] || {};
+    var done = answers[playStore(game)] || {};
     if (game === 'pairs') return TX.pairs().filter(function (p) { return !done[p.id]; }).map(function (p) { return p.id; });
     var list = records.filter(function (r) { return !done[r.id] && (game !== 'decade' || !r.year); });
     // Which shelf: the records whose own words give no style come first (nothing set, or only a decade word)
-    if (game === 'shelf' || game === 'quiz') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
+    if (game === 'shelf' || playStore(game) === 'quiz') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
     return list.map(function (r) { return r.id; });
   }
   function playTotal(game, records) { return game === 'pairs' ? TX.pairs().length : game === 'decade' ? records.filter(function (r) { return !r.year; }).length : records.length; }
@@ -4302,6 +4305,7 @@
     var ns = useState(''), newStyle = ns[0], setNewStyle = ns[1];
     var ks = useState(''), kindOf = ks[0], setKindOf = ks[1];   // Quiz: the answer a new one is a kind of
     var sa = useState(null), showAll = sa[0], setShowAll = sa[1];   // Quiz: the question whose stepped-aside answers are shown
+    var ad = useState({}), adds = ad[0], setAdds = ad[1];   // Checklist: the new answer being typed, per question
     var es = useState(null), editing = es[0], setEditing = es[1];   // Quiz: { q, o } = the question open in the Drawer (decision 0243)
     var dock = usePlayDock(), playing = dock.playing, openId = dock.openId, toggleSample = dock.toggle, closePlayer = dock.close;
     var carry = useRef(false), headRef = useRef(null);
@@ -4324,28 +4328,28 @@
     useEffect(function () {   // a new card: its first clip goes on by itself only if one was playing at the answer
       var go = record && carry.current && record.samples.length;
       carry.current = false;
-      setShowAll(null); setKindOf('');
+      setShowAll(null); setKindOf(''); setAdds({});
       if (go) toggleSample(record.samples[0]); else closePlayer();
       if (headRef.current && round && round.log.length) headRef.current.focus();   // keyboard and screen reader follow the new card
     }, [current]);
     function setAnswer(subject, answer) {   // local copy of the table; answer null = no row
       setData(function (cur) {
-        var all = Object.assign({}, cur.answers), mine = Object.assign({}, all[round.game]);
+        var all = Object.assign({}, cur.answers), mine = Object.assign({}, all[playStore(round.game)]);
         if (answer) mine[subject] = answer; else delete mine[subject];
-        all[round.game] = mine;
+        all[playStore(round.game)] = mine;
         return Object.assign({}, cur, { answers: all });
       });
     }
     async function answer(value, note) {
       if (busy) return;
       setBusy(true); setError(null);
-      var prev = (data.answers[round.game] || {})[current] || null;
-      var res = await sb.from('play_answers').upsert({ game: round.game, subject: current, answer: value, updated_at: new Date().toISOString() });
+      var prev = (data.answers[playStore(round.game)] || {})[current] || null;
+      var res = await sb.from('play_answers').upsert({ game: playStore(round.game), subject: current, answer: value, updated_at: new Date().toISOString() });
       setBusy(false);
       if (res.error) { setError('Not saved: ' + playError(res.error.message)); return; }
       carry.current = dock.sounding();
       setAnswer(current, value); setDraft(null); setNewStyle('');
-      setRound(function (r) { return Object.assign({}, r, { i: r.i + 1, log: r.log.concat([{ subject: current, label: playLabel(r.game, value), note: note || '', prev: prev }]) }); });
+      setRound(function (r) { return Object.assign({}, r, { i: r.i + 1, log: r.log.concat([{ subject: current, label: playLabel(playStore(r.game), value), note: note || '', prev: prev }]) }); });
     }
     function skip() {
       carry.current = dock.sounding(); setDraft(null); setNewStyle('');
@@ -4357,8 +4361,8 @@
       if (!last.skipped) {
         setBusy(true); setError(null);
         var q = sb.from('play_answers');
-        var res = last.prev ? await q.upsert({ game: round.game, subject: last.subject, answer: last.prev, updated_at: new Date().toISOString() })
-          : await q.delete().eq('game', round.game).eq('subject', last.subject);
+        var res = last.prev ? await q.upsert({ game: playStore(round.game), subject: last.subject, answer: last.prev, updated_at: new Date().toISOString() })
+          : await q.delete().eq('game', playStore(round.game)).eq('subject', last.subject);
         setBusy(false);
         if (res.error) { setError('Not undone: ' + res.error.message); return; }
         setAnswer(last.subject, last.prev);
@@ -4432,12 +4436,12 @@
         error ? h(Z.Alert, null, error) : null,
         lastLine,
         left ? h(Z.Button, { size: 'large', onClick: start }, 'Another ' + Math.min(PLAY_ROUND, left)) : null,
-        round.game === 'quiz' ? h(Z.Button, { size: 'large', hierarchy: 'secondary', href: '#play/groups' }, 'See the groups') : null,
+        playStore(round.game) === 'quiz' ? h(Z.Button, { size: 'large', hierarchy: 'secondary', href: '#play/groups' }, 'See the groups') : null,
         h(Z.Button, { size: 'large', hierarchy: 'secondary', href: '#play' }, 'Back to the games'));
     }
 
     // ── a card ──
-    var body, question, answers, more = null, tool = null;
+    var body, question, answers = [], more = null, tool = null, sheet = null;
     function choice(label, onClick, extra) { return h(Z.Button, Object.assign({ key: label, size: 'large', hierarchy: 'secondary', disabled: busy, onClick: onClick }, extra), label); }
     if (round.game === 'pairs') {
       var pair = TX.pairs().filter(function (p) { return p.id === current; })[0];
@@ -4544,6 +4548,58 @@
               h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: busy || !newStyle.trim() }, 'Use it')),
             h(Z.Button, { size: 'large', disabled: busy, onClick: function () { answer({ a: full, styles: chosen }); } }, chosen.length ? 'Save as ' + chosen.join(' + ') : 'Save and next'));
         }
+      } else if (round.game === 'sheet') {
+        /* Checklist (decision 0248): the Quiz's questions all at once, every answer a checkbox. No order, nothing
+           hidden, no answer depends on another, any number per question. Saved as the same row as the Quiz. */
+        var sdef = quizDefOf(data.answers), known = QZ.known(sdef, record.year), sel = draft && draft.sel;
+        if (!sel) { sel = {}; Object.keys(known).forEach(function (k) { sel[k] = [known[k]]; }); }
+        var ticked = function (qid) { return sel[qid] || []; };
+        var tick = function (qid, id) {
+          var next = Object.assign({}, sel), cur = ticked(qid);
+          next[qid] = cur.indexOf(id) >= 0 ? cur.filter(function (x) { return x !== id; }) : cur.concat([id]);
+          setDraft({ sel: next });
+        };
+        var count = Object.keys(sel).reduce(function (n, k) { return n + sel[k].length; }, 0);
+        sheet = h(React.Fragment, null,
+          sdef.questions.filter(function (q) { return q.opts.length; }).map(function (q) {
+            var box = function (o, kind) {
+              return h(Z.Checkbox, { key: o.id, className: kind ? 'admin-play__check--kind' : undefined, checked: ticked(q.id).indexOf(o.id) >= 0, disabled: busy, title: o.hint || undefined,
+                onChange: function () { tick(q.id, o.id); }, label: o.label });
+            };
+            return h('div', { key: q.id, className: 'admin-play__field', role: 'group', 'aria-labelledby': 'sheet-' + q.id },
+              h('div', { className: 'admin-play__ask' }, h('p', { className: 'label-medium', id: 'sheet-' + q.id }, q.q),
+                h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { setEditing({ q: q.id, o: null }); } }, 'Edit answers')),
+              h('div', { className: 'admin-play__checks' }, QZ.offer(q, {}, true).list.reduce(function (rows, x) {
+                return rows.concat([box(x.o)], x.kinds.map(function (k) { return box(k, true); }));
+              }, [])),
+              h('form', { className: 'admin-play__add', onSubmit: function (e) {
+                e.preventDefault();
+                var made = QZ.addOption(sdef, q.id, adds[q.id], null);
+                if (!made.id || busy) return;
+                var done = function () {
+                  var next = Object.assign({}, sel); if (ticked(q.id).indexOf(made.id) < 0) next[q.id] = ticked(q.id).concat([made.id]);
+                  setDraft({ sel: next }); var rest = Object.assign({}, adds); delete rest[q.id]; setAdds(rest);
+                };
+                if (made.def === sdef) { done(); return; }
+                setBusy(true); setError(null);
+                sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: QUIZ_ROW, answer: made.def, updated_at: new Date().toISOString() }).then(function (res) {
+                  setBusy(false);
+                  if (res.error) { setError('Not added: ' + playError(res.error.message)); return; }
+                  setData(function (cur) {
+                    var all = Object.assign({}, cur.answers), row = Object.assign({}, all[QUIZ_DEF]); row[QUIZ_ROW] = made.def; all[QUIZ_DEF] = row;
+                    return Object.assign({}, cur, { answers: all });
+                  });
+                  done();
+                });
+              } },
+                h(Z.Input, { 'aria-label': 'Another answer to: ' + q.q, placeholder: 'Another answer', value: adds[q.id] || '', onChange: function (e) { var next = Object.assign({}, adds); next[q.id] = e.target.value; setAdds(next); } }),
+                h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: busy || !(adds[q.id] || '').trim() }, 'Add')));
+          }),
+          h(Z.Button, { size: 'large', disabled: busy || !count, onClick: function () {
+            var a = {};
+            sdef.questions.forEach(function (q) { var ids = ticked(q.id).filter(function (id) { return QZ.option(q, id); }); if (ids.length) a[q.id] = ids.length === 1 ? ids[0] : ids; });
+            answer({ a: a, styles: [] });
+          } }, 'Save and next'));
       } else if (round.game === 'shelf') {
         var said = TX.facetOf('style', record.genres, record.tags);
         var pick = function (style) {
@@ -4571,23 +4627,28 @@
         more = h(Z.Button, { size: 'large', disabled: busy, onClick: function () { answer({ picks: ticked }); } }, ticked.length ? 'Save ' + ticked.length + ' and next' : 'No flag, next');
       }
     }
-    return h('div', { className: 'admin-section admin-play' },
+    // Skip = it comes back in a later round. Quiz only: "Never ask this one" leaves the record out of the Quiz and of
+    // Groups for good, saved as { never: true }; Undo and "Bring them back" on the games page reverse it (decision 0247)
+    var skipRow = h('div', { className: 'admin-play__skips' },
+        h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'),
+        playStore(round.game) === 'quiz' ? h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: busy, onClick: function () { answer({ never: true }); } }, 'Never ask this one') : null);
+    return h('div', { className: 'admin-section admin-play' + (sheet ? ' admin-play--sheet' : '') },
       h('div', { className: 'admin-play__top' },
         h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Stop'),
         h('p', { className: 'label-small admin-play__step' }, title + ' · ' + (round.i + 1) + ' of ' + round.queue.length)),
       h(Z.ProgressBar, { value: round.i / round.queue.length * 100, 'aria-label': 'Round progress' }),
-      body,
-      h(Z.Divider),
-      error ? h(Z.Alert, null, error) : null,
-      lastLine,
-      h('div', { className: 'admin-play__ask' }, h('p', { className: 'label-medium', id: 'play-question' }, question), tool),
-      answers.length ? h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'play-question' }, answers) : null,
-      more,
-      // Skip = it comes back in a later round. Quiz only: "Never ask this one" leaves the record out of the Quiz and of
-      // Groups for good, saved as { never: true }; Undo and "Bring them back" on the games page reverse it (decision 0247)
-      h('div', { className: 'admin-play__skips' },
-        h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'),
-        round.game === 'quiz' ? h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: busy, onClick: function () { answer({ never: true }); } }, 'Never ask this one') : null),
+      // the Checklist puts the record on the left and every question on the right (one column on phones)
+      sheet ? h('div', { className: 'admin-play__sheet' },
+        h('div', { className: 'admin-play__sheet-record' }, body),
+        h('div', { className: 'admin-play__sheet-form' }, error ? h(Z.Alert, null, error) : null, lastLine, sheet, skipRow)) : null,
+      sheet ? null : body,
+      sheet ? null : h(Z.Divider),
+      !sheet && error ? h(Z.Alert, null, error) : null,
+      sheet ? null : lastLine,
+      sheet ? null : h('div', { className: 'admin-play__ask' }, h('p', { className: 'label-medium', id: 'play-question' }, question), tool),
+      !sheet && answers.length ? h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'play-question' }, answers) : null,
+      sheet ? null : more,
+      sheet ? null : skipRow,
       // the answers of the question in hand, changed without leaving the card (decision 0243): the cascade editor of 0241 in a Drawer
       editing ? h(Z.Drawer, { title: 'Edit the answers', onClose: function () { setEditing(null); } },
         h(PlayCascade, { q: editing.q, o: editing.o, embedded: { root: editing.q,

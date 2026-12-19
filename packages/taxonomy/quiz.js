@@ -8,7 +8,7 @@
      skip / only = { q: <earlier question id>, in: [<answer ids>] }, kept from the example and from 0241: a question
      is skipped when the condition holds; an answer steps aside unless it holds ("Show all" brings it back). Nothing
      in the admin edits them any more.
-   · a saved answer (play_answers, game 'quiz'): { a: { <question id>: <answer id> }, styles } (styles may be empty;
+   · a saved answer (play_answers, game 'quiz'): { a: { <question id>: <answer id> | [<answer ids>] }, styles } (styles may be empty;
      records saved under 0245 also carry suggested / agreed: ignored)
    Older data: answers may carry lean / adds (the points of 0241: ignored); a follow-up question (0244, `when`)
    becomes kinds of its answer, see upgrade().
@@ -56,14 +56,20 @@
   function copy(x) { return JSON.parse(JSON.stringify(x)); }
   function question(def, id) { return def.questions.filter(function (q) { return q.id === id; })[0] || null; }
   function option(q, id) { return q ? q.opts.filter(function (o) { return o.id === id; })[0] || null : null; }
-  function label(def, id, value) { var o = option(question(def, id), value); return o ? o.label : value; }
+  function label(def, id, value) {
+    if (Array.isArray(value)) return value.map(function (v) { return label(def, id, v); }).join(', ');
+    var o = option(question(def, id), value); return o ? o.label : value;
+  }
   // "Dancehall, with rolls: Two Friends" for a kind, the plain label otherwise
   function fullLabel(def, id, value) {
     var q = question(def, id), o = option(q, value), p = o && o.parent ? option(q, o.parent) : null;
     return o ? (p ? p.label + ': ' : '') + o.label : value;
   }
-  function holds(c, a) { return !!(c && c.q && c.in && c.in.length && a[c.q] !== undefined && c.in.indexOf(a[c.q]) !== -1); }
-  function blocks(c, a) { return !!(c && c.q && c.in && c.in.length && a[c.q] !== undefined && c.in.indexOf(a[c.q]) === -1); }
+  // the answers given to a question, as a list: one from the Quiz, any number from the Checklist (decision 0248)
+  function given(a, qid) { var v = a ? a[qid] : undefined; return v === undefined || v === null ? [] : Array.isArray(v) ? v : [v]; }
+  function among(c, a) { return given(a, c.q).some(function (id) { return c.in.indexOf(id) !== -1; }); }
+  function holds(c, a) { return !!(c && c.q && c.in && c.in.length && given(a, c.q).length && among(c, a)); }
+  function blocks(c, a) { return !!(c && c.q && c.in && c.in.length && given(a, c.q).length && !among(c, a)); }
   // what is known before asking: the decade, when the record has a year
   function known(def, year) { var a = {}; if (year && question(def, 'decade')) a.decade = Math.floor(year / 10) * 10 + 's'; return a; }
   // the first question with no answer that the answers so far do not skip; null = the record is described
@@ -86,9 +92,11 @@
   function said(def, a) {
     var out = [];
     def.questions.forEach(function (q) {
-      var id = a[q.id], o = option(q, id);
-      if (id === undefined || VAGUE.test(id) || !o) return;
-      out.push({ key: q.id + '/' + id, q: q.id, id: id, kindOf: o.parent && option(q, o.parent) ? o.parent : null });
+      given(a, q.id).forEach(function (id) {
+        var o = option(q, id);
+        if (VAGUE.test(id) || !o) return;
+        out.push({ key: q.id + '/' + id, q: q.id, id: id, kindOf: o.parent && option(q, o.parent) ? o.parent : null });
+      });
     });
     return out;
   }
@@ -190,9 +198,12 @@
     var out = {};
     Object.keys(saved || {}).forEach(function (k) {
       var z = saved[k];
-      if (!z || !z.a || z.a[qid] !== fromId) return;
+      if (!z || !z.a || given(z.a, qid).indexOf(fromId) === -1) return;
       var a = {}, key; for (key in z.a) a[key] = z.a[key];
-      a[qid] = intoId;
+      if (Array.isArray(z.a[qid])) {
+        a[qid] = z.a[qid].map(function (id) { return id === fromId ? intoId : id; }).filter(function (id, i, list) { return list.indexOf(id) === i; });
+        if (a[qid].length === 1) a[qid] = a[qid][0];
+      } else a[qid] = intoId;
       var same = {}; for (key in z) same[key] = z[key];
       same.a = a; out[k] = same;
     });
@@ -224,7 +235,7 @@
   function moved(def, a) {
     var map = def.moved, out = a, k;
     if (!map) return a;
-    for (k in map) if (a[k] !== undefined && option(question(def, map[k]), a[k])) {
+    for (k in map) if (a[k] !== undefined && !Array.isArray(a[k]) && option(question(def, map[k]), a[k])) {
       if (out === a) { out = {}; for (var x in a) out[x] = a[x]; }
       out[map[k]] = a[k]; delete out[k];
     }
@@ -232,6 +243,6 @@
   }
 
   return { VAGUE: VAGUE, defaultQuiz: defaultQuiz, valid: valid, question: question, option: option, label: label, fullLabel: fullLabel,
-    known: known, next: next, offer: offer, heard: heard, definitions: definitions, styles: styles,
+    known: known, next: next, given: given, offer: offer, heard: heard, definitions: definitions, styles: styles,
     addOption: addOption, setParent: setParent, removeOption: removeOption, mergeOption: mergeOption, remapAnswers: remapAnswers, upgrade: upgrade, moved: moved };
 });

@@ -331,6 +331,20 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__add { display: flex; gap: 8px; align-items: end; }
 .admin-play__add > :first-child { flex: 1 1 auto; min-width: 0; }
 .admin-play__skip { align-self: center; }
+/* Play → Checklist (decision 0248): record on the left, every question as checkboxes on the right */
+.admin-play--sheet { max-width: none; }
+.admin-play__sheet { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 32px; align-items: start; }
+.admin-play__sheet-record, .admin-play__sheet-form { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.admin-play__sheet-record { position: sticky; top: 16px; }
+.admin-play__sheet-form { gap: 24px; }
+.admin-play__field { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.admin-play__checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 16px; }
+.admin-play__check--kind { margin-left: 16px; }
+.admin-play__sheet-form > .hm-button[data-size="large"] { width: 100%; }
+@media (--mobile) {
+  .admin-play__sheet { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .admin-play__sheet-record { position: static; }
+}
 .admin-play__skips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
 .admin-play__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .admin-play__pair:focus, .admin-play h1:focus { outline: none; }   /* programmatic focus target (decision 0043) */
