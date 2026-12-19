@@ -4217,6 +4217,7 @@
     if (game === 'shelf') return answer.style === TX.NONE ? 'None of these' : answer.style;
     if (game === 'decade') return answer.decade === TX.UNKNOWN ? 'Don’t know' : answer.decade;
     if (game === 'picks') return (answer.picks || []).length ? answer.picks.join(', ') : 'No flag';
+    if (game === 'quiz' && answer.never) return 'Left out for good';
     if (game === 'quiz') return (answer.styles || []).length ? 'Described, ' + answer.styles.join(' + ') : 'Described';
     return answer.same === true ? 'Same thing' : answer.same === false ? 'Different' : 'Not sure';
   }
@@ -4371,6 +4372,7 @@
 
     // ── the games ──
     if (!game || !round) {
+      var never = Object.keys(data.answers.quiz || {}).filter(function (k) { return data.answers.quiz[k] && data.answers.quiz[k].never; });
       return h('div', { className: 'admin-section admin-play' },
         h('h1', { className: 'label-extra-large' }, 'Play'),
         h('p', { className: 'body-medium' }, 'Ten answers at a time. Nothing here changes the shop: the answers are kept apart until you apply them.'),
@@ -4383,6 +4385,22 @@
         // the way out of the games: the described records grouped, where the labels get their names (decision 0246)
         h('ul', { className: 'admin-rows' }, h(Z.ListingRow, { href: '#play/groups', title: 'Groups', meta: 'The records you described, grouped by what you heard. Name the groups: those are the labels.',
           price: plural(GR.records(quizDefOf(data.answers), data.answers.quiz).length, 'record') + ' described' })),
+        never.length ? h('p', { className: 'admin-play__last body-small', role: 'status' },
+          h('span', null, plural(never.length, 'record') + ' left out of the Quiz for good.'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', disabled: busy, onClick: function () {
+            setBusy(true); setError(null);
+            sb.from('play_answers').delete().eq('game', 'quiz').in('subject', never).then(function (res) {
+              setBusy(false);
+              if (res.error) { setError('Not brought back: ' + res.error.message); return; }
+              setData(function (cur) {
+                var all = Object.assign({}, cur.answers), mine = Object.assign({}, all.quiz);
+                never.forEach(function (k) { delete mine[k]; }); all.quiz = mine;
+                return Object.assign({}, cur, { answers: all });
+              });
+              toast(plural(never.length, 'record') + ' back in the Quiz');
+            });
+          } }, 'Bring them back')) : null,
+        error ? h(Z.Alert, null, error) : null,
         h(Z.Button, { hierarchy: 'secondary', href: '#play/cascade' }, 'Edit the quiz'),
         quizDefinitions(quizDefOf(data.answers), data.answers.quiz));
     }
@@ -4565,7 +4583,11 @@
       h('div', { className: 'admin-play__ask' }, h('p', { className: 'label-medium', id: 'play-question' }, question), tool),
       answers.length ? h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'play-question' }, answers) : null,
       more,
-      h(Z.Button, { className: 'admin-play__skip', hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'),
+      // Skip = it comes back in a later round. Quiz only: "Never ask this one" leaves the record out of the Quiz and of
+      // Groups for good, saved as { never: true }; Undo and "Bring them back" on the games page reverse it (decision 0247)
+      h('div', { className: 'admin-play__skips' },
+        h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: busy, onClick: skip }, 'Skip this one'),
+        round.game === 'quiz' ? h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: busy, onClick: function () { answer({ never: true }); } }, 'Never ask this one') : null),
       // the answers of the question in hand, changed without leaving the card (decision 0243): the cascade editor of 0241 in a Drawer
       editing ? h(Z.Drawer, { title: 'Edit the answers', onClose: function () { setEditing(null); } },
         h(PlayCascade, { q: editing.q, o: editing.o, embedded: { root: editing.q,
