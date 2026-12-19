@@ -3,7 +3,8 @@
    Here the described records are grouped by one question (usually the rhythm), a group that is too big is split
    by a second one, and a group gets a working name: a CANDIDATE label. A candidate is nothing but its definition,
    so the same thing later tells which records carry the label.
-   · a described record: { id, a: { <question id>: <answer id> }, styles: [working styles, optional] }
+   · a described record: { id, a: { <question id>: <answer id> | [<answer ids>] }, styles: [working styles, optional] }
+     (several answers to one question: the record sits in each of their groups)
    · where = { <question id>: [<answer ids>] }: every question must match (AND), any of its answers does (OR).
      An answer matches itself and its kinds (quiz.js: a kind has `parent`).
    · the candidates (play_answers, game 'quiz_def', subject 'groups'): { n, list: [{ id, name, where }] }
@@ -31,7 +32,9 @@
   }
   // the answer itself, or the answer it is a kind of
   function top(def, qid, oid) { var q = QZ.question(def, qid), o = QZ.option(q, oid); return o && o.parent && QZ.option(q, o.parent) ? o.parent : oid; }
-  function is(def, qid, given, wanted) { return given !== undefined && (given === wanted || top(def, qid, given) === wanted); }
+  // a record's answer to a question is one id (Quiz) or several (Checklist, decision 0248): any of them may match
+  function is(def, qid, given, wanted) { return QZ.given({ x: given }, 'x').some(function (id) { return id === wanted || top(def, qid, id) === wanted; }); }
+  function gave(a, qid, id) { return QZ.given(a, qid).indexOf(id) !== -1; }
   function matches(def, where, a) {
     return Object.keys(where).every(function (q) { return where[q].some(function (id) { return is(def, q, a[q], id); }); });
   }
@@ -70,33 +73,33 @@
      { rows: [{ id, label, where, n, ids, kinds: [{ id, label, n }] }], rest, total }
      kinds count under their answer; rest = the records with no answer to it (or one that says nothing). */
   function groupBy(def, recs, qid, base) {
-    var q = QZ.question(def, qid), pool = base ? pick(def, recs, base) : recs, rows = [], seen = 0;
+    var q = QZ.question(def, qid), pool = base ? pick(def, recs, base) : recs, rows = [], seen = {};
     if (!q) return { rows: [], rest: pool.length, total: pool.length };
     q.opts.forEach(function (o) {
       if (QZ.VAGUE.test(o.id) || (o.parent && QZ.option(q, o.parent))) return;
       var mine = pool.filter(function (r) { return is(def, qid, r.a[qid], o.id); });
       if (!mine.length) return;
-      seen += mine.length;
+      mine.forEach(function (r) { seen[r.id] = true; });
       rows.push({ id: o.id, label: o.label, where: withAnswer(base, qid, [o.id]), n: mine.length, ids: mine.map(function (r) { return r.id; }),
         kinds: q.opts.filter(function (k) { return k.parent === o.id; }).map(function (k) {
-          return { id: k.id, label: k.label, n: mine.filter(function (r) { return r.a[qid] === k.id; }).length };
+          return { id: k.id, label: k.label, n: mine.filter(function (r) { return gave(r.a, qid, k.id); }).length };
         }).filter(function (k) { return k.n; }) });
     });
     rows.sort(function (x, y) { return y.n - x.n; });
-    return { rows: rows, rest: pool.length - seen, total: pool.length };
+    return { rows: rows, rest: pool.length - Object.keys(seen).length, total: pool.length };
   }
   // the same, by the kinds of one answer (base names that answer): rest = the records given the plain answer
   function byKinds(def, recs, qid, oid, base) {
-    var q = QZ.question(def, qid), pool = pick(def, recs, base || withAnswer(null, qid, [oid])), rows = [], seen = 0;
+    var q = QZ.question(def, qid), pool = pick(def, recs, base || withAnswer(null, qid, [oid])), rows = [], seen = {};
     (q ? q.opts : []).forEach(function (k) {
       if (k.parent !== oid) return;
-      var mine = pool.filter(function (r) { return r.a[qid] === k.id; });
+      var mine = pool.filter(function (r) { return gave(r.a, qid, k.id); });
       if (!mine.length) return;
-      seen += mine.length;
+      mine.forEach(function (r) { seen[r.id] = true; });
       rows.push({ id: k.id, label: k.label, where: withAnswer(base, qid, [k.id]), n: mine.length, ids: mine.map(function (r) { return r.id; }), kinds: [] });
     });
     rows.sort(function (x, y) { return y.n - x.n; });
-    return { rows: rows, rest: pool.length - seen, total: pool.length };
+    return { rows: rows, rest: pool.length - Object.keys(seen).length, total: pool.length };
   }
   function measure(n, total) { return { n: n, share: total ? n / total : 0, thin: n < THIN, fat: total >= FAT_FROM && n > total * FAT }; }
   // "thin: under 5 records" / "big: over a third of your records", or ''
@@ -135,8 +138,8 @@
       var parts = g.rows.filter(function (r) { return ids.indexOf(r.id) >= 0; });
       if (!parts.length) return;
       ids.forEach(function (id) { taken[id] = true; });
-      rows.push({ where: copy(c.where), label: title(def, c.where), n: parts.reduce(function (s, r) { return s + r.n; }, 0),
-        ids: parts.reduce(function (s, r) { return s.concat(r.ids); }, []), kinds: parts.reduce(function (s, r) { return s.concat(r.kinds); }, []) });
+      var ids2 = parts.reduce(function (s, r) { return s.concat(r.ids); }, []).filter(function (id, i, all) { return all.indexOf(id) === i; });
+      rows.push({ where: copy(c.where), label: title(def, c.where), n: ids2.length, ids: ids2, kinds: parts.reduce(function (s, r) { return s.concat(r.kinds); }, []) });
     });
     g.rows.forEach(function (r) { if (!taken[r.id]) rows.push({ where: r.where, label: r.label, n: r.n, ids: r.ids, kinds: r.kinds }); });
     rows.forEach(function (row) {

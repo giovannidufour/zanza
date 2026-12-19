@@ -145,4 +145,18 @@ assert.deepStrictEqual(G.noted(G.pick(D, grecs, { rhythm: ['rolls'] })), [{ styl
 assert.deepStrictEqual(G.clean(Q.removeOption(D, 'rhythm', kind.id), gm.store).list.map((c) => c.name), ['Steady']);
 assert.strictEqual(G.first(D), 'rhythm');
 
+// ── several answers to one question (the Checklist, decision 0248) ──
+const multi = Object.assign({}, saved, { r8: { a: { decade: '1980s', rhythm: [added.id, kind.id], lyrics: ['love', 'party'] }, styles: [] } });
+assert.strictEqual(Q.heard(D, multi)['rhythm/' + added.id].n, 4);
+assert.strictEqual(Q.heard(D, multi)['rhythm/rolls'].n, 5);
+assert.strictEqual(Q.label(D, 'lyrics', ['love', 'party']), 'Love, Party and dance');
+const mrecs = G.records(D, multi), mg = G.groupBy(D, mrecs, 'rhythm');
+assert.deepStrictEqual(mg.rows.map((r) => [r.id, r.n]), [['rolls', 5], [added.id, 4]]);   // r8 sits in both
+assert.strictEqual(mg.rest, 0); assert.strictEqual(mg.total, 8);
+assert.strictEqual(G.plan(D, G.merge(G.empty(), 'rhythm', [added.id], ['rolls'], 'Both').store, mrecs, 'rhythm').rows[0].n, 8);   // counted once
+assert.strictEqual(G.byKinds(D, mrecs, 'rhythm', 'rolls').rows[0].n, 2);
+assert.deepStrictEqual(Q.remapAnswers({ r8: multi.r8 }, 'rhythm', kind.id, added.id).r8.a.rhythm, added.id);
+assert.deepStrictEqual(Q.remapAnswers({ r8: multi.r8 }, 'lyrics', 'love', 'slack').r8.a.lyrics, ['slack', 'party']);
+assert.strictEqual(Q.next(D, { decade: '1980s', drums: ['none', 'machine'] }).id, 'voice');   // skip holds when any answer is in
+
 console.log('taxonomy: ok');
