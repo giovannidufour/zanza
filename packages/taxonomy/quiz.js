@@ -1,14 +1,15 @@
-/* packages/taxonomy/quiz.js — the Quiz of admin → Play (decision 0245, which replaces the rules of 0241–0244).
-   Gio says what he hears on a record, question by question (decade, drums, rhythm, who leads, lyrics…), and picks
-   the style. He configures nothing: the suggestion for the next record is LEARNED from the records he already
-   answered ("Steady digi: Roots on 8 of 10").
+/* packages/taxonomy/quiz.js — the Quiz of admin → Play (decisions 0245, 0246, which replace the rules of 0241–0244).
+   Gio says what he hears on a record, question by question (decade, drums, rhythm, lyrics…). That is all the Quiz
+   wants: the answers are the record's attributes. A working style is a note he may add, never asked for and never
+   suggested: the labels come out of the groups (groups.js), not out of a list.
    · the questions: { n, questions: [{ id, q, skip, opts: [{ id, label, hint, parent, only }] }], moved }
      parent = the id of another answer of the same question: this answer is a KIND of it (Two Friends is a kind of
      Dancehall, with rolls). One level only. A kind counts for its parent too.
      skip / only = { q: <earlier question id>, in: [<answer ids>] }, kept from the example and from 0241: a question
      is skipped when the condition holds; an answer steps aside unless it holds ("Show all" brings it back). Nothing
      in the admin edits them any more.
-   · a saved answer (play_answers, game 'quiz'): { a: { <question id>: <answer id> }, styles, suggested, agreed }
+   · a saved answer (play_answers, game 'quiz'): { a: { <question id>: <answer id> }, styles } (styles may be empty;
+     records saved under 0245 also carry suggested / agreed: ignored)
    Older data: answers may carry lean / adds (the points of 0241: ignored); a follow-up question (0244, `when`)
    becomes kinds of its answer, see upgrade().
    No dependencies, no DOM. CommonJS (tests), classic script (window.HighmuzikQuiz). */
@@ -20,9 +21,6 @@
 
   var DECADES = ['1960s', '1970s', '1980s', '1990s', '2000s', '2010s'];
   var VAGUE = /^(unsure|unknown|other)$/;   // answers that say nothing: never learned from, left out of a definition
-  var MIN = 2;      // an answer speaks once it was heard on this many records
-  var FULL = 5;     // …and with its whole weight from this many
-  var SECOND = 0.75;   // a second style is suggested when it ends this close to the first
 
   function opt(id, label, hint, only) { return { id: id, label: label, hint: hint || '', parent: null, only: only || null }; }
   // the example questions, from Gio's own (2026-12-19). His to rename, merge and extend.
@@ -68,7 +66,7 @@
   function blocks(c, a) { return !!(c && c.q && c.in && c.in.length && a[c.q] !== undefined && c.in.indexOf(a[c.q]) === -1); }
   // what is known before asking: the decade, when the record has a year
   function known(def, year) { var a = {}; if (year && question(def, 'decade')) a.decade = Math.floor(year / 10) * 10 + 's'; return a; }
-  // the first question with no answer that the answers so far do not skip; null = time for the style
+  // the first question with no answer that the answers so far do not skip; null = the record is described
   function next(def, a) {
     return def.questions.filter(function (q) { return a[q.id] === undefined && q.opts.length && !holds(q.skip, a); })[0] || null;
   }
@@ -94,9 +92,9 @@
     });
     return out;
   }
-  // stats = { '<question>/<answer>': { n, styles: { <style>: records } }, '*': the same over every record } over the
-  // records with a style; a kind counts for its parent too. skip = a subject to leave out (the record in hand).
-  function learn(def, saved, skip) {
+  /* how often each answer was given: { '<question>/<answer>': { n, styles: { <working style>: records } } } over the
+     described records; a kind counts for its parent too. The styles are the optional working notes (decision 0246). */
+  function heard(def, saved) {
     var stats = {};
     function count(key, styles) {
       var m = stats[key] = stats[key] || { n: 0, styles: {} };
@@ -104,44 +102,13 @@
     }
     Object.keys(saved || {}).forEach(function (k) {
       var z = saved[k];
-      if (k === skip || !z || !z.a || !(z.styles || []).length) return;
-      count('*', z.styles);
-      said(def, moved(def, z.a)).forEach(function (s) { count(s.key, z.styles); if (s.kindOf) count(s.q + '/' + s.kindOf, z.styles); });
+      if (!z || !z.a) return;
+      said(def, moved(def, z.a)).forEach(function (s) { count(s.key, z.styles || []); if (s.kindOf) count(s.q + '/' + s.kindOf, z.styles || []); });
     });
     return stats;
   }
-  /* the style(s) the earlier records suggest for these answers. Every answer heard on at least MIN records speaks
-     for a style by how much MORE often its records got that style than records in general (so "1980s" or "Drum
-     machine", heard everywhere, say little), weighted up to FULL records; a kind too new to speak lets its parent
-     speak; each style starts from how common it is overall. { styles: [one or two], why: ['Steady digi: Roots on 8 of 10', …], seen } —
-     styles is empty until something was learned. */
-  function suggest(def, stats, a) {
-    var score = {}, why = {}, seen = 0, all = stats['*'] || { n: 0, styles: {} };
-    said(def, moved(def, a)).forEach(function (s) {
-      var m = stats[s.key], id = s.id;
-      if ((!m || m.n < MIN) && s.kindOf) { m = stats[s.q + '/' + s.kindOf]; id = s.kindOf; }
-      if (!m || m.n < MIN) return;
-      seen += 1;
-      var weight = Math.min(m.n, FULL) / FULL;
-      Object.keys(all.styles).forEach(function (st) {
-        var share = (m.styles[st] || 0) / m.n, more = share - all.styles[st] / all.n;
-        score[st] = (score[st] || 0) + more * weight;
-        if (more > 0) (why[st] = why[st] || []).push({ more: more * weight, text: label(def, s.q, id) + ': ' + st + ' on ' + m.styles[st] + ' of ' + m.n });
-      });
-    });
-    // each style starts from how common it is among all the records, so the first records can suggest too
-    if (seen) Object.keys(all.styles).forEach(function (st) { score[st] = (score[st] || 0) + all.styles[st] / all.n; });
-    var names = Object.keys(score).filter(function (n) { return seen && score[n] > 0.0001; }).sort(function (x, y) { return score[y] - score[x] || (x < y ? -1 : 1); });
-    var styles = names.filter(function (n, i) { return i === 0 || score[n] >= score[names[0]] * SECOND; }).slice(0, 2);
-    var lines = [];
-    styles.forEach(function (st) {
-      if (!(why[st] || []).length) { lines.push('Your records so far: ' + st + ' on ' + all.styles[st] + ' of ' + all.n); return; }
-      why[st].sort(function (x, y) { return y.more - x.more; }).slice(0, 3).forEach(function (w) { lines.push(w.text); });
-    });
-    return { styles: styles, why: lines, seen: seen };
-  }
-  /* what the answers say a style is: per style, how many records, how many Gio corrected, and the answers heard
-     on at least a third of them, commonest first: [{ style, n, fixed, answers: [{ text, n }] }] */
+  /* what the answers say a working style is: per style, how many records and the answers heard on at least a
+     third of them, commonest first: [{ style, n, answers: [{ text, n }] }] */
   function definitions(def, saved) {
     var by = {};
     Object.keys(saved || {}).forEach(function (k) {
@@ -149,14 +116,14 @@
       if (!z || !z.a) return;
       var heard = said(def, moved(def, z.a)).filter(function (s) { return s.q !== 'decade'; });
       (z.styles || []).forEach(function (st) {
-        var m = by[st] = by[st] || { n: 0, fixed: 0, heard: {} };
-        m.n += 1; if (!z.agreed && (z.suggested || []).length) m.fixed += 1;   // corrected = there was a suggestion and Gio changed it
+        var m = by[st] = by[st] || { n: 0, heard: {} };
+        m.n += 1;
         heard.forEach(function (s) { var t = fullLabel(def, s.q, s.id); m.heard[t] = (m.heard[t] || 0) + 1; });
       });
     });
     return Object.keys(by).sort(function (x, y) { return by[y].n - by[x].n || (x < y ? -1 : 1); }).map(function (st) {
       var m = by[st], texts = Object.keys(m.heard).filter(function (t) { return m.heard[t] * 3 >= m.n; }).sort(function (x, y) { return m.heard[y] - m.heard[x] || (x < y ? -1 : 1); });
-      return { style: st, n: m.n, fixed: m.fixed, answers: texts.slice(0, 6).map(function (t) { return { text: t, n: m.heard[t] }; }) };
+      return { style: st, n: m.n, answers: texts.slice(0, 6).map(function (t) { return { text: t, n: m.heard[t] }; }) };
     });
   }
   // every style the saved answers name, after the given ones
@@ -264,7 +231,7 @@
     return out;
   }
 
-  return { VAGUE: VAGUE, MIN: MIN, defaultQuiz: defaultQuiz, valid: valid, question: question, option: option, label: label, fullLabel: fullLabel,
-    known: known, next: next, offer: offer, learn: learn, suggest: suggest, definitions: definitions, styles: styles,
+  return { VAGUE: VAGUE, defaultQuiz: defaultQuiz, valid: valid, question: question, option: option, label: label, fullLabel: fullLabel,
+    known: known, next: next, offer: offer, heard: heard, definitions: definitions, styles: styles,
     addOption: addOption, setParent: setParent, removeOption: removeOption, mergeOption: mergeOption, remapAnswers: remapAnswers, upgrade: upgrade, moved: moved };
 });

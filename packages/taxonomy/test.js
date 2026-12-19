@@ -55,34 +55,20 @@ assert.strictEqual(Q.fullLabel(kind.def, 'rhythm', kind.id), 'Dancehall, with ro
 const kind2 = Q.addOption(kind.def, 'rhythm', 'Stalag', kind.id);
 assert.strictEqual(Q.option(Q.question(kind2.def, 'rhythm'), kind2.id).parent, 'rolls');
 const D = kind.def;
-// nothing learned: no suggestion
-assert.deepStrictEqual(Q.suggest(D, Q.learn(D, {}), { drums: 'machine', rhythm: added.id }).styles, []);
-// learning: an answer speaks from two records; shares decide; a kind too new lets its parent speak
-const rec = (rhythmId, lyrics, styles, agreed) => ({ a: { decade: '1980s', drums: 'machine', rhythm: rhythmId, voice: 'singer', lyrics: lyrics }, styles: styles, suggested: agreed === false ? ['Roots'] : [], agreed: agreed !== false });
-const saved = { r1: rec(added.id, 'conscious', ['Roots']), r2: rec(added.id, 'conscious', ['Roots']), r3: rec(added.id, 'love', ['Lovers Rock'], false),
-  r4: rec('rolls', 'slack', ['Dancehall']), r5: rec('rolls', 'party', ['Dancehall']), r6: rec(kind.id, 'reality', ['Dancehall']), r7: rec('rolls', 'unsure', []) };
-const stats = Q.learn(D, saved);
+// heard: every described record counts, with or without a working style; a kind counts for its parent
+const rec = (rhythmId, lyrics, styles, decade) => ({ a: { decade: decade || '1980s', drums: 'machine', rhythm: rhythmId, voice: 'singer', lyrics: lyrics }, styles: styles });
+const saved = { r1: rec(added.id, 'conscious', ['Roots']), r2: rec(added.id, 'conscious', ['Roots']), r3: rec(added.id, 'love', ['Lovers Rock']),
+  r4: rec('rolls', 'slack', ['Dancehall'], '1990s'), r5: rec('rolls', 'party', ['Dancehall'], '1990s'), r6: rec(kind.id, 'reality', ['Dancehall']), r7: rec('rolls', 'unsure', []) };
+const stats = Q.heard(D, saved);
 assert.deepStrictEqual(stats['rhythm/' + added.id], { n: 3, styles: { Roots: 2, 'Lovers Rock': 1 } });
-assert.strictEqual(stats['rhythm/rolls'].n, 3);   // the kind counts for its parent, the record with no style does not count
+assert.deepStrictEqual(stats['rhythm/rolls'], { n: 4, styles: { Dancehall: 3 } });
 assert.strictEqual(stats['lyrics/unsure'], undefined);
-const s1 = Q.suggest(D, stats, { decade: '1980s', drums: 'machine', rhythm: added.id, voice: 'singer', lyrics: 'conscious' });
-assert.deepStrictEqual(s1.styles, ['Roots']);
-assert.ok(s1.why.indexOf('Conscious: Roots on 2 of 2') >= 0 && s1.why.indexOf('Steady digi: Roots on 2 of 3') >= 0);
-const s2 = Q.suggest(D, stats, { rhythm: kind.id });
-assert.deepStrictEqual(s2.styles, ['Dancehall']);
-assert.deepStrictEqual(s2.why, ['Dancehall, with rolls: Dancehall on 3 of 3']);
-// the first records: one style so far is the suggestion, once an answer was heard twice
-const first = { r1: rec(added.id, 'conscious', ['Roots']), r2: rec(added.id, 'conscious', ['Roots']) };
-assert.deepStrictEqual(Q.suggest(D, Q.learn(D, first), { rhythm: added.id }), { styles: ['Roots'], why: ['Your records so far: Roots on 2 of 2'], seen: 1 });
-assert.deepStrictEqual(Q.suggest(D, Q.learn(D, first), { rhythm: 'rolls' }).styles, []);
-assert.strictEqual(Q.learn(D, saved, 'r3')['rhythm/' + added.id].n, 2);   // the record in hand is left out
-// definitions: per style, the answers heard on a third of its records, and the corrections
+assert.deepStrictEqual(Q.heard(D, {}), {});
+// definitions: per working style, the answers heard on a third of its records
 const defs = Q.definitions(D, saved);
 assert.strictEqual(defs[0].style, 'Dancehall'); assert.strictEqual(defs[0].n, 3);
 assert.deepStrictEqual(defs[0].answers.slice(0, 2).map((x) => x.text), ['Drum machine', 'Singer']);
 assert.ok(defs[0].answers.some((x) => x.text === 'Dancehall, with rolls: Two Friends' && x.n === 1));
-assert.strictEqual(defs.filter((d) => d.style === 'Lovers Rock')[0].fixed, 1);
-assert.strictEqual(Q.definitions(D, { r1: { a: { rhythm: 'rolls' }, styles: ['Dancehall'], suggested: [], agreed: false } })[0].fixed, 0);   // no suggestion = nothing to correct
 assert.deepStrictEqual(Q.styles(saved, ['Roots']), ['Roots', 'Lovers Rock', 'Dancehall']);
 // kinds move: made a kind, set free, removed with their answer staying, merged
 const asKind = Q.setParent(D, 'rhythm', added.id, 'onedrop');
@@ -111,4 +97,52 @@ assert.deepStrictEqual(up.moved, { q101: 'rhythm' });
 assert.deepStrictEqual(Q.moved(up, { rhythm: 'rolls', q101: 'o102', voice: 'singer' }), { rhythm: 'o102', voice: 'singer' });
 assert.strictEqual(Q.upgrade(def), def);
 assert.strictEqual(Q.upgrade(up), up);
+// ── groups (decision 0246) ──
+const G = require('./groups.js');
+const grecs = G.records(D, Object.assign({ junk: { styles: ['x'] } }, saved));
+assert.strictEqual(grecs.length, 7);
+// by rhythm: kinds under their answer, biggest first
+const byR = G.groupBy(D, grecs, 'rhythm');
+assert.deepStrictEqual(byR.rows.map((r) => [r.id, r.n]), [['rolls', 4], [added.id, 3]]);
+assert.deepStrictEqual(byR.rows[0].kinds, [{ id: kind.id, label: 'Two Friends', n: 1 }]);
+assert.strictEqual(byR.rest, 0);
+// split a group by a second question, or by its kinds
+const gsplit = G.groupBy(D, grecs, 'decade', byR.rows[0].where);
+assert.deepStrictEqual(gsplit.rows.map((r) => [r.id, r.n]), [['1980s', 2], ['1990s', 2]]);
+assert.strictEqual(G.key(gsplit.rows[0].where), 'decade=1980s,rhythm=rolls');
+assert.deepStrictEqual(G.parse(D, 'decade=1980s,rhythm=rolls'), { decade: ['1980s'], rhythm: ['rolls'] });
+assert.strictEqual(G.parse(D, 'rhythm=nope'), null); assert.strictEqual(G.parse(D, ''), null);
+const gkinds = G.byKinds(D, grecs, 'rhythm', 'rolls');
+assert.deepStrictEqual([gkinds.rows.map((r) => [r.id, r.n]), gkinds.rest], [[[kind.id, 1]], 3]);
+assert.strictEqual(G.groupBy(D, grecs, 'lyrics').rest, 1);   // "Not sure" says nothing
+assert.strictEqual(G.title(D, { rhythm: ['rolls', added.id], decade: ['1980s'] }), '1980s · Dancehall, with rolls + Steady digi');
+// naming: a candidate is its definition; an empty name takes it away
+let store = G.name(G.empty(), { rhythm: [added.id] }, ' Digi roots ');
+assert.deepStrictEqual(store.list, [{ id: 'g101', name: 'Digi roots', where: { rhythm: [added.id] } }]);
+store = G.name(store, { rhythm: [added.id] }, 'Steady');
+assert.deepStrictEqual(store.list.map((c) => c.name), ['Steady']);
+store = G.name(store, { rhythm: [kind.id] }, 'Two Friends style');
+const gplan = G.plan(D, store, grecs, 'rhythm');
+assert.deepStrictEqual(gplan.rows.map((r) => [r.label, r.name, r.n]), [['Dancehall, with rolls', '', 4], ['Steady digi', 'Steady', 3]]);
+assert.deepStrictEqual(gplan.rows[0].inside, [{ name: 'Two Friends style', n: 1 }]);
+// measured: thin under 5, fat over a third once 15 are described; overlap between candidates
+let cands = G.candidates(D, store, grecs);
+assert.deepStrictEqual(cands.map((c) => [c.name, c.n, c.thin, c.fat]), [['Steady', 3, true, false], ['Two Friends style', 1, true, false]]);
+assert.deepStrictEqual(cands[0].also, []);
+assert.strictEqual(G.covered(D, store, grecs), 4);
+assert.deepStrictEqual(G.measure(6, 15), { n: 6, share: 0.4, thin: false, fat: true });
+assert.strictEqual(G.measure(6, 14).fat, false);
+assert.strictEqual(G.verdict(G.measure(2, 30)), 'thin: under 5 records');
+// merge: two answers under one name stand as one row; the single candidates they were go
+const gm = G.merge(store, 'rhythm', [added.id], ['rolls'], '');
+assert.deepStrictEqual(gm.store.list.map((c) => [c.name, G.key(c.where)]), [['Two Friends style', 'rhythm=' + kind.id], ['Steady', 'rhythm=' + [added.id, 'rolls'].sort().join('+')]]);
+const plan2 = G.plan(D, gm.store, grecs, 'rhythm');
+assert.deepStrictEqual(plan2.rows.map((r) => [r.name, r.n]), [['Steady', 7]]);
+cands = G.candidates(D, gm.store, grecs);
+assert.deepStrictEqual(cands[1].also, [{ name: 'Steady', n: 1, inside: true, holds: false }]);
+assert.deepStrictEqual(G.noted(G.pick(D, grecs, { rhythm: ['rolls'] })), [{ style: 'Dancehall', n: 3 }]);
+// a candidate whose answer was removed is dropped
+assert.deepStrictEqual(G.clean(Q.removeOption(D, 'rhythm', kind.id), gm.store).list.map((c) => c.name), ['Steady']);
+assert.strictEqual(G.first(D), 'rhythm');
+
 console.log('taxonomy: ok');
