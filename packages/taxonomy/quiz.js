@@ -140,6 +140,20 @@
     next.questions.forEach(function (x) { fix(x.skip); x.opts.forEach(function (o) { fix(o.only); }); });
     return next;
   }
+  // a new answer to a question, added while playing (decision 0242): no hint, no condition, no rules yet, placed before
+  // the answers that say nothing (Something else, Not sure). A name the question already has gives that answer back.
+  // Returns { def: <new cascade, or the same one>, id }.
+  function addOption(def, qid, label) {
+    var name = String(label || '').trim(), q = question(def, qid);
+    if (!q || !name) return { def: def, id: null };
+    var same = q.opts.filter(function (o) { return o.label.trim().toLowerCase() === name.toLowerCase(); })[0];
+    if (same) return { def: def, id: same.id };
+    var next = JSON.parse(JSON.stringify(def)), opts = question(next, qid).opts, at = opts.length;
+    next.n = (next.n || 100) + 1;
+    while (at > 0 && VAGUE.test(opts[at - 1].id)) at--;
+    opts.splice(at, 0, { id: 'o' + next.n, label: name, hint: '', only: null, lean: {}, adds: [] });
+    return { def: next, id: 'o' + next.n };
+  }
   // the saved quiz answers that gave the merged answer, rewritten to the kept one: { <subject>: <new answer> }
   function remapAnswers(saved, qid, fromId, intoId) {
     var out = {};
@@ -155,5 +169,5 @@
   }
 
   return { POINTS: POINTS, LEAN_NEXT: LEAN_NEXT, LEAN_TEXT: LEAN_TEXT, VAGUE: VAGUE, defaultQuiz: defaultQuiz, valid: valid, question: question, label: label,
-    known: known, next: next, options: options, derive: derive, styles: styles, signature: signature, definitions: definitions, ruleText: ruleText, mergeOption: mergeOption, remapAnswers: remapAnswers };
+    known: known, next: next, options: options, derive: derive, styles: styles, signature: signature, definitions: definitions, ruleText: ruleText, mergeOption: mergeOption, remapAnswers: remapAnswers, addOption: addOption };
 });

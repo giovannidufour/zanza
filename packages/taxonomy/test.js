@@ -62,4 +62,14 @@ assert.strictEqual(Q.question(def2, 'rhythm').opts.length, rhythm.opts.length);
 assert.deepStrictEqual(Object.keys(Q.remapAnswers(saved, 'rhythm', 'rockers', 'onedrop')), ['r2']);
 assert.strictEqual(Q.remapAnswers(saved, 'rhythm', 'rockers', 'onedrop').r2.a.rhythm, 'onedrop');
 assert.strictEqual(saved.r2.a.rhythm, 'rockers');
+// a new answer while playing: before the vague ones, the original untouched; a known name gives the existing answer
+const added = Q.addOption(def, 'rhythm', ' Steady digi ');
+const addedOpts = Q.question(added.def, 'rhythm').opts, addedAt = addedOpts.findIndex((o) => o.id === added.id);
+assert.strictEqual(addedOpts[addedAt].label, 'Steady digi');
+assert.ok(addedOpts.slice(addedAt + 1).every((o) => Q.VAGUE.test(o.id)) && !Q.VAGUE.test(addedOpts[addedAt - 1].id));
+assert.strictEqual(Q.question(def, 'rhythm').opts.length, rhythm.opts.length);
+assert.ok(Q.options(Q.question(added.def, 'rhythm'), { decade: '1980s', drums: 'machine' }).some((o) => o.id === added.id));
+assert.deepStrictEqual(Q.addOption(def, 'rhythm', 'one DROP'), { def: def, id: 'onedrop' });
+assert.strictEqual(Q.addOption(def, 'rhythm', '  ').id, null);
+assert.ok(Q.valid(added.def));
 console.log('taxonomy: ok');
