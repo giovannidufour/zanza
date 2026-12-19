@@ -4561,7 +4561,7 @@
         };
         var count = Object.keys(sel).reduce(function (n, k) { return n + sel[k].length; }, 0);
         sheet = h(React.Fragment, null,
-          sdef.questions.filter(function (q) { return q.opts.length; }).map(function (q) {
+          sdef.questions.map(function (q) {   // a question with no answer yet stays: here is where its answers get added
             var box = function (o, kind) {
               return h(Z.Checkbox, { key: o.id, className: kind ? 'admin-play__check--kind' : undefined, checked: ticked(q.id).indexOf(o.id) >= 0, disabled: busy, title: o.hint || undefined,
                 onChange: function () { tick(q.id, o.id); }, label: o.label });
@@ -4569,9 +4569,9 @@
             return h('div', { key: q.id, className: 'admin-play__field', role: 'group', 'aria-labelledby': 'sheet-' + q.id },
               h('div', { className: 'admin-play__ask' }, h('p', { className: 'label-medium', id: 'sheet-' + q.id }, q.q),
                 h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { setEditing({ q: q.id, o: null }); } }, 'Edit answers')),
-              h('div', { className: 'admin-play__checks' }, QZ.offer(q, {}, true).list.reduce(function (rows, x) {
+              q.opts.length ? h('div', { className: 'admin-play__checks' }, QZ.offer(q, {}, true).list.reduce(function (rows, x) {
                 return rows.concat([box(x.o)], x.kinds.map(function (k) { return box(k, true); }));
-              }, [])),
+              }, [])) : h('p', { className: 'body-small admin-play__moderate' }, 'No answer yet. Add the first one.'),
               h('form', { className: 'admin-play__add', onSubmit: function (e) {
                 e.preventDefault();
                 var made = QZ.addOption(sdef, q.id, adds[q.id], null);
