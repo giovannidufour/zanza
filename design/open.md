@@ -103,7 +103,8 @@ Everything undecided, parked or to fix lives here and nowhere else. When an item
 
 ## Figma to fix
 
-- **Play → Quiz (0241)**: the Quiz card (answer trail, answers with a hint, verdict box) and Edit the quiz (questions, a question, an answer with the style Buttons and Merge into) are in code only. Draw them on BACKEND → `Play` from the existing components.
+- **Play → Quiz answers with a hint (0241)**: `button` has no second line, so Figma has `play option` (a look-alike of the large secondary button with a body/small hint) and the code puts a span inside a Button (`.admin-play__option`). If hints stay, give `button` a `hint` text + boolean and drop `play option`.
+- **Play → Edit the quiz (0241)**: `admin page title` does not wrap, a long question as title overflows at 375 (the code wraps). 
 
 - **0173 Scanner waveform (2446:26014)**: 480 bars instead of 240, bar width 50% of the step, heights as (peak / clip peak)²; the code draws it since 2026-11-24.
 - `action bar` (BACKEND): no `status` slot above the buttons; code shows the error or "Unsaved changes" there on mobile (0118). Add a text slot + boolean.

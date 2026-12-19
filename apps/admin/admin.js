@@ -4560,7 +4560,7 @@
         h(Z.Input, { id: 'cascade-hint', label: 'Hint under it', optional: true, value: o.hint || '', onChange: function (e) { var v = e.target.value; change(function (d) { d.questions[qi].opts[oi].hint = v; }); } }),
         h('p', { className: 'label-medium', id: 'cascade-styles' }, 'What it says about the style'),
         h('p', { className: 'body-small admin-play__moderate' }, 'Tap a style to change it: leans (2 points), strongly (4), rules out.'),
-        h('div', { className: 'admin-play__answers', role: 'group', 'aria-labelledby': 'cascade-styles' }, QZ.styles(def, state.styles).map(function (s) {
+        h('div', { className: 'admin-play__rules', role: 'group', 'aria-labelledby': 'cascade-styles' }, QZ.styles(def, state.styles).map(function (s) {
           var v = (o.lean || {})[s] || '';
           return h(Z.Button, { key: s, hierarchy: v === 'strong' ? 'primary' : 'secondary', suffix: v ? QZ.LEAN_TEXT[v] : undefined, 'aria-label': s + ': ' + (v ? QZ.LEAN_TEXT[v] : 'says nothing'),
             className: v === 'out' ? 'admin-play__out' : undefined,
