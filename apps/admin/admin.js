@@ -4202,9 +4202,11 @@
   function playPool(game, records, answers) {
     var done = answers[playStore(game)] || {};
     if (game === 'pairs') return TX.pairs().filter(function (p) { return !done[p.id]; }).map(function (p) { return p.id; });
-    var list = records.filter(function (r) { return !done[r.id] && (game !== 'decade' || !r.year); });
+    // a described record marked `redo` comes back, with what is left of its answers already filled in (decision 0249)
+    var list = records.filter(function (r) { return (!done[r.id] || done[r.id].redo) && (game !== 'decade' || !r.year); });
     // Which shelf: the records whose own words give no style come first (nothing set, or only a decade word)
     if (game === 'shelf' || playStore(game) === 'quiz') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
+    if (playStore(game) === 'quiz') list = list.slice().sort(function (a, b) { return (done[b.id] ? 1 : 0) - (done[a.id] ? 1 : 0); });   // the ones to redo first
     return list.map(function (r) { return r.id; });
   }
   function playTotal(game, records) { return game === 'pairs' ? TX.pairs().length : game === 'decade' ? records.filter(function (r) { return !r.year; }).length : records.length; }
@@ -4471,7 +4473,8 @@
           return h(Z.PlayerButton, { key: s.id, playing: playing === s.id, onClick: function () { toggleSample(s); } }, s.title || 'Side ' + (s.track_position || i + 1));
         })) : h('p', { className: 'body-small admin-play__moderate' }, 'No clip on this record.'));
       if (round.game === 'quiz') {
-        var def = quizDefOf(data.answers), qd = draft || { a: {}, order: [], styles: null };
+        var qbefore = (data.answers.quiz || {})[current];   // a record to redo: only the questions it has no answer to are asked
+        var def = quizDefOf(data.answers), qd = draft || { a: qbefore && qbefore.a ? Object.assign({}, qbefore.a) : {}, order: [], styles: qbefore && (qbefore.styles || []).length ? qbefore.styles : null };
         var full = Object.assign(QZ.known(def, record.year), qd.a), step = QZ.next(def, full);
         var trail = qd.order.length ? h('div', { className: 'admin-play__trail' },
           h(Z.TagGroup, { 'aria-label': 'Your answers' }, qd.order.map(function (k) { return h(Z.Tag, { key: k }, QZ.label(def, k, qd.a[k])); })),
@@ -4552,7 +4555,11 @@
         /* Checklist (decision 0248): the Quiz's questions all at once, every answer a checkbox. No order, nothing
            hidden, no answer depends on another, any number per question. Saved as the same row as the Quiz. */
         var sdef = quizDefOf(data.answers), known = QZ.known(sdef, record.year), sel = draft && draft.sel;
-        if (!sel) { sel = {}; Object.keys(known).forEach(function (k) { sel[k] = [known[k]]; }); }
+        var sbefore = (data.answers.quiz || {})[current];   // a record to redo keeps the answers it still has
+        if (!sel) {
+          sel = {}; Object.keys(known).forEach(function (k) { sel[k] = [known[k]]; });
+          if (sbefore && sbefore.a) sdef.questions.forEach(function (q) { var had = QZ.given(sbefore.a, q.id).filter(function (id) { return QZ.option(q, id); }); if (had.length) sel[q.id] = had; });
+        }
         var ticked = function (qid) { return sel[qid] || []; };
         var tick = function (qid, id) {
           var next = Object.assign({}, sel), cur = ticked(qid);
@@ -4598,7 +4605,7 @@
           h(Z.Button, { size: 'large', disabled: busy || !count, onClick: function () {
             var a = {};
             sdef.questions.forEach(function (q) { var ids = ticked(q.id).filter(function (id) { return QZ.option(q, id); }); if (ids.length) a[q.id] = ids.length === 1 ? ids[0] : ids; });
-            answer({ a: a, styles: [] });
+            answer({ a: a, styles: sbefore && sbefore.styles ? sbefore.styles : [] });
           } }, 'Save and next'));
       } else if (round.game === 'shelf') {
         var said = TX.facetOf('style', record.genres, record.tags);
@@ -4635,7 +4642,7 @@
     return h('div', { className: 'admin-section admin-play' + (sheet ? ' admin-play--sheet' : '') },
       h('div', { className: 'admin-play__top' },
         h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Stop'),
-        h('p', { className: 'label-small admin-play__step' }, title + ' · ' + (round.i + 1) + ' of ' + round.queue.length)),
+        h('p', { className: 'label-small admin-play__step' }, title + ' · ' + (round.i + 1) + ' of ' + round.queue.length + (playStore(round.game) === 'quiz' && ((data.answers.quiz || {})[current] || {}).redo ? ' · to redo' : ''))),
       h(Z.ProgressBar, { value: round.i / round.queue.length * 100, 'aria-label': 'Round progress' }),
       // the Checklist puts the record on the left and every question on the right (one column on phones)
       sheet ? h('div', { className: 'admin-play__sheet' },
