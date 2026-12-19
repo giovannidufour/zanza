@@ -326,6 +326,8 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__answers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .admin-play__answers > * { min-width: 0; white-space: normal; text-align: center; }
 .admin-play > .hm-button[data-size="large"] { width: 100%; }
+.admin-play__ask { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.admin-play__ask > p { margin: 0; min-width: 0; }
 .admin-play__add { display: flex; gap: 8px; align-items: end; }
 .admin-play__add > :first-child { flex: 1 1 auto; min-width: 0; }
 .admin-play__skip { align-self: center; }

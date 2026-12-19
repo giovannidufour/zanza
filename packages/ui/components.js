@@ -1585,6 +1585,30 @@
           props.confirmLabel)));
   }
 
+  /* ── Drawer ────────────────────────────────────────────────────────────
+     Figma: page `dialog` → `drawer` (device=desktop | mobile; decision 0243): a panel on the right edge to change
+     something without leaving the page behind it. desktop: 480 wide, full height, 1px border-divider-strong on the
+     left; mobile: the whole screen. surface/base, backdrop surface/scrim. head = title (label/large, uppercase) +
+     `icon button` close, padding 16, bottom border divider/strong; body = padding 16, scrolls.
+     Native <dialog> opened with showModal() while mounted: focus is trapped, Esc and a click on the backdrop close,
+     focus returns to the opener. Mount it to open, unmount it to close. */
+  function Drawer(props) {
+    var ref = React.useRef(null), titleId = useId();
+    React.useLayoutEffect(function () {   // layout: it closes before React removes it, so the focus goes back to the opener
+      var d = ref.current; if (!d) return;
+      if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+      return function () { if (d.open && d.close) d.close(); };
+    }, []);
+    function close() { if (props.onClose) props.onClose(); }
+    return h('dialog', Object.assign({ ref: ref, className: cx('hm-drawer', props.className), 'aria-labelledby': titleId,
+      onCancel: function (e) { e.preventDefault(); close(); },
+      onClick: function (e) { if (e.target === ref.current) close(); } }, omit(props, ['title', 'children', 'className', 'onClose', 'closeLabel'])),
+      h('div', { className: 'hm-drawer__head' },
+        h('h2', { id: titleId, className: 'hm-dialog__title label-large' }, props.title),
+        h(IconButton, { icon: h(CloseIcon), 'aria-label': props.closeLabel || 'Close', onClick: close })),
+      h('div', { className: 'hm-drawer__body' }, props.children));
+  }
+
   /* ── NewsletterDialog ───────────────────────────────────────────────────
      Figma: page `dialog` → `newsletter dialog` (2026-11-18, decision 0121): the Dialog shell (surface/base, 1px
      divider/strong, padding 16, gap 24) with a head row (title label/large uppercase + `icon button` close, icon-x),
@@ -2276,5 +2300,5 @@
            FilterFacet: FilterFacet, FiltersLayer: FiltersLayer, PlpHeader: PlpHeader, MenuItem: MenuItem, MenuGroup: MenuGroup, MenuLayer: MenuLayer, Footer: Footer, FooterLinks: FooterLinks, FooterNewsletter: FooterNewsletter, SelectButton: SelectButton, ChevronRightIcon: ChevronRightIcon, ChevronLeftIcon: ChevronLeftIcon,
            TradeNote: TradeNote, DiscogsCard: DiscogsCard, Step: Step,
            ReleaseOption: ReleaseOption, ReleaseList: ReleaseList, ChosenRelease: ChosenRelease, ListingNav: ListingNav, JumpTo: JumpTo, DiscogsLink: DiscogsLink, ContentGroupHead: ContentGroupHead, ContentRow: ContentRow, ContentEditorHead: ContentEditorHead, LinkRow: LinkRow, SectionRow: SectionRow, ProgressBar: ProgressBar, useDragOrder: useDragOrder, DragHandle: DragHandle, AdminBar: AdminBar, ListingsHead: ListingsHead, ListingsFilter: ListingsFilter, Stat: Stat, CratePhotoHead: CratePhotoHead, SideSwitch: SideSwitch, CameraViewer: CameraViewer, CropPreview: CropPreview, TurnBar: TurnBar, CheckLine: CheckLine, CaptureSlot: CaptureSlot, CaptureProgress: CaptureProgress, LabelReview: LabelReview, Thumbnail: Thumbnail, MediaStatus: MediaStatus, ListingRow: ListingRow, OfferRow: OfferRow, ActionBar: ActionBar, OrderBlock: OrderBlock, FormSectionHead: FormSectionHead, Marker: Marker, PriceFields: PriceFields,
-           NewsletterDialog: NewsletterDialog, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ProductTile: ProductTile, Price: Price, GalleryCounter: GalleryCounter, ViewToggle: ViewToggle };
+           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ProductTile: ProductTile, Price: Price, GalleryCounter: GalleryCounter, ViewToggle: ViewToggle };
 });

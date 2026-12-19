@@ -1089,6 +1089,19 @@ a.hm-product-card__image { display: block; color: inherit; }
 .hm-dialog__body p { margin: 0; }
 .hm-dialog__actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
 /* newsletter dialog (Figma `newsletter dialog`, decision 0121): head row = title + close icon button, top-aligned, gap 8 */
+/* Drawer (Figma page `dialog` → `drawer`, decision 0243): a panel on the right edge; the whole screen on mobile */
+.hm-drawer {
+  position: fixed; inset: 0 0 0 auto; width: min(480px, 100vw); height: 100%; max-width: none; max-height: none;
+  box-sizing: border-box; margin: 0; padding: 0;
+  display: flex; flex-direction: column;
+  background: var(--surface-base); color: var(--text-strong); font-family: var(--font-sans);
+  border: 0; border-left: 1px solid var(--border-divider-strong);
+}
+.hm-drawer:not([open]) { display: none; }
+.hm-drawer::backdrop { background: var(--surface-scrim); }
+.hm-drawer__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 16px; border-bottom: 1px solid var(--border-divider-strong); }
+.hm-drawer__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: 16px; }
+@media (--mobile) { .hm-drawer { width: 100%; border-left: 0; } }
 .hm-newsletter-dialog__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .hm-newsletter-dialog .hm-footer-newsletter__note a { color: inherit; text-decoration: underline; }
 .hm-newsletter-dialog .hm-footer-newsletter__row { flex-wrap: wrap; }

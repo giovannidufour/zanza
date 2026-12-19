@@ -1497,6 +1497,19 @@ export interface ActionBarProps extends HTMLAttributes<HTMLDivElement> {
 }
 export declare function ActionBar(props: ActionBarProps): JSX.Element;
 
+/** Figma page `dialog` → `drawer` (decision 0243): a panel on the right edge (the whole screen on mobile) to change
+ *  something without leaving the page behind it. A modal native dialog: mount it to open, unmount it to close. */
+export interface DrawerProps extends Omit<HTMLAttributes<HTMLDialogElement>, "title"> {
+  /** What is being changed. Figma: `title`. */
+  title: ReactNode;
+  children: ReactNode;
+  /** Close button, Esc and a click on the backdrop. */
+  onClose: () => void;
+  /** Accessible name of the close button. @default "Close" */
+  closeLabel?: string;
+}
+export declare function Drawer(props: DrawerProps): JSX.Element;
+
 /** Figma `newsletter dialog` (page dialog, decision 0121): the newsletter signup as a modal. A native <dialog>, rendered closed; the page opens it. */
 export interface NewsletterDialogProps extends HTMLAttributes<HTMLDialogElement> {
   /** id of the <dialog> (its title and body ids derive from it). @default "hm-newsletter-dialog" */
