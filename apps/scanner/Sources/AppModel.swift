@@ -11,7 +11,7 @@ final class AppModel: ObservableObject {
     let session = SessionModel()
     /// Price and conditions of the drafts (0196)
     let pricing = PricingModel()
-    enum Tab { case scans, samples, price, info }
+    enum Tab { case scans, samples, images, price, info }
     @Published var tab: Tab = .scans { didSet { session.active = tab == .samples; if tab != .samples { session.stop() } } }
     /// Export and Push to admin run here, one at a time, in the background (0143)
     let jobs = JobQueue()
@@ -319,8 +319,8 @@ final class AppModel: ObservableObject {
     /// 3:4 / 9:16 (0251) from the session clip (its trim, boosted like the MP3) or from the written file (already levelled)
     private struct PlannedVideo { let slot: ClipTarget; let source: URL; var trimStart: Double = 0; var trimEnd: Double = 0; var levelled = true
         let label: URL; let whole: URL?; let format: VideoFormat; let out: URL; let hash: String }
-    /// 0254: the still of a video that is there, when its JPG is missing or older than the video
-    private struct PlannedStill { let slot: ClipTarget; let label: URL; let whole: URL?; let format: VideoFormat; let out: URL }
+    /// 0254: a side image to make (missing, or older than its label / whole-record scan)
+    private struct PlannedImage { let side: String; let label: URL; let whole: URL?; let format: VideoFormat; let out: URL }
 
     /// Where a clip slot's files go: the shop's MP3 / WAV / video folders, or for a Rips name (no SKU) Rips/Mp3, Wav, Video (0218)
     struct ClipDirs { let mp3: URL; let wav: URL; let video: URL }
@@ -331,8 +331,27 @@ final class AppModel: ObservableObject {
     func videoURL(_ name: String) -> URL { clipDirs(name).video.appendingPathComponent(name).appendingPathExtension("mp4") }
     /// 0251: <name>.mp4 (1:1), <name>_3x4.mp4, <name>_9x16.mp4
     func videoURL(_ name: String, _ f: VideoFormat) -> URL { clipDirs(name).video.appendingPathComponent(name + f.suffix).appendingPathExtension("mp4") }
-    /// 0254: the still of each video next to it, <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg
-    func stillURL(_ name: String, _ f: VideoFormat) -> URL { videoURL(name, f).deletingPathExtension().appendingPathExtension("jpg") }
+
+    // MARK: Side images (0254): per label side, one tick per shape, independent of the clips and videos
+    /// label image name (Label A / Label B of a record) → ticked formats (raw values)
+    @Published var sideImages: [String: [String]] = {
+        (UserDefaults.standard.data(forKey: "sideImages").flatMap { try? JSONDecoder().decode([String: [String]].self, from: $0) }) ?? [:]
+    }() { didSet { UserDefaults.standard.set(try? JSONEncoder().encode(sideImages), forKey: "sideImages") } }
+    func wantsImage(_ name: String, format f: VideoFormat) -> Bool { sideImages[name]?.contains(f.rawValue) ?? false }
+    func setImage(_ on: Bool, format f: VideoFormat, image name: String) {
+        var set = Set(sideImages[name] ?? [])
+        if on { set.insert(f.rawValue) } else { set.remove(f.rawValue) }
+        sideImages[name] = VideoFormat.allCases.map(\.rawValue).filter { set.contains($0) }
+        scheduleSync()
+    }
+    /// The open record's side (1 = A, 2 = B): its label image name, label scan and whole-record scan (Images tab)
+    func sideScans(_ role: Int) -> (target: ImageTarget, label: URL?, whole: URL?)? {
+        guard let id = drafts.draft?.id, let c = drafts.cache[id], let n = c.names.first(where: { $0.role == role }) else { return nil }
+        let fulls = ArchiveRecord.isArchive(id) ? drafts.archive.fullScans : originalsFolder
+        return (n, drafts.file(named: n.name, in: drafts.labelsFolder(id)), drafts.file(named: n.name, in: fulls))
+    }
+    /// <label name>.jpg (1:1), <label name>_3x4.jpg, <label name>_9x16.jpg, in the videos folder (Shop) or Rips/Video
+    func imageURL(_ name: String, _ f: VideoFormat) -> URL { clipDirs(name).video.appendingPathComponent(name + f.suffix).appendingPathExtension("jpg") }
     /// "Show in Finder" of an export job
     func exportFolder(_ id: String) -> URL {
         if ArchiveRecord.isArchive(id) { return drafts.archive.mp3 }
@@ -340,7 +359,7 @@ final class AppModel: ObservableObject {
     }
 
     /// Plans the writes of one draft: assigned clips whose inputs changed (or whose files are gone); WAVs and videos unticked go
-    private func plan(_ id: String) -> (writes: [Planned], videos: [PlannedVideo], stills: [PlannedStill], adopt: [(String, String)], dropWAV: [String], dropVideo: [String], dropFormats: [(String, VideoFormat)])? {
+    private func plan(_ id: String) -> (writes: [Planned], videos: [PlannedVideo], images: [PlannedImage], dropImages: [(String, VideoFormat)], adopt: [(String, String)], dropWAV: [String], dropVideo: [String], dropFormats: [(String, VideoFormat)])? {
         guard let c = drafts.cache[id] else { return nil }
         let sku = c.draft.skuText
         let rec = drafts.record(id)
@@ -419,19 +438,24 @@ final class AppModel: ObservableObject {
             if !wav, old?.wav == true { dropWAV.append(slot.name) }
             if !video, old?.video == true { dropVideo.append(slot.name) }
         }
-        // 0254: a JPG of every video that is there and is not being made now (a video made now gets its JPG next time round)
-        var stills: [PlannedStill] = []
-        let making = Set(writes.filter(\.video).map { "\($0.slot.name)|1:1" } + videos.map { "\($0.slot.name)|\($0.format.rawValue)" })
-        for slot in c.clips {
-            guard let label = slot.role.lowercased().first == "b" ? labelB : labelA else { continue }
-            for f in VideoFormat.allCases where !making.contains("\(slot.name)|\(f.rawValue)") && wantsVideo(slot.name, format: f) {
-                let video = videoURL(slot.name, f), out = stillURL(slot.name, f)
-                guard let made = (try? FileManager.default.attributesOfItem(atPath: video.path)[.modificationDate]) as? Date else { continue }
-                let still = (try? FileManager.default.attributesOfItem(atPath: out.path)[.modificationDate]) as? Date
-                if still == nil || still! < made { stills.append(PlannedStill(slot: slot, label: label, whole: f.grooves ? wholeScan(slot) : nil, format: f, out: out)) }
+        // 0254: the side images, by themselves: made when missing or older than their scans, unticked ones to the Trash
+        var images: [PlannedImage] = [], dropImages: [(String, VideoFormat)] = []
+        func modDate(_ u: URL) -> Date? { (try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate]) as? Date }
+        for role in [1, 2] {
+            guard let n = c.names.first(where: { $0.role == role }) else { continue }
+            let label = role == 1 ? labelA : labelB
+            let whole = c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: fullsFolder) }
+            for f in VideoFormat.allCases {
+                let out = imageURL(n.name, f), made = modDate(out)
+                guard wantsImage(n.name, format: f) else { if made != nil { dropImages.append((n.name, f)) }; continue }
+                guard let label else { continue }   // never an image without its label
+                let inputs = [label] + (f.grooves ? [whole].compactMap { $0 } : [])
+                if made == nil || inputs.contains(where: { (modDate($0) ?? .distantPast) > made! }) {
+                    images.append(PlannedImage(side: n.label, label: label, whole: f.grooves ? whole : nil, format: f, out: out))
+                }
             }
         }
-        return (writes, videos, stills, adopt, dropWAV, dropVideo, dropFormats)
+        return (writes, videos, images, dropImages, adopt, dropWAV, dropVideo, dropFormats)
     }
 
     func sync(_ id: String) {
@@ -455,7 +479,7 @@ final class AppModel: ObservableObject {
         }
         for name in p.dropVideo {   // Video unticked: the video goes to the Trash, Undo ticks it again (0177)
             var t = Trashed()
-            t.trash(videoURL(name)); t.trash(stillURL(name, .square))
+            t.trash(videoURL(name))
             let old = exports[name]
             exports[name]?.video = false
             let label = c.clips.first { $0.name == name }?.label ?? name
@@ -471,7 +495,7 @@ final class AppModel: ObservableObject {
         }
         for (name, f) in p.dropFormats {   // 0251: a format unticked: that video goes to the Trash, Undo ticks it again
             var t = Trashed()
-            t.trash(videoURL(name, f)); t.trash(stillURL(name, f))
+            t.trash(videoURL(name, f))
             let old = exports[name]
             exports[name]?.formats?[f.rawValue] = nil
             let label = c.clips.first { $0.name == name }?.label ?? name
@@ -485,15 +509,28 @@ final class AppModel: ObservableObject {
                 }
             }
         }
+        for (name, f) in p.dropImages {   // 0254: a side image unticked: to the Trash, Undo ticks it again
+            var t = Trashed()
+            t.trash(imageURL(name, f))
+            let side = c.names.first { $0.name == name }?.label ?? name
+            if !t.moves.isEmpty {
+                toasts.show("\(side) \(f.rawValue) image moved to Trash") { [weak self] in
+                    guard let self else { return nil }
+                    if let e = t.restore() { return e }
+                    self.setImage(true, format: f, image: name)
+                    return nil
+                }
+            }
+        }
         for (k, h) in p.adopt { exports[k]?.videoHash = h }
-        guard !p.writes.isEmpty || !p.videos.isEmpty || !p.stills.isEmpty else { return }
-        let writes = p.writes, videos = p.videos, stills = p.stills, tagsKnown = c.tags != nil
+        guard !p.writes.isEmpty || !p.videos.isEmpty || !p.images.isEmpty else { return }
+        let writes = p.writes, videos = p.videos, images = p.images, tagsKnown = c.tags != nil
         let dirsOf = Dictionary(writes.map { ($0.slot.name, clipDirs($0.slot.name)) }, uniquingKeysWith: { a, _ in a })
         let showFolder = exportFolder(id)
         if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
         // the activity bar names the job: SKU, or the Archive record's title
         let jobName = ArchiveRecord.isArchive(id) ? c.draft.title : c.draft.skuText
-        let steps = Double(writes.count + videos.count + stills.count)
+        let steps = Double(writes.count + videos.count + images.count)
         jobs.enqueue(draftID: id, sku: jobName, kind: .export, files: Set(writes.map(\.clip.file))) { progress in
             var done: [(String, ExportRecord)] = []
             for (n, w) in writes.enumerated() {
@@ -525,9 +562,9 @@ final class AppModel: ObservableObject {
                                       format: v.format, levelled: v.levelled)
                 made.append((v.slot.name, v.format, v.hash))
             }
-            for (n, st) in stills.enumerated() {   // 0254
-                progress(Double(writes.count + videos.count + n) / steps, "image \(st.slot.label)")
-                try VideoExport.writeStill(label: st.label, whole: st.whole, to: st.out, format: st.format)
+            for (n, im) in images.enumerated() {   // 0254
+                progress(Double(writes.count + videos.count + n) / steps, "image \(im.side) \(im.format.rawValue)")
+                try VideoExport.writeStill(label: im.label, whole: im.whole, to: im.out, format: im.format)
             }
             let finished = done, madeVideos = made
             await MainActor.run {
@@ -546,7 +583,7 @@ final class AppModel: ObservableObject {
             let noCover = done.compactMap { $0.1.missing }
             let what = [done.isEmpty ? nil : "\(done.count) clip\(done.count == 1 ? "" : "s")",
                         made.isEmpty ? nil : "\(made.count) video\(made.count == 1 ? "" : "s")",
-                        stills.isEmpty ? nil : "\(stills.count) image\(stills.count == 1 ? "" : "s")"].compactMap { $0 }.joined(separator: " and ")
+                        images.isEmpty ? nil : "\(images.count) image\(images.count == 1 ? "" : "s")"].compactMap { $0 }.joined(separator: " and ")
             return ((made.isEmpty || !done.isEmpty ? "Exported " : "Made ") + what + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")),
                     videosFolder.flatMap { made.isEmpty || !done.isEmpty ? nil : $0 } ?? showFolder)
         }
@@ -558,8 +595,8 @@ final class AppModel: ObservableObject {
         let dirs = clipDirs(name)
         let hadWAV = t.trash(dirs.wav.appendingPathComponent(name).appendingPathExtension("wav"))
         t.trash(dirs.mp3.appendingPathComponent(name).appendingPathExtension("mp3"))
-        var hadVideo = false
-        for f in VideoFormat.allCases { if t.trash(videoURL(name, f)) { hadVideo = true }; t.trash(stillURL(name, f)) }
+        var hadVideo = t.trash(videoURL(name))
+        for f in VideoFormat.allCases where f != .square { if t.trash(videoURL(name, f)) { hadVideo = true } }
         let record = exports[name]
         let assignment = session.assignments.first { $0.value.name == name }
         exports[name] = nil

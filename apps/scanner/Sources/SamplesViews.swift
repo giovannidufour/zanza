@@ -2,7 +2,7 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
-/// `scanner tabs` (0141): Scans / Samples switch the centre and right columns only (⌘1 / ⌘2)
+/// `scanner tabs` (0141): Scans / Samples / Images (0254) / Price or Info switch the centre and right columns only (⌘1–⌘4)
 struct ScannerTabs: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
@@ -11,12 +11,14 @@ struct ScannerTabs: View {
                 .keyboardShortcut("1", modifiers: .command)
             Button("Samples") { model.tab = .samples }.buttonStyle(ZButtonStyle(primary: model.tab == .samples))
                 .keyboardShortcut("2", modifiers: .command)
-            if model.drafts.isArchive {   // the Archive's third tab: the record's words (0223); no Price (0218)
+            Button("Images") { model.tab = .images }.buttonStyle(ZButtonStyle(primary: model.tab == .images))   // 0254
+                .keyboardShortcut("3", modifiers: .command)
+            if model.drafts.isArchive {   // the Archive's last tab: the record's words (0223); no Price (0218)
                 Button("Info") { model.tab = .info }.buttonStyle(ZButtonStyle(primary: model.tab == .info))
-                    .keyboardShortcut("3", modifiers: .command)
+                    .keyboardShortcut("4", modifiers: .command)
             } else {
                 Button("Price") { model.tab = .price }.buttonStyle(ZButtonStyle(primary: model.tab == .price))   // 0196
-                    .keyboardShortcut("3", modifiers: .command)
+                    .keyboardShortcut("4", modifiers: .command)
             }
             Spacer()
         }
@@ -296,7 +298,7 @@ struct ExportPanel: View {
                 FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }
                 FolderField(title: "WAV to (clips with WAV ticked)", url: model.wavFolder) { model.chooseExportFolder(.wav) }
                 FolderField(title: "Videos to (clips with Video ticked)", url: model.videoFolder) { model.chooseExportFolder(.video) }
-                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video 1:1 / 3:4 / 9:16 ticked: also <name>.mp4 / <name>_3x4.mp4 / <name>_9x16.mp4, the label of that side with the clip, and the same image as a JPG next to it (<name>_3x4.jpg…); a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
+                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video 1:1 / 3:4 / 9:16 ticked: also <name>.mp4 / <name>_3x4.mp4 / <name>_9x16.mp4, the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
             if AudioExport.lame == nil {

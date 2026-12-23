@@ -30,9 +30,9 @@ extension AppModel {
             guard let after else { report.append("\(old.displayTitle): new names not readable"); continue }
             taken.formUnion(after.images.map(\.name)); takenClips.formUnion(after.clips.map(\.name))
 
-            func move(_ from: String, _ to: String, in dir: URL) {
+            func move(_ from: String, _ to: String, in dir: URL, only ext: String? = nil) {
                 guard from != to, let items = try? fm.contentsOfDirectory(atPath: dir.path) else { return }
-                for f in items where (f as NSString).deletingPathExtension == from {
+                for f in items where (f as NSString).deletingPathExtension == from && (ext == nil || (f as NSString).pathExtension == ext) {
                     let ext = (f as NSString).pathExtension
                     let target = dir.appendingPathComponent(ext.isEmpty ? to : to + "." + ext)
                     if fm.fileExists(atPath: target.path) { report.append("kept \(dir.lastPathComponent)/\(f): \(target.lastPathComponent) already exists"); continue }
@@ -42,6 +42,8 @@ extension AppModel {
             }
             for (a, b) in zip(before.images, after.images) where a.role == b.role {
                 move(a.name, b.name, in: store.labels); move(a.name, b.name, in: store.fullScans)
+                for f in VideoFormat.allCases { move(a.name + f.suffix, b.name + f.suffix, in: store.video, only: "jpg") }   // side images 0254 (a video by that name is a clip's)
+                if let t = sideImages.removeValue(forKey: a.name) { sideImages[b.name] = t }
             }
             for a in before.clips {
                 guard let b = after.clips.first(where: { $0.line == a.line }) else { continue }
@@ -68,15 +70,16 @@ extension AppModel {
             return ["names not readable: files not renamed"]
         }
         var moves: [(dir: URL, from: String, to: String)] = []   // file names with extension
-        func plan(_ a: String, _ b: String, in dir: URL) {
+        func plan(_ a: String, _ b: String, in dir: URL, only ext: String? = nil) {
             guard a != b, let items = try? fm.contentsOfDirectory(atPath: dir.path) else { return }
-            for f in items where (f as NSString).deletingPathExtension == a {
+            for f in items where (f as NSString).deletingPathExtension == a && (ext == nil || (f as NSString).pathExtension == ext) {
                 let ext = (f as NSString).pathExtension
                 moves.append((dir, f, ext.isEmpty ? b : b + "." + ext))
             }
         }
         for (a, b) in zip(before.images, after.images) where a.role == b.role {
             plan(a.name, b.name, in: store.labels); plan(a.name, b.name, in: store.fullScans)
+            for f in VideoFormat.allCases { plan(a.name + f.suffix, b.name + f.suffix, in: store.video, only: "jpg") }   // side images 0254
         }
         var clipMap: [String: String] = [:]
         for a in before.clips {
@@ -109,6 +112,9 @@ extension AppModel {
             }
         }
         new.fetched = fetched.isEmpty ? nil : fetched
+        for (a, b) in zip(before.images, after.images) where a.role == b.role && a.name != b.name {   // 0254 side image ticks
+            if let t = sideImages.removeValue(forKey: a.name) { sideImages[b.name] = t }
+        }
         for (a, b) in clipMap where a != b {
             if let e = exports.removeValue(forKey: a) { exports[b] = e }
             for (file, s) in session.assignments where s.draftID == old.draftID && s.name == a { session.assignments[file]?.name = b }

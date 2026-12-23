@@ -23,7 +23,7 @@ enum VideoFormat: String, CaseIterable, Identifiable {
     /// decision 0235: at least 3:01, so YouTube never files the square video as a Short; a shorter clip is followed by
     /// silence while the label stays on screen (same rule as the admin's videos). Only 1:1.
     var minSeconds: Double { self == .square ? 181 : 0 }
-    /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads); the still: .jpg (0254)
+    /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads); side images: <label name>.jpg… (0254)
     var suffix: String {
         switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16" }
     }
@@ -33,6 +33,14 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .square: return "1:1 video for YouTube: the label full frame, at least 3:01"
         case .portrait: return "3:4 video for the Instagram grid: the label big, on the record's grooves"
         case .vertical: return "9:16 video for Reels and Stories: the label big, on the record's grooves"
+        }
+    }
+    /// tooltip of the format's tick on a side image (0254)
+    var imageHelp: String {
+        switch self {
+        case .square: return "1:1 JPG of the label, full frame"
+        case .portrait: return "3:4 JPG for the Instagram grid or a reel cover: the label big, on the record's grooves"
+        case .vertical: return "9:16 JPG for Stories: the label big, on the record's grooves"
         }
     }
     var menuTitle: String {
@@ -176,19 +184,10 @@ enum VideoExport {
         return squareImage(whole, side: side).map { ($0, side) }
     }
 
-    /// The still of a video as a JPG next to it (0254): <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg, the same frame
-    /// (label, grooves) as the video, for a reel cover or an image post. Written under a temporary name, then moved over.
+    /// A side image (0254): the label in one of the shapes, the same picture as that shape's video (label, grooves), as a JPG
+    /// for a reel cover or an image post. Written under a temporary name, then moved over.
     static func writeStill(label: URL, whole: URL? = nil, to out: URL, format: VideoFormat) throws {
-        let photo = format.photo
-        guard let image = squareImage(label, side: photo) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
-        let grooves = format.grooves ? whole.flatMap { groovesImage($0, label: label, photo: photo) } : nil
-        guard let pb = pixelBuffer(image, grooves: grooves, format: format, photo: photo) else { throw ScanError.message("Cannot draw the label") }
-        CVPixelBufferLockBaseAddress(pb, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
-        guard let ctx = CGContext(data: CVPixelBufferGetBaseAddress(pb), width: format.width, height: format.height, bitsPerComponent: 8,
-                                  bytesPerRow: CVPixelBufferGetBytesPerRow(pb), space: CGColorSpace(name: CGColorSpace.sRGB)!,
-                                  bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-              let still = ctx.makeImage() else { throw ScanError.message("Cannot draw the label") }
+        guard let still = stillImage(label: label, whole: whole, format: format) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
         try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
         let tmp = out.deletingLastPathComponent().appendingPathComponent(".\(out.deletingPathExtension().lastPathComponent).part.jpg")
         try? FileManager.default.removeItem(at: tmp)
@@ -197,6 +196,19 @@ enum VideoExport {
         guard CGImageDestinationFinalize(dest) else { try? FileManager.default.removeItem(at: tmp); throw ScanError.message("Cannot write \(out.lastPathComponent)") }
         if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
         else { try FileManager.default.moveItem(at: tmp, to: out) }
+    }
+
+    /// The picture of a side image / video frame (0254), also the Images tab's preview
+    static func stillImage(label: URL, whole: URL? = nil, format: VideoFormat) -> CGImage? {
+        let photo = format.photo
+        guard let image = squareImage(label, side: photo) else { return nil }
+        let grooves = format.grooves ? whole.flatMap { groovesImage($0, label: label, photo: photo) } : nil
+        guard let pb = pixelBuffer(image, grooves: grooves, format: format, photo: photo) else { return nil }
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        return CGContext(data: CVPixelBufferGetBaseAddress(pb), width: format.width, height: format.height, bitsPerComponent: 8,
+                         bytesPerRow: CVPixelBufferGetBytesPerRow(pb), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                         bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)?.makeImage()
     }
 
     /// The image drawn into one BGRA buffer, reused for every frame: `photo` px square, centred on black or on the
