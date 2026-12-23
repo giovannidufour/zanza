@@ -3,18 +3,48 @@ import CoreGraphics
 import CoreVideo
 import ImageIO
 
-/// The square video of one clip (0177): the label crop of its side, still and full frame, with the clip audio.
-/// 1080 × 1080, H.264 at 30 fps + AAC, one file for Instagram feed and Reels alike, at least 3:01 (0235). Same trim and same +8 dB boost as the MP3 (0157).
-enum VideoExport {
-    static let side = 1080
-    static let fps: Int32 = 30
+/// The shape of a clip's video (decision 0251, Gio 2026-12-23), the same table as VIDEO_FORMATS in apps/admin/admin.js.
+/// 1:1 = the label full frame, at least 3:01 (0235, YouTube). 3:4 and 9:16 = the label at 1368 px (95 % of the 1440 px that
+/// Instagram's 3:4 profile grid shows) centred, sides cut, on the grooves of the side's whole-record scan (black without one),
+/// as long as the clip (reels over 3 minutes are not recommended).
+enum VideoFormat: String, CaseIterable, Identifiable {
+    case square = "1:1", portrait = "3:4", vertical = "9:16"
+    var id: String { rawValue }
+    var width: Int { 1080 }
+    var height: Int {
+        switch self { case .square: return 1080; case .portrait: return 1440; case .vertical: return 1920 }
+    }
+    /// the label's side in pixels
+    var photo: Int { self == .square ? 1080 : 1368 }
+    /// Gio 2026-12-23: around the label, the record's grooves instead of black, from the whole-record scan of that side
+    /// (Full scan / originals), at the label's scale; black when there is none
+    var grooves: Bool { self != .square }
     /// decision 0235: at least 3:01, so YouTube never files the square video as a Short; a shorter clip is followed by
-    /// silence while the label stays on screen (same rule as the admin's videos)
-    static let minSeconds: Double = 181
+    /// silence while the label stays on screen (same rule as the admin's videos). Only 1:1.
+    var minSeconds: Double { self == .square ? 181 : 0 }
+    /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads)
+    var suffix: String {
+        switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16" }
+    }
+    var menuTitle: String {
+        switch self {
+        case .square: return "1:1 (YouTube)"
+        case .portrait: return "3:4 (Instagram grid)"
+        case .vertical: return "9:16 (Reels, Stories)"
+        }
+    }
+}
+
+/// The video of one clip (0177): the label crop of its side, still, with the clip audio, in one of VideoFormat (0251).
+/// H.264 at 30 fps + AAC. Same trim and same +8 dB boost as the MP3 (0157).
+enum VideoExport {
+    static let fps: Int32 = 30
 
     /// `levelled`: the source is a WAV / MP3 we already wrote (0234), so it has the +8 dB: never boosted twice (as 0226)
-    static func write(source: URL, trimStart: Double, trimEnd: Double = 0, label: URL, to out: URL, levelled: Bool = false) throws {
-        guard let image = squareImage(label) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
+    /// `whole`: the whole-record scan of the same scan as `label` (0251), drawn behind it (3:4, 9:16)
+    static func write(source: URL, trimStart: Double, trimEnd: Double = 0, label: URL, whole: URL? = nil, to out: URL, format: VideoFormat, levelled: Bool = false) throws {
+        let width = format.width, height = format.height, photo = format.photo
+        guard let image = squareImage(label, side: photo) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
 
         // the clip, trimmed and boosted, as a plain WAV the writer can read
         let file = try AVAudioFile(forReading: source)
@@ -27,7 +57,7 @@ enum VideoExport {
         let tmpWAV = FileManager.default.temporaryDirectory.appendingPathComponent("zanza-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: tmpWAV) }
         let gain: Float = levelled || AudioExport.levelNote(of: source) != nil ? 1 : AudioExport.boost(buf)
-        let padded = try withSilence(buf, upTo: AVAudioFrameCount((minSeconds * rate).rounded(.up)))
+        let padded = try withSilence(buf, upTo: AVAudioFrameCount((format.minSeconds * rate).rounded(.up)))
         try AudioExport.wavData(padded, bits: 16, rate: Int(rate), gain: gain, id3: nil).write(to: tmpWAV)
         let duration = Double(padded.frameLength) / rate
         let channels = Int(fmt.channelCount)
@@ -45,13 +75,13 @@ enum VideoExport {
         try? FileManager.default.removeItem(at: tmp)
         let writer = try AVAssetWriter(outputURL: tmp, fileType: .mp4)
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: side, AVVideoHeightKey: side,
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
             AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 6_000_000, AVVideoMaxKeyFrameIntervalKey: Int(fps) * 2,
                                               AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])
         video.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: side,
-            kCVPixelBufferHeightKey as String: side])
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: width,
+            kCVPixelBufferHeightKey as String: height])
         let audio = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: min(rate, 48_000), AVNumberOfChannelsKey: min(channels, 2),   // AAC tops out at 48 kHz
             AVEncoderBitRateKey: channels == 1 ? 160_000 : 320_000])
@@ -61,7 +91,8 @@ enum VideoExport {
         guard reader.startReading() else { throw reader.error ?? ScanError.message("Cannot read the clip") }
         guard writer.startWriting() else { throw writer.error ?? ScanError.message("Cannot write the video") }
         writer.startSession(atSourceTime: .zero)
-        guard let pixels = pixelBuffer(image) else { throw ScanError.message("Cannot draw the label") }
+        let grooves = format.grooves ? whole.flatMap { groovesImage($0, label: label, photo: photo) } : nil
+        guard let pixels = pixelBuffer(image, grooves: grooves, format: format, photo: photo) else { throw ScanError.message("Cannot draw the label") }
 
         // the same still frame 30 times a second and the audio, each input fed on its own queue when the writer asks for it:
         // the writer interleaves by time, so feeding both from one loop can wait forever on the input it is not asking for
@@ -111,8 +142,8 @@ enum VideoExport {
         return out
     }
 
-    /// The label scan, centre square, at most 1080 px (the crop is already square: 3.8" or 4", 0153)
-    static func squareImage(_ url: URL) -> CGImage? {
+    /// The label scan, centre square, at most `side` px (the crop is already square: 3.8" or 4", 0153)
+    static func squareImage(_ url: URL, side: Int) -> CGImage? {
         guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
               let img = CGImageSourceCreateThumbnailAtIndex(src, 0, [kCGImageSourceCreateThumbnailFromImageAlways: true,
                                                                       kCGImageSourceCreateThumbnailWithTransform: true,
@@ -121,19 +152,39 @@ enum VideoExport {
         return img.cropping(to: CGRect(x: (img.width - s) / 2, y: (img.height - s) / 2, width: s, height: s))
     }
 
-    /// The label drawn full frame into one BGRA buffer, reused for every frame
-    static func pixelBuffer(_ image: CGImage) -> CVPixelBuffer? {
+    /// The whole-record scan, centre square, at the size where its label is `photo` px: the label and the whole record
+    /// of a scan are cut from the same image at the same scale (AppModel, 0153), so label px ÷ whole px is their ratio
+    /// → the image and the side it is drawn at (the file may be smaller: never upscaled when read, drawn larger)
+    static func groovesImage(_ whole: URL, label: URL, photo: Int) -> (image: CGImage, side: Int)? {
+        func size(_ u: URL) -> Int? {
+            guard let src = CGImageSourceCreateWithURL(u as CFURL, nil),
+                  let p = CGImageSourceCopyPropertiesAtIndex(src, 0, nil) as? [CFString: Any],
+                  let w = p[kCGImagePropertyPixelWidth] as? Int, let h = p[kCGImagePropertyPixelHeight] as? Int else { return nil }
+            return min(w, h)
+        }
+        guard let ls = size(label), let ws = size(whole), ls > 0, ws > ls else { return nil }
+        let side = Int((Double(photo) * Double(ws) / Double(ls)).rounded())
+        return squareImage(whole, side: side).map { ($0, side) }
+    }
+
+    /// The image drawn into one BGRA buffer, reused for every frame: `photo` px square, centred on black or on the
+    /// grooves of its whole record (1:1: full frame)
+    static func pixelBuffer(_ image: CGImage, grooves: (image: CGImage, side: Int)? = nil, format: VideoFormat, photo: Int) -> CVPixelBuffer? {
+        let width = format.width, height = format.height
         var pb: CVPixelBuffer?
-        CVPixelBufferCreate(kCFAllocatorDefault, side, side, kCVPixelFormatType_32BGRA,
+        CVPixelBufferCreate(kCFAllocatorDefault, width, height, kCVPixelFormatType_32BGRA,
                             [kCVPixelBufferCGImageCompatibilityKey: true, kCVPixelBufferCGBitmapContextCompatibilityKey: true] as CFDictionary, &pb)
         guard let pb else { return nil }
         CVPixelBufferLockBaseAddress(pb, [])
         defer { CVPixelBufferUnlockBaseAddress(pb, []) }
-        guard let ctx = CGContext(data: CVPixelBufferGetBaseAddress(pb), width: side, height: side, bitsPerComponent: 8,
+        guard let ctx = CGContext(data: CVPixelBufferGetBaseAddress(pb), width: width, height: height, bitsPerComponent: 8,
                                   bytesPerRow: CVPixelBufferGetBytesPerRow(pb), space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                   bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue) else { return nil }
+        ctx.setFillColor(CGColor(gray: 0, alpha: 1))
+        ctx.fill(CGRect(x: 0, y: 0, width: width, height: height))
         ctx.interpolationQuality = .high
-        ctx.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        if let g = grooves { ctx.draw(g.image, in: CGRect(x: (width - g.side) / 2, y: (height - g.side) / 2, width: g.side, height: g.side)) }
+        ctx.draw(image, in: CGRect(x: (width - photo) / 2, y: (height - photo) / 2, width: photo, height: photo))
         return pb
     }
 }
