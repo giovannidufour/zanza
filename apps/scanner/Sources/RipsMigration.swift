@@ -42,13 +42,13 @@ extension AppModel {
             }
             for (a, b) in zip(before.images, after.images) where a.role == b.role {
                 move(a.name, b.name, in: store.labels); move(a.name, b.name, in: store.fullScans)
-                for f in VideoFormat.allCases { move(a.name + f.suffix, b.name + f.suffix, in: store.video, only: "jpg") }   // side images 0254 (a video by that name is a clip's)
+                for f in VideoFormat.allCases { move(a.name + f.suffix, b.name + f.suffix, in: f.ripsDir(store.video, image: true), only: "jpg") }   // side images 0254 (a video by that name is a clip's)
                 if let t = sideImages.removeValue(forKey: a.name) { sideImages[b.name] = t }
             }
             for a in before.clips {
                 guard let b = after.clips.first(where: { $0.line == a.line }) else { continue }
                 for dir in [store.mp3, store.wav, store.video] { move(a.name, b.name, in: dir) }
-                for f in VideoFormat.allCases where f != .square { move(a.name + f.suffix, b.name + f.suffix, in: store.video) }   // 0251
+                for f in VideoFormat.allCases where f != .square { move(a.name + f.suffix, b.name + f.suffix, in: f.ripsDir(store.video, image: false), only: "mp4") }   // 0255 folders   // 0251
                 if let e = exports.removeValue(forKey: a.name) { exports[b.name] = e }
                 for (file, s) in session.assignments where s.draftID == old.draftID && s.name == a.name { session.assignments[file]?.name = b.name }
             }
@@ -79,14 +79,14 @@ extension AppModel {
         }
         for (a, b) in zip(before.images, after.images) where a.role == b.role {
             plan(a.name, b.name, in: store.labels); plan(a.name, b.name, in: store.fullScans)
-            for f in VideoFormat.allCases { plan(a.name + f.suffix, b.name + f.suffix, in: store.video, only: "jpg") }   // side images 0254
+            for f in VideoFormat.allCases { plan(a.name + f.suffix, b.name + f.suffix, in: f.ripsDir(store.video, image: true), only: "jpg") }   // side images 0254
         }
         var clipMap: [String: String] = [:]
         for a in before.clips {
             guard let b = after.clips.first(where: { $0.line == a.line }) else { continue }
             clipMap[a.name] = b.name
             for dir in [store.mp3, store.wav, store.video] { plan(a.name, b.name, in: dir) }
-            for f in VideoFormat.allCases where f != .square { plan(a.name + f.suffix, b.name + f.suffix, in: store.video) }   // 0251
+            for f in VideoFormat.allCases where f != .square { plan(a.name + f.suffix, b.name + f.suffix, in: f.ripsDir(store.video, image: false), only: "mp4") }   // 0255 folders   // 0251
         }
         var report: [String] = []
         let movingFrom = Set(moves.map { $0.dir.appendingPathComponent($0.from).path })

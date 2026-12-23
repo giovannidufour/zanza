@@ -31,7 +31,7 @@ extension AppModel {
                     report += self.copy(a.name, from: store.mp3, to: b.name, in: dirs.mp3)
                     report += self.copy(a.name, from: store.wav, to: b.name, in: dirs.wav)
                     report += self.copy(a.name, from: store.video, to: b.name, in: dirs.video)
-                    for f in VideoFormat.allCases where f != .square { report += self.copy(a.name + f.suffix, from: store.video, to: b.name + f.suffix, in: dirs.video) }   // 0251
+                    for f in VideoFormat.allCases where f != .square { report += self.copy(a.name + f.suffix, from: f.ripsDir(store.video, image: false), to: b.name + f.suffix, in: dirs.video) }   // 0255   // 0251
                     self.reassign(from: r.draftID, slot: a.name, toDraft: id, sku: r.sku.map { String(format: "%05d", $0) } ?? "", clip: b)
                 }
                 store.records.removeAll { $0.id == r.id }
@@ -77,7 +77,7 @@ extension AppModel {
                     report += self.copy(a.name, from: dirs.mp3, to: b.name, in: store.mp3)
                     report += self.copy(a.name, from: dirs.wav, to: b.name, in: store.wav)
                     report += self.copy(a.name, from: dirs.video, to: b.name, in: store.video)
-                    for f in VideoFormat.allCases where f != .square { report += self.copy(a.name + f.suffix, from: dirs.video, to: b.name + f.suffix, in: store.video) }   // 0251
+                    for f in VideoFormat.allCases where f != .square { report += self.copy(a.name + f.suffix, from: dirs.video, to: b.name + f.suffix, in: f.ripsDir(store.video, image: false)) }   // 0255   // 0251
                     self.reassign(from: d.id, slot: a.name, toDraft: added.draftID, sku: "", clip: b)
                 }
                 self.session.save()
