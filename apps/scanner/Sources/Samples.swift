@@ -25,11 +25,13 @@ struct Assignment: Codable, Equatable {
     let label: String                // A1, B1…
     var name: String                 // <sku>_<role>_<slug> (Rips: Artist - Title [LABEL FORMAT], renamed by 0218's migration)
     var wav: Bool? = false           // also a WAV for this clip (Gio: per clip, off by default)
-    var video: Bool? = false         // also a square video, label of that side + this clip (0177, off by default)
+    var video: Bool? = false         // also a square video, label of that side + this clip (0177, off by default) = the 1:1 tick
+    var formats: [String]? = nil     // 0251: the other video formats ticked (VideoFormat raw values "3:4", "9:16"), each its own file
     var artist: String? = nil        // the line it is assigned to, shown under the clip in the session (Gio)
     var title: String? = nil
     var wantsWAV: Bool { wav ?? false }
     var wantsVideo: Bool { video ?? false }
+    func wants(_ f: VideoFormat) -> Bool { f == .square ? wantsVideo : (formats ?? []).contains(f.rawValue) }
 }
 
 /// The Samples session: local copies of the Zoom files, assignments, trims; kept across restarts until cleared.
@@ -258,6 +260,16 @@ final class SessionModel: ObservableObject {
         save()
     }
     func wantsVideo(slot name: String) -> Bool { assignments.values.first { $0.name == name }?.wantsVideo ?? false }
+    /// 0251: the tick of one video format (1:1 = the Video tick of 0177)
+    func setVideo(_ on: Bool, format f: VideoFormat, slot name: String) {
+        if f == .square { setVideo(on, slot: name); return }
+        guard let k = assignments.first(where: { $0.value.name == name })?.key else { return }
+        var set = Set(assignments[k]?.formats ?? [])
+        if on { set.insert(f.rawValue) } else { set.remove(f.rawValue) }
+        assignments[k]?.formats = VideoFormat.allCases.map(\.rawValue).filter { set.contains($0) }
+        save()
+    }
+    func wantsVideo(format f: VideoFormat, slot name: String) -> Bool { assignments.values.first { $0.name == name }?.wants(f) ?? false }
 
     func undo() {
         // the last action was a removal: bring the clip back first
