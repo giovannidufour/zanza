@@ -68,9 +68,21 @@ Deno.serve(async (req) => {
       target.searchParams.set("X-Amz-Expires", "3600");
       const signed = await r2.sign(new Request(target, { method: "PUT", headers: { "Content-Type": "video/mp4" } }), { aws: { signQuery: true } });
       await service.from("video_jobs").update({ status: "rendering", error: null }).eq("id", id);
+      // decision 0251: the whole-record scan of each photo (original_keys, same position as photo_keys), for the grooves
+      // around the label in 3:4 and 9:16
+      let photos: string[] = [], originals: string[] = [];
+      if (job.listing_id) {
+        const { data: l } = await service.from("listings").select("photo_keys, original_keys").eq("id", job.listing_id).maybeSingle();
+        photos = l?.photo_keys ?? []; originals = l?.original_keys ?? [];
+      }
+      const wholeOf = (image: string) => {
+        const i = photos.indexOf(image);
+        return i >= 0 && originals.length === photos.length && originals[i] ? `${MEDIA}/${originals[i]}` : null;
+      };
       return json({
-        parts: job.audio_keys.map((a: string, i: number) => ({ audio: `${MEDIA}/${a}`, image: `${MEDIA}/${job.image_keys[i]}` })),
+        parts: job.audio_keys.map((a: string, i: number) => ({ audio: `${MEDIA}/${a}`, image: `${MEDIA}/${job.image_keys[i]}`, whole: wholeOf(job.image_keys[i]) })),
         video_key: key, upload_url: signed.url,
+        name: job.name,   // decision 0251: the end of the name says the format (_3x4, _9x16)
       }, 200, headers);
     }
     if (body.action === "done") {

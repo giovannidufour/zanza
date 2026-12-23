@@ -96,6 +96,11 @@ final class AppModel: ObservableObject {
         ?? FileManager.default.urls(for: .moviesDirectory, in: .userDomainMask)[0].appendingPathComponent("Zanza videos") {
         didSet { UserDefaults.standard.set(videoFolder, forKey: "videoFolder"); scheduleSync() }
     }
+    /// The shape of the videos (0251): one for every ticked clip, shop and Rips. Changing it makes the ticked clips' videos
+    /// in the new shape next to the old ones (the file name ends with the format: <name>_3x4.mp4).
+    @Published var videoFormat: VideoFormat = VideoFormat(rawValue: UserDefaults.standard.string(forKey: "videoFormat") ?? "") ?? .square {
+        didSet { UserDefaults.standard.set(videoFormat.rawValue, forKey: "videoFormat"); scheduleSync() }
+    }
 
     @Published var steps: [ScanStep] = []
     /// Saved scans, shown as thumbnails in the steps
@@ -289,9 +294,11 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private struct Planned { let clip: SessionClip; let slot: ClipTarget; let tags: AudioExport.Tags; let cover: URL?; let wav: Bool; let video: Bool; let hash: String }
+    private struct Planned { let clip: SessionClip; let slot: ClipTarget; let tags: AudioExport.Tags; let cover: URL?; let wav: Bool; let video: Bool
+        /// the whole-record scan behind the label of the video (0251, 3:4 and 9:16)
+        let whole: URL?; let hash: String }
     /// 0234: a video made from the file already written (no session clip): the MP3 / WAV stay as they are
-    private struct PlannedVideo { let slot: ClipTarget; let source: URL; let label: URL; let out: URL; let hash: String }
+    private struct PlannedVideo { let slot: ClipTarget; let source: URL; let label: URL; let whole: URL?; let out: URL; let hash: String }
 
     /// Where a clip slot's files go: the shop's MP3 / WAV / video folders, or for a Rips name (no SKU) Rips/Mp3, Wav, Video (0218)
     struct ClipDirs { let mp3: URL; let wav: URL; let video: URL }
@@ -299,7 +306,9 @@ final class AppModel: ObservableObject {
         if !isShopName(name) { let a = drafts.archive; return ClipDirs(mp3: a.mp3, wav: a.wav, video: a.video) }
         return ClipDirs(mp3: mp3Folder, wav: wavFolder, video: videoFolder)
     }
-    func videoURL(_ name: String) -> URL { clipDirs(name).video.appendingPathComponent(name).appendingPathExtension("mp4") }
+    func videoURL(_ name: String) -> URL { clipDirs(name).video.appendingPathComponent(name + videoFormat.suffix).appendingPathExtension("mp4") }
+    /// 0251: part of a video's inputs, empty for 1:1 so the videos made before the formats are not made again
+    var videoFormatStamp: String { videoFormat == .square ? "" : videoFormat.suffix }
     /// "Show in Finder" of an export job
     func exportFolder(_ id: String) -> URL {
         if ArchiveRecord.isArchive(id) { return drafts.archive.mp3 }
@@ -315,6 +324,16 @@ final class AppModel: ObservableObject {
         let labels = drafts.labelsFolder(id)
         func labelFile(_ role: Int) -> URL? { c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: labels) } }
         let labelA = labelFile(1), labelB = labelFile(2)
+        // 0251: 3:4 and 9:16 put the grooves of the side's whole-record scan (same name in Full scan / the originals folder) around the label
+        let fullsFolder = ArchiveRecord.isArchive(id) ? drafts.archive.fullScans : originalsFolder
+        func wholeScan(_ slot: ClipTarget) -> URL? {
+            guard videoFormat.grooves else { return nil }
+            let role = slot.role.lowercased().first == "b" ? 2 : 1
+            return c.names.first { $0.role == role }.flatMap { drafts.file(named: $0.name, in: fullsFolder) }
+        }
+        func modStamp(_ u: URL) -> String { (try? FileManager.default.attributesOfItem(atPath: u.path)[.modificationDate] as? Date).map { "\(Int($0.timeIntervalSince1970))" } ?? "" }
+        // part of a video's inputs: the whole-record scan behind the label (the label is in the hash already)
+        func imageStamp(_ slot: ClipTarget) -> String { wholeScan(slot).map { "|full:\($0.lastPathComponent):\(modStamp($0))" } ?? "" }
         var writes: [Planned] = [], videos: [PlannedVideo] = [], adopt: [(String, String)] = [], dropWAV: [String] = [], dropVideo: [String] = []
         for slot in c.clips {
             guard let clip = session.clip(assignedTo: slot.name) else {
@@ -326,12 +345,12 @@ final class AppModel: ObservableObject {
                     guard let label = side else { continue }   // never a video without its label
                     let stamp = (try? FileManager.default.attributesOfItem(atPath: source.path)[.modificationDate] as? Date).map { "\(Int($0.timeIntervalSince1970))" } ?? ""
                     let hash = ["written", source.path, stamp, "\(label.lastPathComponent):\(disk.labels[label.lastPathComponent] ?? disk.rips[label.lastPathComponent] ?? "")",
-                                clipDirs(slot.name).video.path].joined(separator: "|")
+                                clipDirs(slot.name).video.path + videoFormatStamp + imageStamp(slot)].joined(separator: "|")
                     let there = FileManager.default.fileExists(atPath: videoURL(slot.name).path)
                     // a video made with the session clip (0177) is kept as it is: only a later change remakes it
                     if there && old?.video == true && old?.videoHash == nil { adopt.append((slot.name, hash)); continue }
                     if old?.videoHash != hash || !there {
-                        videos.append(PlannedVideo(slot: slot, source: source, label: label, out: videoURL(slot.name), hash: hash))
+                        videos.append(PlannedVideo(slot: slot, source: source, label: label, whole: wholeScan(slot), out: videoURL(slot.name), hash: hash))
                     }
                 } else if old?.video == true { dropVideo.append(slot.name) }
                 continue
@@ -348,12 +367,12 @@ final class AppModel: ObservableObject {
             let coverStamp = side.map { "\($0.lastPathComponent):\(disk.labels[$0.lastPathComponent] ?? "")" } ?? "none"
             let hash = [clip.file, "\(clip.trimStart)", "\(clip.trimEnd)", t.title, t.artist, t.album, t.albumArtist, t.label,
                         t.year, t.genre, t.track, t.comment, coverStamp, wav ? "wav" : "", dirs.mp3.path, dirs.wav.path,
-                        video ? "video:" + dirs.video.path : ""].joined(separator: "|")
+                        video ? "video:" + dirs.video.path + videoFormatStamp + imageStamp(slot) : ""].joined(separator: "|")
             let mp3 = dirs.mp3.appendingPathComponent(slot.name).appendingPathExtension("mp3")
             let old = exports[slot.name]
             let videoGone = video && side != nil && !FileManager.default.fileExists(atPath: videoURL(slot.name).path)
             if old?.hash != hash || !FileManager.default.fileExists(atPath: mp3.path) || videoGone {
-                writes.append(Planned(clip: clip, slot: slot, tags: t, cover: side, wav: wav, video: video, hash: hash))
+                writes.append(Planned(clip: clip, slot: slot, tags: t, cover: side, wav: wav, video: video, whole: wholeScan(slot), hash: hash))
             }
             if !wav, old?.wav == true { dropWAV.append(slot.name) }
             if !video, old?.video == true { dropVideo.append(slot.name) }
@@ -398,7 +417,7 @@ final class AppModel: ObservableObject {
         }
         for (k, h) in p.adopt { exports[k]?.videoHash = h }
         guard !p.writes.isEmpty || !p.videos.isEmpty else { return }
-        let writes = p.writes, videos = p.videos, tagsKnown = c.tags != nil
+        let writes = p.writes, videos = p.videos, tagsKnown = c.tags != nil, format = videoFormat
         let dirsOf = Dictionary(writes.map { ($0.slot.name, clipDirs($0.slot.name)) }, uniquingKeysWith: { a, _ in a })
         let showFolder = exportFolder(id)
         if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
@@ -414,12 +433,12 @@ final class AppModel: ObservableObject {
                 let dirs = dirsOf[w.slot.name]!
                 try AudioExport.export(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, name: w.slot.name, tags: tags,
                                        wavFolder: w.wav ? dirs.wav : nil, mp3Folder: dirs.mp3)
-                // the square video (0177): only with the label scan of that side, never a video without its label
+                // the video (0177, in the chosen format 0251): only with the label scan of that side, never a video without its label
                 var madeVideo = false
                 if w.video, let label = w.cover {
                     progress((Double(n) + 0.5) / steps, "video \(w.slot.label)")
-                    try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label,
-                                          to: dirs.video.appendingPathComponent(w.slot.name).appendingPathExtension("mp4"))
+                    try VideoExport.write(source: w.clip.url, trimStart: w.clip.trimStart, trimEnd: w.clip.trimEnd, label: label, whole: w.whole,
+                                          to: dirs.video.appendingPathComponent(w.slot.name + format.suffix).appendingPathExtension("mp4"), format: format)
                     madeVideo = true
                 }
                 let side = w.slot.role.lowercased().first == "b" ? "Label B" : "Label A"
@@ -432,7 +451,7 @@ final class AppModel: ObservableObject {
             let videosFolder = videos.first?.out.deletingLastPathComponent()
             for (n, v) in videos.enumerated() {
                 progress(Double(writes.count + n) / steps, "video \(v.slot.label)")
-                try VideoExport.write(source: v.source, trimStart: 0, label: v.label, to: v.out, levelled: true)
+                try VideoExport.write(source: v.source, trimStart: 0, label: v.label, whole: v.whole, to: v.out, format: format, levelled: true)
                 made.append((v.slot.name, v.hash))
             }
             let finished = done, madeVideos = made

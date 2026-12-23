@@ -158,14 +158,53 @@
     return lameLoading;
   }
   // ── a square video of a sample (Gio 2026-11-24, decision 0180): the chosen photo, still, full frame, with the sample,
-  // 1080 × 1080 H.264 (one frame a second on a 30 fps grid) + AAC, rendered here with WebCodecs and packed by mp4-muxer (MIT, loaded only when needed).
-  // For Instagram feed and Reels; works for any listing (draft, live, sold), from the files already on R2.
+  // H.264 (one frame a second on a 30 fps grid) + AAC in one of VIDEO_FORMATS (0251), rendered here with WebCodecs and packed by mp4-muxer (MIT, loaded only when needed).
+  // Works for any listing (draft, live, sold), from the files already on R2.
   var MUXER_SRC = 'https://cdn.jsdelivr.net/npm/mp4-muxer@5.2.1/build/mp4-muxer.js';
   var MUXER_SRI = 'sha384-wr0AQH9RBAKio/g7bHM5245MBCU5B/b0Y9u42cTxRYQQJXKEijZvWEJKL9JG26hs';
-  var VIDEO_SIDE = 1080, VIDEO_FPS = 30, VIDEO_RATE = 48000;
+  var VIDEO_FPS = 30, VIDEO_RATE = 48000;
   // decision 0235: a video lasts at least 3:01, so YouTube never files it as a Short (square + 3:00 or less = Short);
   // a shorter sample is followed by silence with the last photo still on screen. Same rule in .github/scripts/render-video.sh
   var VIDEO_MIN_SECONDS = 181;
+  // decision 0251 (Gio 2026-12-23): three formats. 1:1 = the photo full frame (YouTube, 0235's 3:01 minimum);
+  // 3:4 and 9:16 = the photo at 1368 px (95 % of the 1440 px that Instagram's 3:4 profile grid shows) centred on grooves,
+  // sides cut, exactly as long as the samples (Instagram does not recommend reels over 3 minutes).
+  // grooves (Gio 2026-12-23): around the label, the record's grooves instead of black, from the whole-record scan of the
+  // chosen photo (original_keys, same position as photo_keys) at the label's scale (grooveScale); black when there is none.
+  // suffix = the end of the file name, which is how the server (.github/scripts/render-video.sh) and the job list tell them apart.
+  // Same table in the Scanner (apps/scanner/Sources/VideoExport.swift).
+  var VIDEO_FORMATS = {
+    '1:1': { width: 1080, height: 1080, photo: 1080, minSeconds: VIDEO_MIN_SECONDS, suffix: '', label: '1:1 (YouTube)' },
+    '3:4': { width: 1080, height: 1440, photo: 1368, minSeconds: 0, suffix: '_3x4', label: '3:4 (Instagram grid)', grooves: true },
+    '9:16': { width: 1080, height: 1920, photo: 1368, minSeconds: 0, suffix: '_9x16', label: '9:16 (Reels, Stories)', grooves: true }
+  };
+  // label side ÷ whole-record side of the scans we make: 3.8" label in the 180 mm square of a 7" (Scanner and Take photo),
+  // 4" in the 216 mm of a 10" / 12" on the Scanner (0153), 3.8" in Take photo's 260 / 310 mm (0220). Both photos are
+  // stored at the same size, so the scale is found by comparing the label with the centre of the whole record.
+  // Same list in .github/scripts/render-video.sh.
+  var GROOVE_RATIOS = [96.52 / 180, 101.6 / 216, 96.52 / 260, 96.52 / 310];
+  function grooveScale(label, whole) {
+    var N = 48;
+    function gray(img, sx, sy, sw) {
+      var cv = document.createElement('canvas'); cv.width = cv.height = N;
+      var cx = cv.getContext('2d'); cx.drawImage(img, sx, sy, sw, sw, 0, 0, N, N);
+      var d = cx.getImageData(0, 0, N, N).data, out = new Float32Array(N * N);
+      for (var i = 0; i < out.length; i++) out[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+      return out;
+    }
+    var ls = Math.min(label.width, label.height), a = gray(label, (label.width - ls) / 2, (label.height - ls) / 2, ls);
+    var ws = Math.min(whole.width, whole.height), best = GROOVE_RATIOS[0], bestDiff = Infinity;
+    GROOVE_RATIOS.forEach(function (r) {
+      var side = ws * r, b = gray(whole, (whole.width - side) / 2, (whole.height - side) / 2, side), diff = 0;
+      for (var i = 0; i < a.length; i++) diff += Math.abs(a[i] - b[i]);
+      if (diff < bestDiff) { bestDiff = diff; best = r; }
+    });
+    return best;
+  }
+  function videoFormatOfName(name) {
+    var m = /_(3x4|9x16)\.mp4$/.exec(String(name || ''));
+    return m ? m[1].replace('x', ':') : '1:1';
+  }
   var muxerLoading = null;
   function loadMuxer() {
     if (window.Mp4Muxer) return Promise.resolve(window.Mp4Muxer);
@@ -180,9 +219,11 @@
   }
   // parts: [{ audioUrl, imageUrl }] played one after the other. More than one = the A+B video (Gio 2026-11-25, decision 0191):
   // each part's photo stays on screen for exactly its sample, then a hard cut (no fade, no gap) to the next one.
-  async function makeVideo(parts, onProgress) {
+  // format: a key of VIDEO_FORMATS (0251); a part's wholeUrl = the whole-record scan, for the grooves around the label
+  async function makeVideo(parts, format, onProgress) {
     if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined') throw new Error('this browser cannot make videos: use Chrome');
-    var videoConfig = { codec: 'avc1.640028', width: VIDEO_SIDE, height: VIDEO_SIDE, bitrate: 4e6, framerate: 1, avc: { format: 'avc' } };
+    var fmt = VIDEO_FORMATS[format] || VIDEO_FORMATS['1:1'];
+    var videoConfig = { codec: 'avc1.640028', width: fmt.width, height: fmt.height, bitrate: 4e6, framerate: 1, avc: { format: 'avc' } };
     var Mux = await loadMuxer();
     var res = await Promise.all(parts.map(function (p) { return Promise.all([fetch(p.audioUrl), fetch(p.imageUrl)]); }));
     if (res.some(function (r) { return !r[0].ok || !r[1].ok; })) throw new Error('could not read the sample or the photo');
@@ -190,8 +231,8 @@
     try { for (var d = 0; d < res.length; d++) decoded.push(await ctx.decodeAudioData(await res[d][0].arrayBuffer())); } finally { ctx.close(); }
     var channels = Math.min(2, Math.max.apply(null, decoded.map(function (b) { return b.numberOfChannels; })));
     // the samples end to end, sample-exact: a mono part is copied to both channels
-    // padded with silence up to VIDEO_MIN_SECONDS (0235): the planes start at zero and the last photo stays to the end
-    var length = Math.max(decoded.reduce(function (n, b) { return n + b.length; }, 0), VIDEO_MIN_SECONDS * VIDEO_RATE), planes = [], starts = [];
+    // 1:1 padded with silence up to VIDEO_MIN_SECONDS (0235): the planes start at zero and the last photo stays to the end
+    var length = Math.max(decoded.reduce(function (n, b) { return n + b.length; }, 0), fmt.minSeconds * VIDEO_RATE), planes = [], starts = [];
     for (var ch = 0; ch < channels; ch++) planes.push(new Float32Array(length));
     for (var q = 0, at0 = 0; q < decoded.length; q++) {
       starts.push(at0 / VIDEO_RATE);
@@ -202,14 +243,25 @@
     var audioConfig = { codec: 'mp4a.40.2', sampleRate: VIDEO_RATE, numberOfChannels: channels, bitrate: 192000, aac: { format: 'aac' } };
     var vs = await VideoEncoder.isConfigSupported(videoConfig), as = await AudioEncoder.isConfigSupported(audioConfig);
     if (!vs.supported || !as.supported) throw new Error('this browser cannot encode MP4 (H.264 + AAC): use Chrome');
-    // each photo, centre square, full frame
+    // each photo, centre square, fmt.photo px wide, centred on black (1:1: full frame)
     var canvases = [];
     for (var m = 0; m < res.length; m++) {
       var bitmap = await createImageBitmap(await res[m][1].blob());
-      var canvas = document.createElement('canvas'); canvas.width = canvas.height = VIDEO_SIDE;
+      var canvas = document.createElement('canvas'); canvas.width = fmt.width; canvas.height = fmt.height;
       var c2 = canvas.getContext('2d'), side = Math.min(bitmap.width, bitmap.height);
+      c2.fillStyle = '#000'; c2.fillRect(0, 0, fmt.width, fmt.height);
       c2.imageSmoothingQuality = 'high';
-      c2.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, VIDEO_SIDE, VIDEO_SIDE);
+      if (fmt.grooves && parts[m].wholeUrl) {   // the whole record behind, scaled so that its label lies under the photo
+        var wr = await fetch(parts[m].wholeUrl);
+        if (wr.ok) {
+          var whole = await createImageBitmap(await wr.blob()), ws = Math.min(whole.width, whole.height);
+          var big = fmt.photo / grooveScale(bitmap, whole);
+          c2.drawImage(whole, (whole.width - ws) / 2, (whole.height - ws) / 2, ws, ws, (fmt.width - big) / 2, (fmt.height - big) / 2, big, big);
+          whole.close();
+        }
+      }
+      c2.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side,
+        (fmt.width - fmt.photo) / 2, (fmt.height - fmt.photo) / 2, fmt.photo, fmt.photo);
       bitmap.close();
       canvases.push(canvas);
     }
@@ -217,7 +269,7 @@
     var cutFrames = starts.map(function (t) { return Math.round(t * VIDEO_FPS); });
 
     var muxer = new Mux.Muxer({ target: new Mux.ArrayBufferTarget(), fastStart: 'in-memory',
-      video: { codec: 'avc', width: VIDEO_SIDE, height: VIDEO_SIDE, frameRate: VIDEO_FPS },
+      video: { codec: 'avc', width: fmt.width, height: fmt.height, frameRate: VIDEO_FPS },
       audio: { codec: 'aac', sampleRate: VIDEO_RATE, numberOfChannels: channels } });
     var failed = null, aacFrames = 0;
     var venc = new VideoEncoder({ output: function (chunk, meta) {
@@ -555,7 +607,7 @@
   /* decision 0118: what the form would save, to tell "Unsaved changes". Leaves out what the database sets (status, SKU,
      dates) and what only the page needs (local ids, preview URLs, upload progress). */
   var META_KEYS = { listingId: 1, sku: 1, status: 1, slug: 1, checkoutUntil: 1, soldAt: 1, publishedAt: 1, createdAt: 1 };
-  var VOLATILE_KEYS = { id: 1, url: 1, uploading: 1, progress: 1, phase: 1, duration: 1, videoImage: 1, videoProgress: 1, originalsPending: 1 };   // video of a sample (0180): never saved
+  var VOLATILE_KEYS = { id: 1, url: 1, uploading: 1, progress: 1, phase: 1, duration: 1, videoImage: 1, videoFormat: 1, videoProgress: 1, originalsPending: 1 };   // video of a sample (0180): never saved
   function formSnapshot(f) {
     var o = {};
     Object.keys(f).forEach(function (k) { if (!META_KEYS[k]) o[k] = f[k]; });
@@ -1248,9 +1300,18 @@
       return function () { clearInterval(t); document.removeEventListener('visibilitychange', onShow); };
     }, [anyBusy, keysSig]);
     function sameKeys(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
-    function jobFor(parts) {
+    // format (0251): a job's format is the end of its file name
+    function jobFor(parts, format) {
       var audio = parts.map(function (p) { return p.audioKey; }), images = parts.map(function (p) { return p.imageKey; });
-      return jobs.filter(function (j) { return sameKeys(j.audio_keys, audio) && sameKeys(j.image_keys, images); })[0] || null;
+      return jobs.filter(function (j) { return sameKeys(j.audio_keys, audio) && sameKeys(j.image_keys, images) && videoFormatOfName(j.name) === format; })[0] || null;
+    }
+    // the format a row was set to, else the last one used (kept in this browser)
+    function lastVideoFormat() { try { var v = localStorage.getItem('videoFormat'); return VIDEO_FORMATS[v] ? v : '1:1'; } catch (e) { return '1:1'; } }
+    function rememberVideoFormat(v) { try { localStorage.setItem('videoFormat', v); } catch (e) { /* private mode */ } }
+    function formatSelect(id, value, disabled, onChange) {
+      return h(Z.Input, { variant: 'select', id: id, label: 'Format', value: value, disabled: disabled,
+        onChange: function (e) { rememberVideoFormat(e.target.value); onChange(e.target.value); } },
+        Object.keys(VIDEO_FORMATS).map(function (k) { return h('option', { key: k, value: k }, VIDEO_FORMATS[k].label); }));
     }
     // parts: [{ audioKey, imageKey, audioUrl, imageUrl }]; inBrowser() = the 0180 path, used when the server is not there
     async function requestVideo(parts, name, inBrowser) {
@@ -1399,37 +1460,47 @@
       return { sku: f.sku ? String(f.sku) : '', role: sampleRole(s) || (s.line === 1 ? 'a' : s.line === 2 ? 'b' : s.line ? 'l' + s.line : ''),
         slug: fileSlug(artist + ' ' + (sampleTitleOf(s) || (line && line.title) || '')) || 'sample' };
     }
-    function videoName(samples) {
+    // 0251: <sku>_<role>_<slug>.mp4 for 1:1, + _3x4 / _9x16 for the other formats
+    function videoName(samples, format) {
       var b = samples.map(videoNameBits), roles = b.map(function (x) { return x.role; }).filter(Boolean).join('-');
-      return [b[0].sku, roles, b[0].slug].filter(Boolean).join('_') + '.mp4';
+      return [b[0].sku, roles, b[0].slug].filter(Boolean).join('_') + (VIDEO_FORMATS[format] || VIDEO_FORMATS['1:1']).suffix + '.mp4';
     }
-    function samplePart(s) {
+    // the whole-record scan of a photo (original_keys, same position as photo_keys), for the grooves (0251); null when there is none
+    function wholeRecordKey(img) {
+      var i = f.images.indexOf(img), originals = f.originals || [];
+      return i >= 0 && originals.length === f.images.length && originals[i] ? originals[i] : null;
+    }
+    function samplePart(s, format) {
       var img = f.images.filter(function (x) { return x.id === videoImageOf(s); })[0];
-      return img && img.key && s.key && s.url ? { audioKey: s.key, imageKey: img.key, audioUrl: s.url, imageUrl: img.url } : null;
+      if (!(img && img.key && s.key && s.url)) return null;
+      var whole = (VIDEO_FORMATS[format] || {}).grooves ? wholeRecordKey(img) : null;
+      return { s: s, audioKey: s.key, imageKey: img.key, audioUrl: s.url, imageUrl: img.url, wholeUrl: whole ? mediaUrl(whole) : null };
     }
+    function sampleFormat(s) { return VIDEO_FORMATS[s.videoFormat] ? s.videoFormat : lastVideoFormat(); }
     function downloadVideo(s) {
-      var part = samplePart(s);
+      var format = sampleFormat(s), part = samplePart(s, format);
       if (!part) return;
-      var name = videoName([s]);
+      var name = videoName([s], format);
       requestVideo([part], name, function () {
         patchItem('samples', s.id, { videoProgress: 0 });
-        makeVideo([part], function (v) { patchItem('samples', s.id, { videoProgress: v }); })
+        makeVideo([part], format, function (v) { patchItem('samples', s.id, { videoProgress: v }); })
           .then(function (blob) { saveFile(blob, name); toast('Video downloaded: ' + name); },
                 function (err) { setMessage({ error: true, text: s.name + ': no video (' + err.message + ').' }); })
           .then(function () { patchItem('samples', s.id, { videoProgress: null }); });
       });
     }
     function videoRow(s) {
-      var imgs = f.images.filter(function (x) { return x.url && !x.uploading; }), part = samplePart(s), job = part && jobFor([part]);
+      var imgs = f.images.filter(function (x) { return x.url && !x.uploading; }), format = sampleFormat(s), part = samplePart(s, format), job = part && jobFor([part], format);
       var busy = s.videoProgress != null || jobBusy(job);
       return h('div', { className: 'admin-sample-video' },
         h(Z.Input, { variant: 'select', id: 'sample-video-image-' + s.id, label: 'Video image', value: videoImageOf(s) || '',
-          disabled: !imgs.length || busy, supportText: imgs.length ? null : 'Add a photo of the label first.',
+          disabled: !imgs.length || busy, supportText: !imgs.length ? 'Add a photo of the label first.' : null,
           onChange: function (e) { patchItem('samples', s.id, { videoImage: e.target.value }); } },
           imgs.length ? imgs.map(function (x, i) {
             var r = String(x.name).split('_')[1], tag = r === '1' ? 'Label A' : r === '2' ? 'Label B' : 'Photo ' + (i + 1);
             return h('option', { key: x.id, value: x.id }, tag + (tag.indexOf('Photo') ? ' (photo ' + (i + 1) + ')' : ''));
           }) : [h('option', { key: 'none', value: '' }, 'No photos')]),
+        formatSelect('sample-video-format-' + s.id, format, busy, function (v) { patchItem('samples', s.id, { videoFormat: v }); }),
         videoButtons(job, s.videoProgress, !imgs.length || !part || s.uploading, 'Make video', function () { downloadVideo(s); }));
     }
     // ── A+B video (Gio 2026-11-25, decision 0191; Figma `combined video`): one video with the First sample on its Video
@@ -1444,24 +1515,24 @@
       var then = has(combined.then) ? combined.then : b && b.id;
       return { first: first, then: then };
     }
-    function combinedParts() {
+    function combinedParts(format) {
       var pick = combinedPick();
       if (!pick.first || !pick.then || pick.first === pick.then) return null;
       var parts = [pick.first, pick.then].map(function (id) {
         var s = f.samples.filter(function (x) { return x.id === id; })[0];
-        var img = s && f.images.filter(function (x) { return x.id === videoImageOf(s); })[0];
-        return s && img && s.key && img.key ? { s: s, audioKey: s.key, imageKey: img.key, audioUrl: s.url, imageUrl: img.url } : null;
+        return s ? samplePart(s, format) : null;
       });
       return parts[0] && parts[1] ? parts : null;
     }
+    function combinedFormat() { return VIDEO_FORMATS[combined.format] ? combined.format : lastVideoFormat(); }
     function downloadCombinedVideo() {
-      var parts = combinedParts();
+      var format = combinedFormat(), parts = combinedParts(format);
       if (!parts) return;
       // <sku>_a1_<slug> + <sku>_b1_<slug> → <sku>_a1-b1_<slug of the first>.mp4
-      var name = videoName([parts[0].s, parts[1].s]);
+      var name = videoName([parts[0].s, parts[1].s], format);
       requestVideo(parts, name, function () {
         setCombined(function (c) { return Object.assign({}, c, { progress: 0 }); });
-        makeVideo(parts, function (v) { setCombined(function (c) { return Object.assign({}, c, { progress: v }); }); })
+        makeVideo(parts, format, function (v) { setCombined(function (c) { return Object.assign({}, c, { progress: v }); }); })
           .then(function (blob) { saveFile(blob, name); toast('Video downloaded: ' + name); },
                 function (err) { setMessage({ error: true, text: 'A+B video not made (' + err.message + ').' }); })
           .then(function () { setCombined(function (c) { return Object.assign({}, c, { progress: null }); }); });
@@ -1470,7 +1541,7 @@
     function combinedVideoRow() {
       var ready = f.samples.filter(function (x) { return x.url && !x.uploading; });
       if (ready.length < 2) return null;
-      var pick = combinedPick(), parts = combinedParts(), job = parts && jobFor(parts);
+      var pick = combinedPick(), format = combinedFormat(), parts = combinedParts(format), job = parts && jobFor(parts, format);
       var busy = combined.progress != null || jobBusy(job);
       var hasImgs = f.images.some(function (x) { return x.url && !x.uploading; });
       var options = ready.map(function (x, i) {
@@ -1483,6 +1554,7 @@
       }
       return h('div', { className: 'admin-combined-video' },
         select('first', 'First'), select('then', 'Then'),
+        formatSelect('combined-video-format', format, busy, function (v) { setCombined(function (c) { return Object.assign({}, c, { format: v }); }); }),
         videoButtons(job, combined.progress, !hasImgs || !parts, 'Make A+B video', downloadCombinedVideo));
     }
     function overviewSampleItem(s) {
