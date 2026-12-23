@@ -4,6 +4,7 @@ import CoreVideo
 import ImageIO
 
 /// The shape of a clip's video (decision 0251, Gio 2026-12-23), the same table as VIDEO_FORMATS in apps/admin/admin.js.
+/// Each clip slot has one tick per format (1:1 = the Video tick of 0177); each ticked format is its own file.
 /// 1:1 = the label full frame, at least 3:01 (0235, YouTube). 3:4 and 9:16 = the label at 1368 px (95 % of the 1440 px that
 /// Instagram's 3:4 profile grid shows) centred, sides cut, on the grooves of the side's whole-record scan (black without one),
 /// as long as the clip (reels over 3 minutes are not recommended).
@@ -25,6 +26,14 @@ enum VideoFormat: String, CaseIterable, Identifiable {
     /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads)
     var suffix: String {
         switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16" }
+    }
+    /// tooltip of the format's tick on a clip slot
+    var help: String {
+        switch self {
+        case .square: return "1:1 video for YouTube: the label full frame, at least 3:01"
+        case .portrait: return "3:4 video for the Instagram grid: the label big, on the record's grooves"
+        case .vertical: return "9:16 video for Reels and Stories: the label big, on the record's grooves"
+        }
     }
     var menuTitle: String {
         switch self {

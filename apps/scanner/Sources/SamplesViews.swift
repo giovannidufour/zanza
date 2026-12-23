@@ -236,24 +236,22 @@ struct ClipSlotRow: View {
                 let written = clip == nil && model.isWritten(slot.name)
                 Text(clip.map { "From \(($0.file as NSString).deletingPathExtension) · \(timeText($0.duration))" } ?? (written ? "Written · drop a clip to replace" : "Drop to assign"))
                     .bodyStyle(12, color: Theme.textModerate)
-                if written {
-                    Toggle(isOn: Binding(get: { model.wantsWrittenVideo(slot.name) }, set: { model.setWrittenVideo($0, slot: slot.name) })) {
-                        Text("Video").bodyStyle(12)
-                    }
-                    .toggleStyle(.checkbox)
-                    .help("Video from the written file, in the Video format of the Export panel: the label of this side, still, with this clip")
-                }
-                if clip != nil {   // per clip, off by default: also a WAV (archive / DJ) and a video (0177, format 0251)
+                if written || clip != nil {   // per clip, off by default: also a WAV (archive / DJ) and videos (0177), one tick per format (0251)
                     HStack(spacing: 8) {
-                        Toggle(isOn: Binding(get: { session.wantsWAV(slot: slot.name) }, set: { session.setWAV($0, slot: slot.name) })) {
-                            Text("WAV").bodyStyle(12)
+                        if clip != nil {
+                            Toggle(isOn: Binding(get: { session.wantsWAV(slot: slot.name) }, set: { session.setWAV($0, slot: slot.name) })) {
+                                Text("WAV").bodyStyle(12)
+                            }
+                            .toggleStyle(.checkbox)
                         }
-                        .toggleStyle(.checkbox)
-                        Toggle(isOn: Binding(get: { session.wantsVideo(slot: slot.name) }, set: { session.setVideo($0, slot: slot.name) })) {
-                            Text("Video").bodyStyle(12)
+                        Text("Video").bodyStyle(12, color: Theme.textModerate)
+                        ForEach(VideoFormat.allCases) { f in
+                            Toggle(isOn: Binding(get: { model.wantsVideo(slot.name, format: f) }, set: { model.setVideo($0, format: f, slot: slot.name) })) {
+                                Text(f.rawValue).bodyStyle(12)
+                            }
+                            .toggleStyle(.checkbox)
+                            .help(f.help + (clip == nil ? ", from the written file" : ""))
                         }
-                        .toggleStyle(.checkbox)
-                        .help("Video in the Video format of the Export panel: the label of this side, still, with this clip")
                     }
                 }
             }
@@ -282,19 +280,6 @@ struct ClipSlotRow: View {
 }
 
 /// Right column of the Samples tab: folders and Export (WAV + MP3 320, tags, label cover). +8 dB boost, peak ≤ −2 dBFS (0157); no normalize.
-/// Video format (0251): the shape of every ticked clip's video, 1:1 (YouTube) / 3:4 (Instagram grid) / 9:16 (Reels, Stories)
-struct VideoFormatField: View {
-    @EnvironmentObject var model: AppModel
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            FieldLabel(text: "Video format")
-            Picker("", selection: $model.videoFormat) {
-                ForEach(VideoFormat.allCases) { Text($0.menuTitle).tag($0) }
-            }.labelsHidden()
-        }
-    }
-}
-
 struct ExportPanel: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var session: SessionModel
@@ -305,15 +290,13 @@ struct ExportPanel: View {
             Text("Export · automatic").labelStyle(12)
             if drafts.isArchive {   // one folder for everything (0218)
                 FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
-                VideoFormatField()
                 Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked, also later on a clip already written), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             } else {
                 FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }
                 FolderField(title: "WAV to (clips with WAV ticked)", url: model.wavFolder) { model.chooseExportFolder(.wav) }
                 FolderField(title: "Videos to (clips with Video ticked)", url: model.videoFolder) { model.chooseExportFolder(.video) }
-                VideoFormatField()
-                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video ticked: also <name>.mp4 (3:4 and 9:16: <name>_3x4.mp4, <name>_9x16.mp4), the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
+                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video 1:1 / 3:4 / 9:16 ticked: also <name>.mp4 / <name>_3x4.mp4 / <name>_9x16.mp4, the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
             if AudioExport.lame == nil {
