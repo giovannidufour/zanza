@@ -45,7 +45,7 @@ enum VideoFormat: String, CaseIterable, Identifiable {
 }
 
 /// The video of one clip (0177): the label crop of its side, still, with the clip audio, in one of VideoFormat (0251).
-/// H.264 at 30 fps + AAC. Same trim and same +8 dB boost as the MP3 (0157).
+/// H.264 at 30 fps + AAC (sizes 0253: 1.5 Mbit/s, a key frame every 10 s, AAC 192 kbit/s as the admin's server videos). Same trim and same +8 dB boost as the MP3 (0157).
 enum VideoExport {
     static let fps: Int32 = 30
 
@@ -85,7 +85,7 @@ enum VideoExport {
         let writer = try AVAssetWriter(outputURL: tmp, fileType: .mp4)
         let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: width, AVVideoHeightKey: height,
-            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 6_000_000, AVVideoMaxKeyFrameIntervalKey: Int(fps) * 2,
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: 1_500_000, AVVideoMaxKeyFrameIntervalKey: Int(fps) * 10,
                                               AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]])
         video.expectsMediaDataInRealTime = false
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: video, sourcePixelBufferAttributes: [
@@ -93,7 +93,7 @@ enum VideoExport {
             kCVPixelBufferHeightKey as String: height])
         let audio = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: min(rate, 48_000), AVNumberOfChannelsKey: min(channels, 2),   // AAC tops out at 48 kHz
-            AVEncoderBitRateKey: channels == 1 ? 160_000 : 320_000])
+            AVEncoderBitRateKey: channels == 1 ? 128_000 : 192_000])
         audio.expectsMediaDataInRealTime = false
         writer.add(video); writer.add(audio)
 
