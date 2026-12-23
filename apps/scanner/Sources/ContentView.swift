@@ -24,6 +24,7 @@ struct ContentView: View {
                 switch model.tab {
                 case .scans: ScanColumn(scanner: scanner)
                 case .samples: SessionPanel(session: model.session).padding(24)
+                case .images: ImagesPanel(drafts: model.drafts)
                 case .price: PricePanel(pricing: model.pricing, drafts: model.drafts)
                 case .info: InfoPanel(drafts: model.drafts)
                 }
@@ -34,6 +35,7 @@ struct ContentView: View {
                 switch model.tab {
                 case .scans: RecordColumn(scanner: scanner)
                 case .samples: SamplesColumn(scanner: scanner)
+                case .images: ImagesColumn(drafts: model.drafts, jobs: model.jobs)
                 case .price: PriceColumn(pricing: model.pricing, drafts: model.drafts)
                 case .info: InfoColumn(drafts: model.drafts)
                 }

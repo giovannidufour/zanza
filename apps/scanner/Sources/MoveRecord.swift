@@ -23,6 +23,7 @@ extension AppModel {
                 for (a, b) in self.pairs(rips.images, shop.images) {
                     report += self.copy(a, from: store.labels, to: b, in: self.folder)
                     report += self.copy(a, from: store.fullScans, to: b, in: self.originalsFolder)
+                    if let t = self.sideImages[a], self.sideImages[b] == nil { self.sideImages[b] = t }   // 0254: the ticks follow; the images are made there
                 }
                 for (a, b) in self.clipPairs(rips.clips, shop.clips) {
                     if let e = self.exports[a.name], self.exports[b.name] == nil { self.exports[b.name] = e }   // written: complete there too
@@ -68,6 +69,7 @@ extension AppModel {
                 for (a, b) in self.pairs(shop.images, rips.images) {
                     report += self.copy(a, from: self.folder, to: b, in: store.labels)
                     report += self.copy(a, from: self.originalsFolder, to: b, in: store.fullScans)
+                    if let t = self.sideImages[a], self.sideImages[b] == nil { self.sideImages[b] = t }   // 0254: the ticks follow; the images are made there
                 }
                 for (a, b) in self.clipPairs(shop.clips, rips.clips) {
                     if let e = self.exports[a.name], self.exports[b.name] == nil { self.exports[b.name] = e }
