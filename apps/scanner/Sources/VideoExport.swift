@@ -23,7 +23,7 @@ enum VideoFormat: String, CaseIterable, Identifiable {
     /// decision 0235: at least 3:01, so YouTube never files the square video as a Short; a shorter clip is followed by
     /// silence while the label stays on screen (same rule as the admin's videos). Only 1:1.
     var minSeconds: Double { self == .square ? 181 : 0 }
-    /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads)
+    /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads); the still: .jpg (0254)
     var suffix: String {
         switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16" }
     }
@@ -174,6 +174,29 @@ enum VideoExport {
         guard let ls = size(label), let ws = size(whole), ls > 0, ws > ls else { return nil }
         let side = Int((Double(photo) * Double(ws) / Double(ls)).rounded())
         return squareImage(whole, side: side).map { ($0, side) }
+    }
+
+    /// The still of a video as a JPG next to it (0254): <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg, the same frame
+    /// (label, grooves) as the video, for a reel cover or an image post. Written under a temporary name, then moved over.
+    static func writeStill(label: URL, whole: URL? = nil, to out: URL, format: VideoFormat) throws {
+        let photo = format.photo
+        guard let image = squareImage(label, side: photo) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
+        let grooves = format.grooves ? whole.flatMap { groovesImage($0, label: label, photo: photo) } : nil
+        guard let pb = pixelBuffer(image, grooves: grooves, format: format, photo: photo) else { throw ScanError.message("Cannot draw the label") }
+        CVPixelBufferLockBaseAddress(pb, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pb, .readOnly) }
+        guard let ctx = CGContext(data: CVPixelBufferGetBaseAddress(pb), width: format.width, height: format.height, bitsPerComponent: 8,
+                                  bytesPerRow: CVPixelBufferGetBytesPerRow(pb), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
+              let still = ctx.makeImage() else { throw ScanError.message("Cannot draw the label") }
+        try FileManager.default.createDirectory(at: out.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let tmp = out.deletingLastPathComponent().appendingPathComponent(".\(out.deletingPathExtension().lastPathComponent).part.jpg")
+        try? FileManager.default.removeItem(at: tmp)
+        guard let dest = CGImageDestinationCreateWithURL(tmp as CFURL, "public.jpeg" as CFString, 1, nil) else { throw ScanError.message("Cannot write \(out.lastPathComponent)") }
+        CGImageDestinationAddImage(dest, still, [kCGImageDestinationLossyCompressionQuality: 0.92] as CFDictionary)
+        guard CGImageDestinationFinalize(dest) else { try? FileManager.default.removeItem(at: tmp); throw ScanError.message("Cannot write \(out.lastPathComponent)") }
+        if FileManager.default.fileExists(atPath: out.path) { _ = try FileManager.default.replaceItemAt(out, withItemAt: tmp) }
+        else { try FileManager.default.moveItem(at: tmp, to: out) }
     }
 
     /// The image drawn into one BGRA buffer, reused for every frame: `photo` px square, centred on black or on the
