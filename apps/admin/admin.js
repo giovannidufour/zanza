@@ -327,7 +327,25 @@
     onProgress(100);
     return new Blob([muxer.target.buffer], { type: 'video/mp4' });
   }
+  // On a phone a video goes to the share sheet ("Save Video" puts it in Photos, where Instagram picks it up), not to Files.
+  // The share needs the tap itself, so the server's videos are fetched before the tap (readyVideos).
+  var readyVideos = {};   // video URL → Blob once fetched (or the fetch going on)
+  var isPhone = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  function videoFile(blob, name) { return typeof File === 'function' ? new File([blob], name, { type: 'video/mp4' }) : null; }
+  function canShareVideo(blob, name) {
+    var file = isPhone && blob && videoFile(blob, name);
+    return !!(file && navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+  }
   function saveFile(blob, name) {
+    if (/\.mp4$/i.test(name) && canShareVideo(blob, name)) {
+      navigator.share({ files: [videoFile(blob, name)] }).catch(function (e) {
+        if (e && e.name !== 'AbortError') downloadFile(blob, name);   // no tap left (a video made in the browser): plain download
+      });
+      return;
+    }
+    downloadFile(blob, name);
+  }
+  function downloadFile(blob, name) {
     var a = document.createElement('a'), url = URL.createObjectURL(blob);
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
@@ -1331,15 +1349,22 @@
       }
       inBrowser();
     }
-    function downloadJob(j) {
+    function fetchJob(j) {
       var url = mediaUrl(j.video_key);
-      fetch(url).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); })
-        .then(function (b) { saveFile(b, j.name); toast('Video downloaded: ' + j.name); },
+      if (!readyVideos[url]) readyVideos[url] = fetch(url).then(function (r) { if (!r.ok) throw new Error(); return r.blob(); })
+        .then(function (b) { readyVideos[url] = b; return b; }, function (e) { delete readyVideos[url]; throw e; });
+      return Promise.resolve(readyVideos[url]);
+    }
+    function downloadJob(j) {
+      var url = mediaUrl(j.video_key), ready = readyVideos[url];
+      if (ready instanceof Blob) { saveFile(ready, j.name); return; }   // phone: fetched already, the tap opens the share sheet
+      fetchJob(j).then(function (b) { saveFile(b, j.name); toast('Video downloaded: ' + j.name); },
               function () { window.open(url, '_blank'); });
     }
     // Make video (+ Download once the server made it), and why the last try failed
     function videoButtons(job, localProgress, disabled, label, onMake) {
       var serverBusy = jobBusy(job), busy = localProgress != null || serverBusy;
+      if (isPhone && job && job.status === 'done' && !serverBusy) fetchJob(job).catch(function () {});
       return [
         h(Z.Button, { key: 'make', hierarchy: 'secondary', disabled: disabled || busy, onClick: onMake },
           localProgress != null ? 'Making video… ' + localProgress + '%'
