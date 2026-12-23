@@ -292,7 +292,7 @@ struct ExportPanel: View {
             Text("Export · automatic").labelStyle(12)
             if drafts.isArchive {   // one folder for everything (0218)
                 FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
-                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked, also later on a clip already written), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
+                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked, also later on a clip already written; 1:1 in Video, 3:4 and 9:16 in Video/Videos 3x4, Videos 9x16), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             } else {
                 FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }

@@ -330,7 +330,12 @@ final class AppModel: ObservableObject {
     }
     func videoURL(_ name: String) -> URL { clipDirs(name).video.appendingPathComponent(name).appendingPathExtension("mp4") }
     /// 0251: <name>.mp4 (1:1), <name>_3x4.mp4, <name>_9x16.mp4
-    func videoURL(_ name: String, _ f: VideoFormat) -> URL { clipDirs(name).video.appendingPathComponent(name + f.suffix).appendingPathExtension("mp4") }
+    func videoURL(_ name: String, _ f: VideoFormat) -> URL { formatDir(name, f, image: false).appendingPathComponent(name + f.suffix).appendingPathExtension("mp4") }
+    /// Where a shape goes: Shop = the videos folder; Rips = Video/Videos 3x4, Videos 9x16, Photos 1x1… (0255), 1:1 videos in Video
+    func formatDir(_ name: String, _ f: VideoFormat, image: Bool) -> URL {
+        let base = clipDirs(name).video
+        return isShopName(name) ? base : f.ripsDir(base, image: image)
+    }
 
     // MARK: Side images (0254): per label side, one tick per shape, independent of the clips and videos
     /// label image name (Label A / Label B of a record) → ticked formats (raw values)
@@ -351,7 +356,7 @@ final class AppModel: ObservableObject {
         return (n, drafts.file(named: n.name, in: drafts.labelsFolder(id)), drafts.file(named: n.name, in: fulls))
     }
     /// <label name>.jpg (1:1), <label name>_3x4.jpg, <label name>_9x16.jpg, in the videos folder (Shop) or Rips/Video
-    func imageURL(_ name: String, _ f: VideoFormat) -> URL { clipDirs(name).video.appendingPathComponent(name + f.suffix).appendingPathExtension("jpg") }
+    func imageURL(_ name: String, _ f: VideoFormat) -> URL { formatDir(name, f, image: true).appendingPathComponent(name + f.suffix).appendingPathExtension("jpg") }
     /// "Show in Finder" of an export job
     func exportFolder(_ id: String) -> URL {
         if ArchiveRecord.isArchive(id) { return drafts.archive.mp3 }

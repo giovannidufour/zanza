@@ -72,7 +72,7 @@ struct ImagesColumn: View {
                 } else {
                     FolderField(title: "Images to (same folder as the videos)", url: model.videoFolder) { model.chooseExportFolder(.video) }
                 }
-                Text("Each ticked shape is a JPG of that side's label, the same picture as the video in that shape: 1:1 the label full frame, 3:4 and 9:16 the label big on the record's grooves (from the whole-record scan). Named as the label: <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg\(drafts.isArchive ? ", in \(drafts.archive.folder.lastPathComponent)/Video" : ""). Rescanning a label remakes its images; unticking moves the image to the Trash.")
+                Text("Each ticked shape is a JPG of that side's label, the same picture as the video in that shape: 1:1 the label full frame, 3:4 and 9:16 the label big on the record's grooves (from the whole-record scan). Named as the label: <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg\(drafts.isArchive ? ", in \(drafts.archive.folder.lastPathComponent)/Video/Photos 1x1, Photos 3x4, Photos 9x16" : ""). Rescanning a label remakes its images; unticking moves the image to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

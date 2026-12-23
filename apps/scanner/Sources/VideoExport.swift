@@ -27,6 +27,15 @@ enum VideoFormat: String, CaseIterable, Identifiable {
     var suffix: String {
         switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16" }
     }
+    /// Rips (0255, Gio 2026-12-23): each shape has its own folder inside Rips/Video, names keep the shape suffix;
+    /// the 1:1 videos stay in Video itself (as before). Shop: one flat videos folder.
+    func ripsFolder(image: Bool) -> String? {
+        let tag: String
+        switch self { case .square: tag = "1x1"; case .portrait: tag = "3x4"; case .vertical: tag = "9x16" }
+        if !image && self == .square { return nil }
+        return (image ? "Photos " : "Videos ") + tag
+    }
+    func ripsDir(_ video: URL, image: Bool) -> URL { ripsFolder(image: image).map { video.appendingPathComponent($0) } ?? video }
     /// tooltip of the format's tick on a clip slot
     var help: String {
         switch self {

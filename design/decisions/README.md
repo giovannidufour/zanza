@@ -275,3 +275,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0252](0252-phone-video-to-photos.md) | On a phone, Download of a record video opens the share sheet ("Save Video" → Photos, for Instagram); the server video is fetched before the tap |
 | [0253](0253-scanner-video-size.md) | Scanner videos smaller: H.264 1.5 Mbit/s, key frame every 10 s, AAC 192 kbit/s (was 6 Mbit/s + 320, 146 MB for 3 min) |
 | [0254](0254-video-stills.md) | Scanner Images tab (⌘3, next to Samples; Price/Info → ⌘4): per label side, ticks 1:1 / 3:4 / 9:16 under previews → JPG of the label (same picture as the videos), independent of clips and videos |
+| [0255](0255-rips-video-folders.md) | Rips: 3:4 / 9:16 videos in Video/Videos 3x4, Videos 9x16; side images in Photos 1x1 / 3x4 / 9x16; 1:1 videos stay in Video; names keep the suffix; Shop unchanged |
