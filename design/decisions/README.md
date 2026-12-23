@@ -273,3 +273,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0250](0250-play-measured-from-the-clip.md) | Play: BPM (double time) and swing measured from the clip are a read-only line on the record in Quiz and Checklist; never an answer | trial |
 | [0251](0251-record-video-formats.md) | Record videos in 1:1 (YouTube, label full frame, ≥ 3:01), 3:4 and 9:16 (label 1368 px on its own grooves from the whole-record scan, as long as the samples); Format select in admin Samples, one tick per format on each Scanner clip slot; format = end of the file name | accepted, to try |
 | [0252](0252-phone-video-to-photos.md) | On a phone, Download of a record video opens the share sheet ("Save Video" → Photos, for Instagram); the server video is fetched before the tap |
+| [0253](0253-scanner-video-size.md) | Scanner videos smaller: H.264 1.5 Mbit/s, key frame every 10 s, AAC 192 kbit/s (was 6 Mbit/s + 320, 146 MB for 3 min) |
