@@ -11,7 +11,8 @@ html { background: var(--surface-page); min-height: 100%; }
 body { margin: 0; color: var(--text-strong); font-family: var(--font-sans); }
 h1, h2, p { margin: 0; }
 
-.admin { padding: 24px; display: flex; flex-direction: column; gap: 24px; max-width: 1024px; }
+/* every admin page is as wide as the window (Gio 2026-12-24, decision 0257); a form or a text column keeps its own width */
+.admin { padding: 24px; display: flex; flex-direction: column; gap: 24px; }
 
 /* top bar = DS AdminBar (Figma page `admin` → `admin bar`, decision 0089). Mobile menu: a full-screen native modal
    dialog with a MenuLayer, like the shop's .site-menu (apps/storefront/base.css). */
@@ -28,9 +29,7 @@ h1, h2, p { margin: 0; }
 .admin-rows__empty { padding: 16px 0; }
 
 /* Figma BACKEND → Create (2026-11-10): the frame is a 12-column grid, gap 16; main = 8 columns, side = 4 (fill).
-   Create / edit and Listings (0163) are full width (Gio); the other admin pages keep max-width 1024. */
-.admin:has(.admin-page) { max-width: none; }
-.admin:has(.admin-listings) { max-width: none; }   /* Listings full width, more columns (Gio 2026-11-23, decision 0163) */
+   Full width, like every admin page (decision 0257). */
 .admin-page { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .admin-main { grid-column: span 8; }
 .admin-side { grid-column: span 4; }
@@ -159,13 +158,11 @@ h1, h2, p { margin: 0; }
 .admin-preview__shop .hm-gallery { --hm-gallery-bleed: var(--page-margin-mobile); }
 
 /* Figma BACKEND → Attributes (2123:2053, decision 0034): list = Listings grammar + a toolbar (search fill, button hug,
-   gap 16); entity page = the Create layout (main 8 + side 4) but in a 1024 frame, like Listings. */
+   gap 16); entity page = the Create layout (main 8 + side 4), full width (decision 0257). */
 .admin-toolbar { display: flex; gap: 16px; align-items: flex-start; }
 .admin-toolbar__search { flex: 1 1 auto; min-width: 0; }
-.admin:has(.admin-page--attribute) { max-width: 1024px; }
 /* genre / tag page (0168): form 5 · actions 3 · the records checklist 4 on the right, full width (Figma 2523:1736);
    the column stays in view and its list scrolls inside it */
-.admin:has(.admin-page--records) { max-width: none; }
 .admin-page--records > .admin-main { grid-column: span 5; }
 .admin-page--records > .admin-side { grid-column: span 3; }
 .admin-records { grid-column: span 4; min-width: 0; position: sticky; top: 24px; max-height: calc(100vh - 48px); max-height: calc(100dvh - 48px); overflow-y: auto; margin: -4px; padding: 4px; }
