@@ -8,6 +8,6 @@
 
 **Without a mouse.** Dragging is for mouse and pen. Every drag has another way: a record opens a Drawer (photos, clips, Discogs, a `Shelf` select with "Not on a shelf"); a shelf's `Edit` opens a Drawer (Name, Row, Move left / Move right, its records, Delete shelf). On a phone that is the way to file; the crate is not fixed there.
 
-**Data.** No migration. The shelves: one `play_answers` row, game `quiz_def`, subject `shelves`: `{ n, list: [{ id, name, row }] }` (row 0 to 2, order in the list). A record: a row of game `shelf`, `{ shelf: <id> }`. The old answers `{ style }` count as not placed; they were copied to a `quiz_def` row `backup-2026-12-24-shelf-reset` and deleted, on Gio's request to start from zero.
+**Data.** No migration. The shelves: one `play_answers` row, game `quiz_def`, subject `shelves`: `{ n, list: [{ id, name, row }] }` (row 0 to 2, order in the list). A record: a row of game `shelf`, `{ shelf: <id> }`. An old answer `{ style }` counts as not placed. Gio asked to start from zero: on 2026-12-24 the game had no saved row, so there was nothing to delete.
 
 **Where.** `packages/taxonomy/shelves.js` (+ tests), `apps/admin/admin.js` (`PlayShelves`), `apps/admin/admin.css` (`.admin-shelves`).
