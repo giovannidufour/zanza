@@ -4550,6 +4550,7 @@
     function thumb(r) {
       return h('button', { key: r.id, type: 'button', className: 'admin-shelves__thumb', title: r.name, 'aria-label': r.name,
         'data-dragged': drag && drag.type === 'record' && drag.id === r.id ? '' : undefined,
+        onDragStart: function (e) { e.preventDefault(); },   // the photo must not start the browser's own image drag, which cancels ours
         onPointerDown: function (e) { startDrag(e, { type: 'record', id: r.id, label: r.name, image: photo(r, 200) }); },
         onClick: still(function () { setOpen({ record: r.id }); }) },
         h(Z.Thumbnail, { src: photo(r, 200) || undefined }));
