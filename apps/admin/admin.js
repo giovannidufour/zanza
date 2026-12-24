@@ -4249,7 +4249,7 @@
      shop; "Undo" takes the last one back. The vocabulary (styles, picks, pairs) is packages/taxonomy, a proposal.
      Records = releases: copies of the same release are one card (genres and years live on the release).
      If a clip was playing when an answer is given, the next record's first clip starts by itself; if not, it stays silent.
-     Routes: #play (the games) · #play/shelf · #play/decade · #play/pairs · #play/picks (a round)
+     Routes: #play (the games) · #play/decade · #play/pairs · #play/picks (a round) · #play/shelf (the shelves, PlayShelves)
      Quiz (decisions 0241, 0245, 0246, migration 0055): #play/quiz asks what Gio hears, question by question. That
      describes the record; a working style is a note he may add. The questions are his: he edits them in
      #play/cascade (· /<question> · /<question>/<answer>), saved as one play_answers row (game 'quiz_def').
@@ -4261,7 +4261,7 @@
   var PLAY_GAMES = [
     ['quiz', 'Quiz', 'What you hear, question by question. The groups come from it.'],
     ['sheet', 'Checklist', 'One record, every question on one page. Tick all that fits.'],
-    ['shelf', 'Which shelf', 'One record, one style. First instinct.'],
+    ['shelf', 'Which shelf', 'Your shelves, as at home. Name them, then drag records onto them.'],
     ['decade', 'Which decade', 'Records with no year. Your ear is enough.'],
     ['pairs', 'Same or different', 'Two words that look alike: keep both, or make them one.'],
     ['picks', 'Your picks', 'Flag what you would point a friend to.']
@@ -4298,11 +4298,13 @@
   function playStore(game) { return game === 'sheet' ? 'quiz' : game; }
   function playPool(game, records, answers) {
     var done = answers[playStore(game)] || {};
+    // Which shelf (decision 0256): what is left is what is on no shelf
+    if (game === 'shelf') return SH.loose(SH.clean((answers[QUIZ_DEF] || {})[SHELVES_ROW]), answers.shelf || {}, records.map(function (r) { return r.id; }));
     if (game === 'pairs') return TX.pairs().filter(function (p) { return !done[p.id]; }).map(function (p) { return p.id; });
     // a described record marked `redo` comes back, with what is left of its answers already filled in (decision 0249)
     var list = records.filter(function (r) { return (!done[r.id] || done[r.id].redo) && (game !== 'decade' || !r.year); });
-    // Which shelf: the records whose own words give no style come first (nothing set, or only a decade word)
-    if (game === 'shelf' || playStore(game) === 'quiz') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
+    // the records whose own words give no style come first (nothing set, or only a decade word)
+    if (playStore(game) === 'quiz') list = list.slice().sort(function (a, b) { return TX.facetOf('style', a.genres, a.tags).length - TX.facetOf('style', b.genres, b.tags).length; });
     if (playStore(game) === 'quiz') list = list.slice().sort(function (a, b) { return (done[b.id] ? 1 : 0) - (done[a.id] ? 1 : 0); });   // the ones to redo first
     return list.map(function (r) { return r.id; });
   }
@@ -4316,7 +4318,6 @@
     return names;
   }
   function playLabel(game, answer) {
-    if (game === 'shelf') return answer.style === TX.NONE ? 'None of these' : answer.style;
     if (game === 'decade') return answer.decade === TX.UNKNOWN ? 'Don’t know' : answer.decade;
     if (game === 'picks') return (answer.picks || []).length ? answer.picks.join(', ') : 'No flag';
     if (game === 'quiz' && answer.never) return 'Left out for good';
@@ -4403,6 +4404,246 @@
         }));
     }
     return { playing: playing, openId: openId, toggle: toggle, close: close, sounding: function () { return !!(audioRef.current && !audioRef.current.paused); }, node: node };
+  }
+
+  /* ── Play → Which shelf (decision 0256, replaces the one-style-per-record round of 0240) ──
+     #play/shelf. Gio files records the way he does at home. On top the board: three rows of shelves he creates,
+     names, moves and deletes. At the bottom the crate: a few records at random, each with its clip, to drag onto a
+     shelf. A record is on one shelf; dropped on the crate it comes off. Every change is saved at once.
+     Mouse and pen drag; touch and keyboard go through the Drawers (a record: its Shelf select; a shelf: Row, Move
+     left / right), which are also where a record is looked at and a shelf is renamed.
+     Data: the shelves = one play_answers row (quiz_def / shelves), a record = a row of game 'shelf' { shelf }.
+     The logic is packages/taxonomy/shelves.js. */
+  var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves';
+  function PlayShelves() {
+    var st = useState(null), data = st[0], setData = st[1];   // { records: { id: record }, ids, store, placed, measures }
+    var er = useState(null), error = er[0], setError = er[1];
+    var ts = useState([]), tray = ts[0], setTray = ts[1];   // record ids drawn from the crate
+    var os = useState(null), open = os[0], setOpen = os[1];   // the Drawer: { record: id } | { shelf: id }
+    var nm = useState(''), name = nm[0], setName = nm[1];   // the shelf name being typed in its Drawer
+    var dg = useState(null), drag = dg[0], setDrag = dg[1];   // what is being dragged: { type: 'record' | 'shelf', id, label, image }
+    var ov = useState(null), over = ov[0], setOver = ov[1];   // where it would land: { key, shelf } | { key, tray } | { key, row, index }
+    var dock = usePlayDock();
+    var dataRef = useRef(null), ghostRef = useRef(null), posRef = useRef([0, 0]), dragged = useRef(false);
+
+    function set(patch) { var next = Object.assign({}, dataRef.current, patch); dataRef.current = next; setData(next); }
+    function load(keepTray) {
+      loadPlay().then(function (res) {
+        var bad = res[0].error || res[1].error;
+        if (bad) { setError(bad.message); return; }
+        var answers = {}, records = {}, ids = [];
+        res[1].data.forEach(function (a) { (answers[a.game] = answers[a.game] || {})[a.subject] = a.answer; });
+        playRecords(res[0].data).forEach(function (r) { records[r.id] = r; ids.push(r.id); });
+        var store = SH.clean((answers[QUIZ_DEF] || {})[SHELVES_ROW]), placed = answers.shelf || {};
+        set({ records: records, ids: ids, store: store, placed: placed, answers: answers });
+        if (!keepTray) setTray(SH.draw(SH.loose(store, placed, ids), SH.TRAY));
+      });
+    }
+    useEffect(function () { load(false); }, []);
+
+    function stamp() { return new Date().toISOString(); }
+    function failed(res) {
+      var bad = [].concat(res).filter(function (r) { return r && r.error; })[0];
+      if (!bad) return false;
+      setError('Not saved: ' + bad.error.message); load(true);
+      return true;
+    }
+    function saveStore(next) {
+      set({ store: next });
+      return sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: next, updated_at: stamp() }).then(failed);
+    }
+    // put a record on a shelf, or (no shelf) back in the crate
+    function put(recordId, shelfId) {
+      var d = dataRef.current;
+      if (SH.shelfOf(d.store, d.placed, recordId) === (shelfId || null)) return;
+      var placed = Object.assign({}, d.placed);
+      if (shelfId) placed[recordId] = { shelf: shelfId }; else delete placed[recordId];
+      set({ placed: placed }); setError(null);
+      setTray(function (t) {
+        var at = t.indexOf(recordId), next = t.slice();
+        if (!shelfId) return at < 0 ? [recordId].concat(t) : t;
+        if (at < 0) return t;
+        var more = SH.draw(SH.loose(d.store, placed, d.ids), 1, t)[0];   // another one takes its place
+        if (more) next[at] = more; else next.splice(at, 1);
+        return next;
+      });
+      var q = sb.from('play_answers');
+      (shelfId ? q.upsert({ game: 'shelf', subject: recordId, answer: { shelf: shelfId }, updated_at: stamp() })
+        : q.delete().eq('game', 'shelf').eq('subject', recordId)).then(failed);
+    }
+    function addShelf(row) {
+      var made = SH.add(dataRef.current.store, '', row);
+      saveStore(made.store); setName(SH.find(made.store, made.id).name); setOpen({ shelf: made.id, fresh: true });
+    }
+    function removeShelf(id) {
+      var d = dataRef.current, shelf = SH.find(d.store, id), ids = SH.on(d.store, d.placed, id, d.ids);
+      var before = { store: d.store, placed: d.placed }, placed = Object.assign({}, d.placed);
+      ids.forEach(function (x) { delete placed[x]; });
+      var next = SH.remove(d.store, id);
+      setOpen(null); set({ store: next, placed: placed });
+      var q = function () { return sb.from('play_answers'); };
+      Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: next, updated_at: stamp() }),
+        ids.length ? q().delete().eq('game', 'shelf').in('subject', ids) : null]).then(function (res) {
+        if (failed(res)) return;
+        toast('Shelf “' + shelf.name + '” deleted.' + (ids.length ? ' ' + plural(ids.length, 'record') + ' back in the crate.' : ''), function () {
+          set(before);
+          Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: before.store, updated_at: stamp() }),
+            ids.length ? q().upsert(ids.map(function (x) { return { game: 'shelf', subject: x, answer: { shelf: id }, updated_at: stamp() }; })) : null]).then(failed);
+        });
+      });
+    }
+    function shuffle() { var d = dataRef.current; setTray(SH.draw(SH.loose(d.store, d.placed, d.ids), SH.TRAY)); }
+
+    // ── drag (mouse and pen): a record onto a shelf or back onto the crate, a shelf to a place on a row ──
+    function landing(x, y, what) {
+      var el = document.elementFromPoint(x, y), t = el && el.closest ? el.closest('[data-drop]') : null;
+      if (!t) return null;
+      var kind = t.getAttribute('data-drop'), id = t.getAttribute('data-id');
+      if (what.type === 'record') return kind === 'shelf' ? { key: 'shelf:' + id, shelf: id } : kind === 'tray' ? { key: 'tray', tray: true } : null;
+      var rowEl = kind === 'row' ? t : t.closest('[data-drop="row"]');
+      if (!rowEl) return null;
+      var index = 0;
+      Array.prototype.forEach.call(rowEl.querySelectorAll('[data-drop="shelf"]'), function (s) {
+        if (s.getAttribute('data-id') === what.id) return;
+        var b = s.getBoundingClientRect();
+        if (x > b.left + b.width / 2) index++;
+      });
+      return { key: 'row:' + rowEl.getAttribute('data-id') + ':' + index, row: Number(rowEl.getAttribute('data-id')), index: index };
+    }
+    function startDrag(e, what) {
+      if (e.pointerType === 'touch' || e.button) return;
+      var sx = e.clientX, sy = e.clientY, on = false;
+      function place(ev) { posRef.current = [ev.clientX, ev.clientY]; if (ghostRef.current) ghostRef.current.style.transform = 'translate(' + (ev.clientX + 12) + 'px, ' + (ev.clientY + 12) + 'px)'; }
+      function move(ev) {
+        if (!on) {
+          if (Math.abs(ev.clientX - sx) + Math.abs(ev.clientY - sy) < 6) return;
+          on = true; place(ev); setDrag(what); document.body.setAttribute('data-shelves-dragging', '');
+        }
+        ev.preventDefault(); place(ev);
+        var to = landing(ev.clientX, ev.clientY, what);
+        setOver(function (cur) { return (cur && cur.key) === (to && to.key) ? cur : to; });
+      }
+      function end(ev, cancelled) {
+        window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', cancel);
+        document.body.removeAttribute('data-shelves-dragging');
+        if (on) {
+          dragged.current = true; setTimeout(function () { dragged.current = false; }, 0);   // the click that follows a drop opens nothing
+          var to = cancelled ? null : landing(ev.clientX, ev.clientY, what);
+          if (to && what.type === 'record') put(what.id, to.tray ? null : to.shelf);
+          else if (to) { var next = SH.move(dataRef.current.store, what.id, to.row, to.index); if (JSON.stringify(next) !== JSON.stringify(dataRef.current.store)) saveStore(next); }
+        }
+        setDrag(null); setOver(null);
+      }
+      function up(ev) { end(ev, false); }
+      function cancel(ev) { end(ev, true); }
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', cancel);
+    }
+    function still(fn) { return function (e) { if (dragged.current) { e.preventDefault(); return; } fn(e); }; }
+    function hold(e) { e.stopPropagation(); }   // a control inside something draggable does not start a drag
+
+    if (error && !data) return h('div', { className: 'admin-section' }, h('h1', { className: 'label-extra-large' }, 'Which shelf'), h(Z.Alert, null, error));
+    if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
+
+    var board = SH.rows(data.store), looseIds = SH.loose(data.store, data.placed, data.ids);
+    var onTray = tray.filter(function (id) { return data.records[id] && !SH.shelfOf(data.store, data.placed, id); });
+    function photo(r, size) { return r.photos[0] ? IMG.smallest(r.photos[0], size) : null; }
+    function thumb(r) {
+      return h('button', { key: r.id, type: 'button', className: 'admin-shelves__thumb', title: r.name, 'aria-label': r.name,
+        'data-dragged': drag && drag.type === 'record' && drag.id === r.id ? '' : undefined,
+        onPointerDown: function (e) { startDrag(e, { type: 'record', id: r.id, label: r.name, image: photo(r, 200) }); },
+        onClick: still(function () { setOpen({ record: r.id }); }) },
+        h(Z.Thumbnail, { src: photo(r, 200) || undefined }));
+    }
+    function shelfBox(s) {
+      var recs = SH.on(data.store, data.placed, s.id, data.ids);
+      return h('section', { key: s.id, className: 'admin-shelves__shelf', 'aria-label': s.name, 'data-drop': 'shelf', 'data-id': s.id,
+        'data-over': over && over.shelf === s.id ? '' : undefined, 'data-dragged': drag && drag.type === 'shelf' && drag.id === s.id ? '' : undefined },
+        h('div', { className: 'admin-shelves__head', onPointerDown: function (e) { startDrag(e, { type: 'shelf', id: s.id, label: s.name }); } },
+          h('h2', { className: 'label-small' }, s.name),
+          h('span', { className: 'body-small admin-play__moderate' }, recs.length),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-label': 'Edit shelf ' + s.name, onPointerDown: hold,
+            onClick: function () { setName(s.name); setOpen({ shelf: s.id }); } }, 'Edit')),
+        recs.length ? h('div', { className: 'admin-shelves__records' }, recs.map(function (id) { return thumb(data.records[id]); }))
+          : h('p', { className: 'body-small admin-play__moderate' }, 'Empty.'));
+    }
+    function card(r) {
+      var clip = r.samples[0];
+      return h('li', { key: r.id, className: 'admin-shelves__card', 'data-dragged': drag && drag.type === 'record' && drag.id === r.id ? '' : undefined,
+        onPointerDown: function (e) { startDrag(e, { type: 'record', id: r.id, label: r.name, image: photo(r, 200) }); } },
+        h('div', { className: 'admin-shelves__cover' }, photo(r, 400) ? h('img', { src: photo(r, 400), alt: '', width: 400, height: 400, decoding: 'async', draggable: false }) : null),
+        h('button', { type: 'button', className: 'admin-shelves__name body-small', onClick: still(function () { setOpen({ record: r.id }); }) }, r.name),
+        clip ? h(Z.PlayerButton, { playing: dock.playing === clip.id, onPointerDown: hold, onClick: function () { dock.toggle(clip); } }, 'Play')
+          : h('p', { className: 'body-small admin-play__moderate' }, 'No clip'));
+    }
+
+    // ── the Drawers ──
+    var drawer = null;
+    if (open && open.record && data.records[open.record]) {
+      var rec = data.records[open.record], cur = SH.shelfOf(data.store, data.placed, rec.id), measured = playMeasured(data.answers, rec.id);
+      drawer = h(Z.Drawer, { title: rec.name, onClose: function () { setOpen(null); } },
+        h('div', { className: 'admin-shelves__detail' },
+          rec.photos.length ? h('div', { className: 'admin-play__photos' }, rec.photos.map(function (url, i) {
+            return h('img', { key: url, src: IMG.smallest(url, 400), alt: i === 0 ? 'Label, side A' : 'Label, side B', width: 400, height: 400, decoding: 'async' });
+          })) : null,
+          h('p', { className: 'body-small admin-play__moderate' }, rec.meta),
+          rec.discogs ? h(Z.DiscogsLink, { href: rec.discogs }) : null,
+          rec.samples.length ? h('div', { className: 'admin-play__clips' }, rec.samples.map(function (s, i) {
+            return h(Z.PlayerButton, { key: s.id, playing: dock.playing === s.id, onClick: function () { dock.toggle(s); } }, s.title || 'Side ' + (s.track_position || i + 1));
+          })) : h('p', { className: 'body-small admin-play__moderate' }, 'No clip on this record.'),
+          measured ? h('p', { className: 'body-small admin-play__moderate' }, measured) : null,
+          h(Z.Input, { variant: 'select', id: 'shelf-of-record', label: 'Shelf', value: cur || '', onChange: function (e) { put(rec.id, e.target.value || null); } },
+            [h('option', { key: '', value: '' }, 'Not on a shelf')].concat(data.store.list.map(function (s) { return h('option', { key: s.id, value: s.id }, s.name); })))));
+    } else if (open && open.shelf && SH.find(data.store, open.shelf)) {
+      var sh = SH.find(data.store, open.shelf), at = SH.place(data.store, sh.id), inside = SH.on(data.store, data.placed, sh.id, data.ids);
+      var rename = function (e) { e.preventDefault(); if (name.trim() && name.trim() !== sh.name) saveStore(SH.rename(dataRef.current.store, sh.id, name)); };
+      drawer = h(Z.Drawer, { title: open.fresh ? 'New shelf' : 'Edit shelf', onClose: function () { setOpen(null); } },
+        h('div', { className: 'admin-shelves__detail' },
+          h('form', { className: 'admin-play__add', onSubmit: rename },
+            h(Z.Input, { id: 'shelf-name', label: 'Name', value: name, autoFocus: !!open.fresh, onChange: function (e) { setName(e.target.value); } }),
+            h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: !name.trim() || name.trim() === sh.name }, 'Save')),
+          h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
+            board.map(function (r, i) { return h('option', { key: i, value: String(i) }, 'Row ' + (i + 1)); })),
+          h('div', { className: 'admin-play__tools' },
+            h(Z.Button, { hierarchy: 'secondary', disabled: at.index === 0, onClick: function () { saveStore(SH.step(dataRef.current.store, sh.id, -1)); } }, 'Move left'),
+            h(Z.Button, { hierarchy: 'secondary', disabled: at.index === at.count - 1, onClick: function () { saveStore(SH.step(dataRef.current.store, sh.id, 1)); } }, 'Move right')),
+          h('p', { className: 'body-small admin-play__moderate' }, inside.length ? plural(inside.length, 'record') + ' on this shelf.' : 'No record on this shelf yet.'),
+          inside.length ? h('ul', { className: 'admin-rows' }, inside.map(function (id) {
+            var r = data.records[id];
+            return h(Z.ListingRow, { key: id, title: r.name, meta: r.meta, image: photo(r, 80) ? { src: photo(r, 80) } : undefined,
+              href: '#play/shelf', onClick: function (e) { e.preventDefault(); setOpen({ record: id }); } });
+          })) : null,
+          h(Z.Button, { hierarchy: 'secondary', onClick: function () { removeShelf(sh.id); } }, 'Delete shelf')));
+    }
+
+    var playingRecord = dock.openId ? data.ids.map(function (id) { return data.records[id]; }).filter(function (r) { return r.samples.some(function (s) { return s.id === dock.openId; }); })[0] : null;
+    return h('div', { className: 'admin-section admin-play admin-shelves' },
+      h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Back'),
+        h('p', { className: 'label-small admin-play__step' }, 'Which shelf · ' + (data.ids.length - looseIds.length) + ' of ' + plural(data.ids.length, 'record') + ' on a shelf')),
+      error ? h(Z.Alert, null, error) : null,
+      h('h1', { className: 'label-extra-large' }, 'Your shelves'),
+      data.store.list.length ? null : h('p', { className: 'body-medium' }, 'No shelf yet. Add the first one, give it a name, then drag records onto it.'),
+      h('div', { className: 'admin-shelves__board' }, board.map(function (list, i) {
+        var kids = list.map(shelfBox);
+        if (drag && drag.type === 'shelf' && over && over.row === i) {
+          var others = list.filter(function (s) { return s.id !== drag.id; }), before = others[over.index];
+          kids.splice(before ? list.indexOf(before) : list.length, 0, h('div', { key: 'slot', className: 'admin-shelves__slot', 'aria-hidden': 'true' }));
+        }
+        return h('div', { key: i, className: 'admin-shelves__row', role: 'group', 'aria-label': 'Row ' + (i + 1), 'data-drop': 'row', 'data-id': i },
+          kids, h(Z.Button, { key: 'add', hierarchy: 'secondary', size: 'small', className: 'admin-shelves__add', onClick: function () { addShelf(i); } }, 'Add a shelf'));
+      })),
+      h('section', { className: 'admin-shelves__tray', 'aria-label': 'From the crate', 'data-drop': 'tray', 'data-over': over && over.tray ? '' : undefined },
+        h('div', { className: 'admin-shelves__tray-head' },
+          h('h2', { className: 'label-small' }, 'From the crate'),
+          h('span', { className: 'body-small admin-play__moderate' }, looseIds.length + ' not on a shelf'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: looseIds.length <= onTray.length, onClick: shuffle }, 'Shuffle')),
+        onTray.length ? h('ul', { className: 'admin-shelves__cards' }, onTray.map(function (id) { return card(data.records[id]); }))
+          : h('p', { className: 'body-small admin-play__moderate' }, looseIds.length ? 'Shuffle to draw more.' : 'Every record is on a shelf.')),
+      drag ? h('div', { className: 'admin-shelves__ghost', 'aria-hidden': 'true',
+        ref: function (el) { ghostRef.current = el; if (el) el.style.transform = 'translate(' + (posRef.current[0] + 12) + 'px, ' + (posRef.current[1] + 12) + 'px)'; } },
+        drag.type === 'record' ? h(Z.Thumbnail, { src: drag.image || undefined }) : null,
+        h('span', { className: 'body-small' }, drag.label)) : null,
+      drawer,
+      dock.node(playingRecord));
   }
 
   function Play(props) {
@@ -4530,12 +4771,6 @@
       real.forEach(function (l) { counts[l.label] = (counts[l.label] || 0) + 1; });
       var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
       var left = playPool(round.game, data.records, data.answers).length, notes = [];
-      if (round.game === 'shelf') {
-        var judged = real.filter(function (l) { return l.label !== 'None of these'; });
-        var agreed = judged.filter(function (l) { return l.note === 'Same as the record said.'; }).length;
-        if (judged.length) notes.push(agreed + ' of ' + judged.length + ' matched what the record already said.');
-        if (counts['None of these'] >= 3) notes.push('“None of these” came up ' + counts['None of these'] + ' times: a style may be missing.');
-      }
       return h('div', { className: 'admin-section admin-play' },
         h('p', { className: 'label-small admin-play__step' }, title + ' · round done'),
         h('h1', { className: 'label-extra-large', tabIndex: -1, ref: headRef }, real.length ? plural(real.length, 'answer') + ' saved' : 'Nothing answered this round'),
@@ -4715,18 +4950,6 @@
             sdef.questions.forEach(function (q) { var ids = ticked(q.id).filter(function (id) { return QZ.option(q, id); }); if (ids.length) a[q.id] = ids.length === 1 ? ids[0] : ids; });
             answer({ a: a, styles: sbefore && sbefore.styles ? sbefore.styles : [] });
           } }, 'Save and next'));
-      } else if (round.game === 'shelf') {
-        var said = TX.facetOf('style', record.genres, record.tags);
-        var pick = function (style) {
-          var note = style === TX.NONE ? '' : !said.length ? 'The record had no style.' : said.length === 1 && said[0] === style ? 'Same as the record said.' : 'The record said ' + said.join(', ') + '.';
-          answer({ style: style }, note);
-        };
-        question = 'Which shelf would you file it on?';
-        answers = playNames('style', data.answers).map(function (s) { return choice(s, function () { pick(s); }); })
-          .concat([choice('None of these', function () { pick(TX.NONE); })]);
-        more = h('form', { className: 'admin-play__add', onSubmit: function (e) { e.preventDefault(); var v = newStyle.trim(); if (v) pick(v); } },
-          h(Z.Input, { 'aria-label': 'Another style', placeholder: 'Another style', value: newStyle, onChange: function (e) { setNewStyle(e.target.value); } }),
-          h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: busy || !newStyle.trim() }, 'Use it'));
       } else if (round.game === 'decade') {
         question = 'Which decade is it from?';
         answers = TX.DECADES.map(function (d) { return choice(d, function () { answer({ decade: d }); }); })
@@ -5254,6 +5477,7 @@
     else if (hash === '#collections') body = h(Collections, { key: 'collections-' + route.visit });
     else if (/^#play\/groups(\/[\w=+,-]*)?$/.test(hash)) body = h(PlayGroups, { key: 'groups' + route.visit, path: hash.split('/')[2] || '' });   // decision 0246
     else if (/^#play\/cascade(\/[\w-]+){0,2}$/.test(hash)) body = h(PlayCascade, { key: 'cascade' + route.visit, q: hash.split('/')[2] || null, o: hash.split('/')[3] || null });   // decision 0241
+    else if (hash === '#play/shelf') body = h(PlayShelves, { key: 'shelf' + route.visit });   // decision 0256
     else if (/^#play(\/[a-z]+)?$/.test(hash)) body = h(Play, { key: hash + route.visit, game: hash.split('/')[1] || null });   // decision 0240
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });

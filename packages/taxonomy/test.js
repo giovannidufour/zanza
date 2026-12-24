@@ -159,4 +159,33 @@ assert.deepStrictEqual(Q.remapAnswers({ r8: multi.r8 }, 'rhythm', kind.id, added
 assert.deepStrictEqual(Q.remapAnswers({ r8: multi.r8 }, 'lyrics', 'love', 'slack').r8.a.lyrics, ['slack', 'party']);
 assert.strictEqual(Q.next(D, { decade: '1980s', drums: ['none', 'machine'] }).id, 'voice');   // skip holds when any answer is in
 
+// ── the shelves of Which shelf (decision 0256) ──
+const S = require('./shelves.js');
+let sh = S.empty();
+assert.deepStrictEqual(S.rows(sh), [[], [], []]);
+const sa = S.add(sh, 'Roots', 0); sh = sa.store;
+const sb2 = S.add(sh, ' Digi ', 0); sh = sb2.store;
+const sc = S.add(sh, '', 2); sh = sc.store;
+assert.deepStrictEqual(S.rows(sh).map((r) => r.map((x) => x.name)), [['Roots', 'Digi'], [], ['Shelf 3']]);
+assert.notStrictEqual(sa.id, sb2.id);
+sh = S.rename(sh, sc.id, 'Oddities'); assert.strictEqual(S.find(sh, sc.id).name, 'Oddities');
+assert.strictEqual(S.rename(sh, sc.id, '  '), sh);   // an empty name changes nothing
+sh = S.move(sh, sc.id, 0, 1);
+assert.deepStrictEqual(S.rows(sh)[0].map((x) => x.name), ['Roots', 'Oddities', 'Digi']);
+assert.deepStrictEqual(S.place(sh, sc.id), { row: 0, index: 1, count: 3 });
+sh = S.step(sh, sc.id, -1); assert.deepStrictEqual(S.rows(sh)[0].map((x) => x.name), ['Oddities', 'Roots', 'Digi']);
+assert.strictEqual(S.step(sh, sc.id, -1), sh);   // already first
+sh = S.move(sh, sb2.id, 1); assert.deepStrictEqual(S.rows(sh).map((r) => r.length), [2, 1, 0]);
+sh = S.move(sh, sb2.id, 9, 5); assert.strictEqual(S.find(sh, sb2.id).row, 0);   // a row that does not exist is the first
+const placed = { r1: { shelf: sa.id }, r2: { shelf: sa.id }, r3: { shelf: 'gone' }, r4: { style: 'Roots' } };
+const rids = ['r1', 'r2', 'r3', 'r4', 'r5'];
+assert.deepStrictEqual(S.on(sh, placed, sa.id, rids), ['r1', 'r2']);
+assert.deepStrictEqual(S.loose(sh, placed, rids), ['r3', 'r4', 'r5']);   // a shelf that is gone, or an old style answer: not placed
+assert.strictEqual(S.shelfOf(S.remove(sh, sa.id), placed, 'r1'), null);
+const drawn = S.draw(rids, 3, ['r1'], () => 0);
+assert.deepStrictEqual(drawn, ['r2', 'r3', 'r4']);
+assert.strictEqual(S.draw(rids, 9, []).length, 5);
+assert.deepStrictEqual(S.clean({ n: 4, list: [{ id: 'a', name: '', row: 7 }, { id: 'a', name: 'twice' }, null] }), { n: 4, list: [{ id: 'a', name: 'Shelf', row: 0 }] });
+assert.deepStrictEqual(S.clean(null), S.empty());
+
 console.log('taxonomy: ok');
