@@ -373,3 +373,43 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__defs { display: flex; flex-direction: column; gap: 8px; }
 .admin-play__defs ul { list-style: none; margin: 0; padding: 0; }
 .admin-play__tools { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Play → Which shelf (decision 0256; Figma BACKEND → Play → `shelf`, `shelf record`, `crate card`, screen "Play - desktop · shelves").
+   The board: three rows of shelves side by side; a shelf = 1px divider/strong box, padding 8, its records as 40px
+   thumbnails. The crate stays at the bottom of the window (above the player) so a card is always within reach.
+   Drop target = surface/hover; what is being dragged fades; no motion. */
+.admin-shelves { max-width: none; }
+.admin-shelves__board { display: flex; flex-direction: column; gap: 16px; }
+.admin-shelves__row { display: flex; align-items: stretch; gap: 8px; min-height: 96px; overflow-x: auto; }
+.admin-shelves__shelf { flex: 1 1 0; min-width: 176px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border-divider-strong); }
+.admin-shelves__shelf[data-over], .admin-shelves__tray[data-over] { background: var(--surface-hover); }
+.admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged] { opacity: 0.4; }
+.admin-shelves__head { display: flex; align-items: center; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.admin-shelves__head > h2 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.admin-shelves__shelf > p { margin: 0; }
+.admin-shelves__records { display: flex; flex-wrap: wrap; gap: 4px; }
+.admin-shelves__thumb { padding: 0; border: 0; background: none; cursor: grab; touch-action: manipulation; }
+.admin-shelves__thumb:focus-visible, .admin-shelves__name:focus-visible { outline: auto; }   /* browser ring: no focus token yet (open.md) */
+.admin-shelves__add { flex: none; align-self: flex-start; }
+.admin-shelves__slot { flex: none; width: 2px; background: var(--border-divider-strong); }
+.admin-shelves__tray { position: sticky; bottom: var(--admin-player-height, 0px); z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 16px; background: var(--surface-page); border-top: 1px solid var(--border-divider-strong); }
+.admin-shelves__tray-head { display: flex; align-items: center; gap: 8px; }
+.admin-shelves__tray-head > h2 { margin: 0; }
+.admin-shelves__tray-head > span { flex: 1 1 auto; }
+.admin-shelves__tray > p { margin: 0; }
+.admin-shelves__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.admin-shelves__card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; cursor: grab; user-select: none; -webkit-user-select: none; }
+.admin-shelves__card > p { margin: 0; }
+.admin-shelves__cover { width: 100%; aspect-ratio: 1; background: var(--surface-media); }
+.admin-shelves__cover > img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.admin-shelves__name { padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.admin-shelves__ghost { position: fixed; left: 0; top: 0; z-index: 10; pointer-events: none; display: flex; align-items: center; gap: 8px; max-width: 240px; padding: 4px 8px 4px 4px; background: var(--surface-base); border: 1px solid var(--border-divider-strong); }
+.admin-shelves__detail { display: flex; flex-direction: column; gap: 16px; }
+.admin-shelves__detail p { margin: 0; }
+body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-select: none; }
+@media (--mobile) {
+  .admin-shelves__cards { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 96px; overflow-x: auto; }
+  .admin-shelves__tray { position: static; }   /* a phone has no room for a fixed crate */
+  .admin-shelves__shelf { min-width: 144px; }
+}

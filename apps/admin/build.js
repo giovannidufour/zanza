@@ -62,6 +62,7 @@ const files = {
   'taxonomy.js': fs.readFileSync(path.join(ROOT, 'packages/taxonomy/taxonomy.js'), 'utf8'),   // decision 0240
   'quiz.js': fs.readFileSync(path.join(ROOT, 'packages/taxonomy/quiz.js'), 'utf8'),   // decision 0241
   'groups.js': fs.readFileSync(path.join(ROOT, 'packages/taxonomy/groups.js'), 'utf8'),   // decision 0246
+  'shelves.js': fs.readFileSync(path.join(ROOT, 'packages/taxonomy/shelves.js'), 'utf8'),   // decision 0256
   // the texts of page Content (decision 0106): the blocks + today's texts as defaults (site.json → owner, legal Markdown)
   'content.js': fs.readFileSync(path.join(ROOT, 'packages/content/content.js'), 'utf8') + contentDefaults(),
   'config.js': `window.ADMIN_CONFIG = ${JSON.stringify(config, null, 2)};\n`,
