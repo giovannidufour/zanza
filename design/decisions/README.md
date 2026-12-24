@@ -277,3 +277,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0254](0254-video-stills.md) | Scanner Images tab (⌘3, next to Samples; Price/Info → ⌘4): per label side, ticks 1:1 / 3:4 / 9:16 under previews → JPG of the label (same picture as the videos), independent of clips and videos |
 | [0255](0255-rips-video-folders.md) | Rips: 3:4 / 9:16 videos in Video/Videos 3x4, Videos 9x16; side images in Photos 1x1 / 3x4 / 9x16; 1:1 videos stay in Video; names keep the suffix; Shop unchanged |
 | [0256](0256-play-which-shelf-board.md) | Play → Which shelf is a board: shelves Gio creates, names, moves on three rows and deletes; records dragged onto them from a crate of seven at random; one shelf per record; Drawers for touch and keyboard | accepted |
+| [0257](0257-admin-pages-full-width.md) | Admin: no page max-width (was 1024 with exceptions); forms and text columns keep their own width | accepted |
