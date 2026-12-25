@@ -5,7 +5,8 @@
       - scroll up: it comes back sticky at the top (animated reveal, see base.css [data-revealing])
    2. Player (packages/ui Player, rendered once per page outside .hm-page)
       - a PlayerButton with data-sample-src plays its sample; the PlayerButtons of the same product are the queue
-      - a [data-play-all] button (home) queues every sample of its [data-play-scope] section
+      - a [data-play-all] button (home) queues every sample of its [data-play-scope] section; only then the shuffle
+        button shows next to the controls (decision 0273): on, the rest of the queue is played in random order
       - previous / play-pause / next, the native audio controls and the Media Session (lock screen) stay in sync
       - opens by sliding up from the bottom of the viewport; the close button stops playback and slides it away
    3. Soft navigation
@@ -121,6 +122,8 @@
   var queue = [];      // [{ src, title, track, product, image, href }]
   var index = -1;      // position in queue of the loaded sample
   var lastTrigger = null;
+  var playAllQueue = null;   // the "Play all" queue in page order (decision 0273); null for a record's own samples
+  var shuffled = false;
 
   function q(sel) { return player.querySelector(sel); }
   function setText(sel, text) { var el = q(sel); if (el) el.textContent = text || ''; }
@@ -194,6 +197,11 @@
       }
       q('.hm-player__previous').disabled = index <= 0;
       q('.hm-player__next').disabled = index >= queue.length - 1;
+    }
+    var shuffleBtn = q('.hm-player__shuffle');
+    if (shuffleBtn) {
+      shuffleBtn.hidden = !playAllQueue;
+      shuffleBtn.setAttribute('aria-pressed', shuffled ? 'true' : 'false');
     }
     syncButtons();
     mediaSession(cur, playing);
@@ -290,6 +298,7 @@
     var cur = current();
     if (cur && cur.src === src) { open(); toggle(); return; }
     queue = queueFor(btn);
+    playAllQueue = null; shuffled = false;   // a record's samples: no shuffle (0273)
     var i = 0;
     while (i < queue.length && queue[i].src !== src) i++;
     load(i, true);
@@ -304,8 +313,27 @@
       .filter(function (b) { return !b.disabled && b.getClientRects().length > 0; }).map(sampleFrom);
     if (!items.length) return;
     lastTrigger = btn;
-    queue = items;
+    playAllQueue = items;
+    queue = shuffled ? shuffledFrom(items, -1) : items.slice();   // shuffle stays on for the next Play all
     load(0, true);
+  }
+
+  // shuffle (decision 0273): on, the sample playing stays first and the rest of the Play all queue follows in random order;
+  // off, back to page order from the sample playing. Previous / next (player and lock screen) follow the queue as it is
+  function shuffledFrom(items, keep) {
+    var rest = items.filter(function (it, i) { return i !== keep; });
+    for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
+    return keep >= 0 ? [items[keep]].concat(rest) : rest;
+  }
+  function toggleShuffle() {
+    if (!playAllQueue) return;
+    var cur = current();
+    var at = cur ? playAllQueue.indexOf(cur) : -1;
+    shuffled = !shuffled;
+    queue = shuffled ? shuffledFrom(playAllQueue, at) : playAllQueue.slice();
+    index = Math.max(0, cur ? queue.indexOf(cur) : 0);
+    render();
+    track('shuffle_toggled', { on: shuffled });
   }
 
   if (player && audio) {
@@ -318,6 +346,7 @@
     q('.hm-player__toggle').addEventListener('click', toggle);
     q('.hm-player__previous').addEventListener('click', previous);
     q('.hm-player__next').addEventListener('click', next);
+    if (q('.hm-player__shuffle')) q('.hm-player__shuffle').addEventListener('click', toggleShuffle);
     q('.hm-player__close').addEventListener('click', close);
     // the native controls drive the same element: listen to the element, not to our buttons
     ['play', 'pause', 'ended', 'emptied'].forEach(function (t) { audio.addEventListener(t, render); });

@@ -104,6 +104,7 @@ Everything undecided, parked or to fix lives here and nowhere else. When an item
 
 ## Figma to fix
 
+- **Player shuffle (0273)**: `icon-shuffle` is a temporary code drawing; Gio draws it in Figma, then replace its `ICONS` entry. `_player controls` needs the shuffle IconButton after Next (boolean, ON in the main component) and an on state (the code uses the pressed tint).
 - **Play → Quiz answers with a hint (0241)**: `button` has no second line, so Figma has `play option` (a look-alike of the large secondary button with a body/small hint) and the code puts a span inside a Button (`.admin-play__option`). If hints stay, give `button` a `hint` text + boolean and drop `play option`.
 - **Play → Edit the quiz (0241)**: `admin page title` does not wrap, a long question as title overflows at 375 (the code wraps). 
 
