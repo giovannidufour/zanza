@@ -71,7 +71,7 @@
 .shelves-title { color: inherit; text-decoration: none; }
 .shelves-title:hover, .shelves-title:focus-visible { text-decoration: underline; }
 
-/* Mobile (decision 0277): the tree leaves the page; one level of it is a row of tags that scrolls sideways and
+/* Mobile (decisions 0277, 0279): the tree leaves the page; all its shelves are a row of tags that scrolls sideways and
    bleeds into the page margins. With one shelf open its title goes (the chip above names it), Play all stays. */
 .shelves-row { display: none; grid-column: 1 / -1; }
 @media (--mobile) {
@@ -82,7 +82,8 @@
   }
   .shelves-row::-webkit-scrollbar { display: none; }
   .shelves-row__list { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--small); width: max-content; }
-  .shelves-row .shelves-tree__link { white-space: nowrap; }
+  /* the size of the open-shelf chip (`entity chip` size=large) without its ×: 44 high, medium-small at the sides (0279) */
+  .shelves-row .shelves-tree__link { white-space: nowrap; height: 44px; padding: 0 var(--medium-small); }
   .shelves-content .home-main[data-open] .hm-section-head__title { display: none; }
   .shelves-content .home-main[data-open] .hm-section-head__row { justify-content: flex-end; }
 }
