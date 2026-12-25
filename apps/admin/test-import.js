@@ -383,8 +383,10 @@
   }
 
   function recordName(g, files) {
-    var q = queryOf(g.files.map(function (id) { return files[id].info; }));
-    return [q.artist, q.title].filter(Boolean).join(' – ') || files[g.files[0]].info.name;
+    var infos = g.files.map(function (id) { return files[id] && files[id].info; }).filter(Boolean);
+    if (!infos.length) return 'record';
+    var q = queryOf(infos);
+    return [q.artist, q.title].filter(Boolean).join(' – ') || infos[0].name;
   }
 
   function Page() {
@@ -437,7 +439,7 @@
       setReading(true);
       var read = [];
       for (var i = 0; i < mp3.length; i++) { try { read.push(await readFile(mp3[i])); } catch (e) { console.warn(mp3[i].name, e); } }
-      var all = Object.assign({}, files);
+      var all = Object.assign({}, filesRef.current);
       read.forEach(function (r) { all[r.id] = r; });
       // regroup everything not confirmed yet together with the new files
       var kept = groupsRef.current.filter(function (g) { return g.confirmed; });
@@ -535,13 +537,13 @@
         return list.map(function (x) { return x.id === g.id ? Object.assign({}, x, { confirmed: true, choice: choice }) : x; });
       });
     }
-    function trackOrderOf(a, b) { return trackOrder(files[a].info, files[b].info); }
+    function trackOrderOf(a, b) { var all = filesRef.current; return all[a] && all[b] ? trackOrder(all[a].info, all[b].info) : 0; }
     function skip(g) { patchGroup(g.id, { confirmed: true, choice: 'skip' }); }
     // Change: a confirmed record (by Gio or by the analysis) is on review again
     function change(g) { if (!g.imp || g.imp === 'failed') delete started.current[g.id]; if (!g.imp || g.imp === 'failed') patchGroup(g.id, { confirmed: false, imp: null, note: '', state: 'doubt', reasons: g.reasons || [] }); }
     // a file that is not of this record: a record of its own, searched again
     function split(g, fileId) {
-      var info = files[fileId].info;
+      var files = filesRef.current, info = files[fileId].info;
       setList(function (list) {
         var i = list.findIndex(function (x) { return x.id === g.id; });
         var rest = g.files.filter(function (x) { return x !== fileId; });
@@ -772,5 +774,18 @@
       batchField, status, review, summary, batchBox, dialog);
   }
 
-  root.HighmuzikTestImport = { Page: Page, logic: logic };
+  // a crash shows its message instead of a white admin (Gio 2026-12-25)
+  function Guard(props) { React.Component.call(this, props); this.state = { error: null }; }
+  Guard.prototype = Object.create(React.Component.prototype);
+  Guard.getDerivedStateFromError = function (error) { return { error: error }; };
+  Guard.prototype.componentDidCatch = function (error, info) { console.error('test-import', error, info && info.componentStack); };
+  Guard.prototype.render = function () {
+    var self = this, e = this.state.error;
+    if (!e) return h(Page, this.props);
+    return h('div', { className: 'admin-dashboard' },
+      h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Test import stopped: ' + (e.message || String(e)) + '. Records already imported are kept; drop the folder again to go on.'),
+      h('div', null, h(root.Highmuzik.Button, { hierarchy: 'primary', onClick: function () { self.setState({ error: null }); } }, 'Start again')));
+  };
+
+  root.HighmuzikTestImport = { Page: Guard, logic: logic };
 })(typeof window !== 'undefined' ? window : globalThis);
