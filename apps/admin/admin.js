@@ -4470,7 +4470,8 @@
     var dg = useState(null), drag = dg[0], setDrag = dg[1];   // what is being dragged: { type: 'record' | 'shelf', id, label, image }
     var ov = useState(null), over = ov[0], setOver = ov[1];   // where it would land: { key, shelf } | { key, tray } | { key, row, index }
     var dock = usePlayDock(), mobile = useIsMobile();
-    var dataRef = useRef(null), ghostRef = useRef(null), posRef = useRef([0, 0]), dragged = useRef(false);
+    var dataRef = useRef(null), ghostRef = useRef(null), posRef = useRef([0, 0]), dragged = useRef(false), treeRef = useRef(tree);
+    treeRef.current = tree;
 
     function set(patch) { var next = Object.assign({}, dataRef.current, patch); dataRef.current = next; setData(next); }
     // the shelf whose page this is (null on the board, or when the id names no shelf)
@@ -4542,19 +4543,25 @@
       });
     }
     // put a record on a shelf, or (no shelf) back in the crate
-    function put(recordId, shelfId) {
+    // is the record already where it is sent? exact (a drop on a sub-shelf, or on a box of the tree, which holds only its
+    // own records): only when it is in that very shelf. Otherwise the box stands for everything under it, so a record
+    // that is in one of its sub-shelves stays there
+    function already(d, recordId, target, exact) {
+      return SH.nodeOf(d.store, d.placed, recordId) === target || (!exact && SH.on(d.store, d.placed, target, [recordId]).length > 0);
+    }
+    function put(recordId, shelfId, exact) {
       var d = dataRef.current, sc = scope();
-      if (sc) {   // on a shelf's page: into one of its sub-shelves, or (none) back among the shelf's loose records
-        if (SH.within(d.store, d.placed, sc.id, recordId) === (shelfId || null)) return;
+      if (sc) {   // on a shelf's page: into one of its sub-shelves (at any depth, decision 0267), or (none) back among the shelf's loose records
+        if (shelfId ? already(d, recordId, shelfId, exact) : SH.nodeOf(d.store, d.placed, recordId) === sc.id) return;
         var inside = Object.assign({}, d.placed);
         inside[recordId] = SH.at(d.store, shelfId || sc.id);
         set({ placed: inside }); setError(null);
         persist(d.store, inside, [recordId]);
         return;
       }
-      if (SH.shelfOf(d.store, d.placed, recordId) === (shelfId || null)) return;
+      if (shelfId ? already(d, recordId, shelfId, exact) : !SH.shelfOf(d.store, d.placed, recordId)) return;
       var placed = Object.assign({}, d.placed);
-      if (shelfId) placed[recordId] = { shelf: shelfId }; else delete placed[recordId];
+      if (shelfId) placed[recordId] = SH.at(d.store, shelfId); else delete placed[recordId];   // a shelf or a sub-shelf at any depth (decision 0267)
       set({ placed: placed }); setError(null);
       setTray(function (t) {
         var at = t.indexOf(recordId), next = t.slice();
@@ -4607,7 +4614,8 @@
       var el = document.elementFromPoint(x, y), t = el && el.closest ? el.closest('[data-drop]') : null;
       if (!t) return null;
       var kind = t.getAttribute('data-drop'), id = t.getAttribute('data-id');
-      if (what.type === 'record') return kind === 'shelf' ? { key: 'shelf:' + id, shelf: id } : kind === 'tray' ? { key: 'tray', tray: true } : null;
+      // a record lands on a shelf, on a sub-shelf drawn in it or under it (decision 0267), or back on the crate
+      if (what.type === 'record') return kind === 'shelf' || kind === 'sub' ? { key: 'shelf:' + id, shelf: id, sub: kind === 'sub' } : kind === 'tray' ? { key: 'tray', tray: true } : null;
       var rowEl = kind === 'row' ? t : t.closest('[data-drop="row"]');
       if (!rowEl) return null;
       var index = 0;
@@ -4637,7 +4645,7 @@
         if (on) {
           dragged.current = true; setTimeout(function () { dragged.current = false; }, 0);   // the click that follows a drop opens nothing
           var to = cancelled ? null : landing(ev.clientX, ev.clientY, what);
-          if (to && what.type === 'record') put(what.id, to.tray ? null : to.shelf);
+          if (to && what.type === 'record') put(what.id, to.tray ? null : to.shelf, to.sub || treeRef.current);
           else if (to) { var next = SH.move(dataRef.current.store, what.id, to.row, to.index); if (JSON.stringify(next) !== JSON.stringify(dataRef.current.store)) saveStore(next); }
         }
         setDrag(null); setOver(null);
@@ -4681,13 +4689,19 @@
           h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-label': 'Edit ' + word + ' ' + s.name, onPointerDown: hold,
             onClick: function () { setInto(''); setName(s.name); setOpen({ shelf: s.id }); } }, 'Edit')),
         recs.length ? h('div', { className: 'admin-shelves__records' }, recs.map(function (id) { return thumb(data.records[id]); }))
-          : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'));
+          : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'),
+        // on the default board its sub-shelves, at every depth, are places to drop a record (decision 0267)
+        !branched && subs ? h('ul', { className: 'admin-shelves__subs', 'aria-label': 'Sub-shelves of ' + s.name }, SH.below(data.store, s.id).map(function (k) {
+          return h('li', { key: k.id, className: 'admin-shelves__sub', 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
+            h('span', { className: 'body-small' }, SH.label(data.store, k.id).slice(SH.label(data.store, s.id).length + 3)),
+            h('span', { className: 'body-small admin-play__moderate' }, recordsOf(k).length));
+        })) : null);
       if (!branched) return box;
       // every sub-shelf under it, level after level; a sub-shelf shows the records that are in none of its own
       function branch(k) {
         var own = SH.children(data.store, k.id), inside = SH.looseIn(data.store, data.placed, k.id, data.ids), total = recordsOf(k).length;
         return h('div', { key: k.id, className: 'admin-shelves__limb' },
-          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name },
+          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name, 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
             h('div', { className: 'admin-shelves__head' }, h('h3', { className: 'label-small' }, k.name), h('span', { className: 'body-small admin-play__moderate' }, total)),
             inside.length ? h('div', { className: 'admin-shelves__records' }, inside.map(function (id) { return thumb(data.records[id]); }))
               : h('p', { className: 'body-small admin-play__moderate' }, own.length ? 'All in sub-shelves.' : 'Empty.')),
