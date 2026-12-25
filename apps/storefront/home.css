@@ -81,7 +81,7 @@
     margin: 0 calc(-1 * var(--page-margin-mobile)); padding: var(--small) var(--page-margin-mobile);
   }
   .shelves-row::-webkit-scrollbar { display: none; }
-  .shelves-row__list { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--small); width: max-content; }
+  .shelves-row__list { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; width: max-content; }   /* 4 as in `tag group` (Gio 2026-12-25) */
   /* the size of the open-shelf chip (`entity chip` size=large) without its ×: 44 high, medium-small at the sides (0279) */
   .shelves-row .shelves-tree__link { white-space: nowrap; height: 44px; padding: 0 var(--medium-small); }
   .shelves-content .home-main[data-open] .hm-section-head__title { display: none; }
