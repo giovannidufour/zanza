@@ -84,3 +84,18 @@ assert.strictEqual(T.fakeCopy('7"', () => 0).sleeveCondition, '');
 assert.strictEqual(T.guessFormat([files[1]], [{}, {}]), '7"');
 assert.strictEqual(T.guessFormat([T.describe('A [X 12"].mp3', {})], []), '12"');
 console.log('test-import: all good');
+
+// verifying a release against the files
+const lp = [T.describe('1.mp3', { title: 'Satta Massagana', artist: 'The Abyssinians', label: 'Clinch' }),
+            T.describe('2.mp3', { title: 'Declaration of Rights', artist: 'The Abyssinians', label: 'Clinch' })];
+const rel = { artist: 'The Abyssinians', label: 'Clinch', catNo: 'CL-1', tracks: [{ title: 'Declaration Of Rights' }, { title: 'Satta Massa Gana' }, { title: 'Y Mas Gan' }] };
+assert.strictEqual(T.verifyRelease(lp, rel).sure, true);
+assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { artist: 'Burning Spear' })).sure, false);
+assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { label: 'Studio One' })).sure, false);
+assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { tracks: [{ title: 'Satta Massagana' }] })).sure, false);
+const other = T.verifyRelease(lp, Object.assign({}, rel, { tracks: [{ title: 'Something' }, { title: 'Else' }] }));
+assert.strictEqual(other.sure, false);
+assert.ok(/2 of 2 titles/.test(other.reasons[0]));
+assert.ok(T.preScore({ title: 'The Abyssinians – Satta Massagana', meta: '' }, { artist: 'The Abyssinians', title: 'Satta Massagana' }, lp) >
+          T.preScore({ title: 'Burning Spear – Marcus', meta: '' }, { artist: 'The Abyssinians', title: 'Satta Massagana' }, lp));
+console.log('test-import: verify good');
