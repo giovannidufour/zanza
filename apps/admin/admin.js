@@ -3272,6 +3272,46 @@
         h(Z.Button, { hierarchy: 'secondary', href: '#collections/new' }, 'New collection')),
       list,
       h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
+      h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''),
+      h(HomeLinks, { genres: data.genres, tags: data.tags }));
+  }
+
+  /* Collections → Genres and tags on the home (decision 0266): which links the home's side column shows (Figma
+     `genre links`), genres and tags mixed, in the order of the chips. Saved as the site_texts row `home.links`
+     = { items: [{ kind: 'genre' | 'tag', id }] } with admin_set_text (no migration; it rebuilds the shop). Empty =
+     automatic: every genre with a record for sale, A–Z, as before. The shop skips a picked one with no record for sale. */
+  var HOME_LINKS_KEY = 'home.links';
+  function HomeLinks(props) {
+    var vs = useState(null), value = vs[0], setValue = vs[1];   // chips: { id: 'genre:<uuid>' | 'tag:<uuid>', name }
+    var ms = useState(null), message = ms[0], setMessage = ms[1];
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    // a tag reads "Name (tag)": a genre and a tag can have the same name
+    var options = props.genres.map(function (g) { return { id: 'genre:' + g.id, name: g.name, aliases: [] }; })
+      .concat(props.tags.map(function (t) { return { id: 'tag:' + t.id, name: t.name + ' (tag)', aliases: [] }; }));
+    useEffect(function () {
+      sb.from('site_texts').select('value').eq('key', HOME_LINKS_KEY).maybeSingle().then(function (res) {
+        if (res.error) { setMessage({ error: true, text: 'Could not read the home links: ' + res.error.message }); setValue([]); return; }
+        var items = (res.data && res.data.value && res.data.value.items) || [];
+        setValue(items.map(function (x) { return options.filter(function (o) { return o.id === x.kind + ':' + x.id; })[0]; }).filter(Boolean)
+          .map(function (o) { return { id: o.id, name: o.name }; }));
+      });
+    }, []);
+    async function save() {
+      setBusy(true);
+      var items = value.filter(function (c) { return c.id; }).map(function (c) { var p = c.id.split(':'); return { kind: p[0], id: p[1] }; });
+      var res = await sb.rpc('admin_set_text', { p_key: HOME_LINKS_KEY, p_value: { items: items } });
+      setBusy(false);
+      setMessage(res.error ? { error: true, text: 'Not saved: ' + res.error.message }
+        : { error: false, text: (items.length ? 'Saved.' : 'Saved: the home picks its genres by itself.') + ' The shop updates in about 2 minutes.' });
+    }
+    return h('section', { className: 'admin-shipping__section admin-home-links', 'aria-labelledby': 'home-links-title' },
+      h('h2', { id: 'home-links-title', className: 'label-medium' }, 'Genres and tags on the home'),
+      value === null ? h('p', { className: 'body-small' }, 'Loading…') : h(React.Fragment, null,
+        h(Z.EntityField, { id: 'home-links', label: 'Links in the side column', placeholder: 'Type a genre or a tag', options: options, allowCreate: false,
+          value: value, onChange: function (chips) { setValue(chips); setMessage(null); },
+          supportText: value.length ? 'Shown in this order. One without records for sale stays hidden until it has one.'
+            : 'Empty: every genre with a record for sale, A–Z.' }),
+        h('div', null, h(Z.Button, { hierarchy: 'secondary', 'aria-busy': busy || undefined, onClick: busy ? undefined : save }, 'Save'))),
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''));
   }
 

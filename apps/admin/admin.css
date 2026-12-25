@@ -436,3 +436,9 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
   .admin-shelves__tray { position: static; }   /* a phone has no room for a fixed crate */
   .admin-shelves__shelf { min-width: 144px; }
 }
+
+/* Collections → Genres and tags on the home (decision 0266, Figma BACKEND → Collections `home links setting`):
+   a Settings-like section under the list, a divider above; the field 400 wide as the Shipping check field */
+.admin-home-links { border-top: 1px solid var(--border-divider-strong); padding-top: 24px; }
+.admin-home-links h2, .admin-home-links p { margin: 0; }
+.admin-home-links .hm-entity-field { width: 400px; max-width: 100%; }

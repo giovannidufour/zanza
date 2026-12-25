@@ -200,7 +200,7 @@ function write(rel, content) {
 }
 
 // products, in listing order
-const { loadProducts, loadSettings, loadTexts, loadCollections, readEnv } = require('./data/products.js');
+const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, readEnv } = require('./data/products.js');
 const CollectionRules = require('../../packages/collections/collections.js');
 const shippingData = require('./data/shipping.js');
 const sourceArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
@@ -228,7 +228,8 @@ site.perPage = perPageArg > 0 ? perPageArg : settings.perPage;
 // owner, content/legal/*.md, packages/content). The pages read site.texts; `owner` keeps its old shape (Profile, or
 // while Who I am is off only the Store profile's about + links: no name, no profiles).
 const legalMd = Object.fromEntries(Legal.PAGES.map((p) => [p, fs.readFileSync(path.join(APP, 'content/legal', `${p}.md`), 'utf8')]));
-const resolved = Content.resolve(Content.defaults({ owner: siteFile.owner, legal: legalMd }), await loadTexts({ source }));
+const textRows = await loadTexts({ source });
+const resolved = Content.resolve(Content.defaults({ owner: siteFile.owner, legal: legalMd }), textRows);
 site.texts = resolved.texts;
 site.pageTitles = Content.pageTitles(legalMd);
 const store = site.texts.store_profile;
@@ -248,6 +249,9 @@ console.log(`shipping: ${shipping && (shipping.rates || []).length ? shipping.ra
 // collections (migration 0038, decision 0174): the cards under the home intro and /collections/<slug>/
 const collections = await loadCollections({ source });
 console.log(`collections: ${collections.length} (${collections.filter(c => c.on_home).length} on the home)`);
+// the home's side column (admin → Collections → Genres and tags on the home, decision 0266): [] = automatic
+const homeLinks = await loadHomeLinks({ source, texts: textRows });
+console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'automatic'}`);
 
 // only now that the data is here: a failed fetch must not leave an empty dist/
 fs.rmSync(path.join(APP, 'dist'), { recursive: true, force: true });
@@ -380,7 +384,7 @@ const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
-write('index.html', page({ template: 'home', title: Home.title, body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections })), footerNewsletter: false }));
+write('index.html', page({ template: 'home', title: Home.title, body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks })), footerNewsletter: false }));
 // Cloudflare Pages response headers (target pages only). Until launch the shop lives on staging.highmuzik.com
 // (behind Cloudflare Access) and store-front-6fx.pages.dev: neither may be indexed (site.json → noindex).
 if (targetArg === 'pages' && site.noindex) write('_headers', '/*\n  X-Robots-Tag: noindex\n');
