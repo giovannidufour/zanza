@@ -384,9 +384,15 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 /* the sub-shelves of a shelf on the default board (0267): a list of places to drop a record, name + count */
 .admin-shelves__subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .admin-shelves__sub { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 8px; border: 1px solid var(--border-divider-strong); overflow-wrap: anywhere; }
+/* what a shelf is (decision 0274): the word + a colour. Genre = surface/support-1, Tag = surface/support-2 (Gio's
+   variable, 2026-12-25), Container = outline only. */
+.admin-shelves__kind { flex: none; padding: 2px 4px; border: 1px solid var(--border-divider-strong); text-transform: uppercase; white-space: nowrap; color: var(--text-strong); }
+.admin-shelves__kind[data-kind="genre"] { background: var(--surface-support-1); border-color: var(--surface-support-1); }
+.admin-shelves__kind[data-kind="tag"] { background: var(--surface-support-2); border-color: var(--surface-support-2); }
+.admin-shelves__sub-name { flex: 1 1 auto; min-width: 0; }
 .admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged] { opacity: 0.4; }
-.admin-shelves__head { display: flex; align-items: center; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
-.admin-shelves__head > h2, .admin-shelves__head > h3 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.admin-shelves__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
+.admin-shelves__head > h2, .admin-shelves__head > h3 { margin: 0; flex: 1 1 4em; min-width: 4em; overflow-wrap: anywhere; }
 /* the name opens the shelf (0268): the text as it was, underlined on hover and focus */
 .admin-shelves__open { color: inherit; text-decoration: none; cursor: pointer; -webkit-user-drag: none; }
 .admin-shelves__open:hover, .admin-shelves__open:focus-visible { text-decoration: underline; }
