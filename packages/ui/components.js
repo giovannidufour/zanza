@@ -1591,18 +1591,36 @@
      left; mobile: the whole screen. surface/base, backdrop surface/scrim. head = title (label/large, uppercase) +
      `icon button` close, padding 16, bottom border divider/strong; body = padding 16, scrolls.
      Native <dialog> opened with showModal() while mounted: focus is trapped, Esc and a click on the backdrop close,
-     focus returns to the opener. Mount it to open, unmount it to close. */
+     focus returns to the opener. Mount it to open, unmount it to close.
+     docked (decision 0264): the panel stands beside the page instead of over it. Not modal (show()): no backdrop,
+     the page stays usable and is pushed left by the panel's width (body[data-drawer-docked], components.css), so
+     nothing fixed to the viewport is covered. Esc closes, focus returns to the opener. Read once, at mount. */
   function Drawer(props) {
-    var ref = React.useRef(null), titleId = useId();
+    var ref = React.useRef(null), titleId = useId(), docked = React.useRef(!!props.docked).current;
     React.useLayoutEffect(function () {   // layout: it closes before React removes it, so the focus goes back to the opener
       var d = ref.current; if (!d) return;
-      if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
-      return function () { if (d.open && d.close) d.close(); };
+      if (!docked) {
+        if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute('open', ''); }
+        return function () { if (d.open && d.close) d.close(); };
+      }
+      var opener = document.activeElement;
+      if (!d.open) { if (d.show) d.show(); else d.setAttribute('open', ''); }
+      document.body.setAttribute('data-drawer-docked', '');
+      function key(e) { if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); close(); } }
+      document.addEventListener('keydown', key);
+      return function () {
+        document.removeEventListener('keydown', key);
+        document.body.removeAttribute('data-drawer-docked');
+        var inside = d.contains(document.activeElement);
+        if (d.open && d.close) d.close();
+        if (inside && opener && opener.focus && document.contains(opener)) opener.focus();
+      };
     }, []);
-    function close() { if (props.onClose) props.onClose(); }
-    return h('dialog', Object.assign({ ref: ref, className: cx('hm-drawer', props.className), 'aria-labelledby': titleId,
+    var onCloseRef = React.useRef(props.onClose); onCloseRef.current = props.onClose;
+    function close() { if (onCloseRef.current) onCloseRef.current(); }
+    return h('dialog', Object.assign({ ref: ref, className: cx('hm-drawer', props.className), 'aria-labelledby': titleId, 'data-docked': docked ? '' : undefined,
       onCancel: function (e) { e.preventDefault(); close(); },
-      onClick: function (e) { if (e.target === ref.current) close(); } }, omit(props, ['title', 'children', 'className', 'onClose', 'closeLabel'])),
+      onClick: function (e) { if (!docked && e.target === ref.current) close(); } }, omit(props, ['title', 'children', 'className', 'onClose', 'closeLabel', 'docked'])),
       h('div', { className: 'hm-drawer__head' },
         h('h2', { id: titleId, className: 'hm-dialog__title label-large' }, props.title),
         h(IconButton, { icon: h(CloseIcon), 'aria-label': props.closeLabel || 'Close', onClick: close })),

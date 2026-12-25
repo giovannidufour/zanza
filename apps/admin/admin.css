@@ -247,6 +247,7 @@ h1, h2, p { margin: 0; }
 .admin-player[data-open] { transform: none; visibility: visible; transition: transform 200ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .admin-player, .admin-player[data-open] { transition: none; } }
 body[data-player-open] { padding-bottom: var(--admin-player-height, 0px); }
+body[data-drawer-docked] .admin-player { right: min(480px, 100vw); }   /* a docked Drawer stands beside the player, never over it (decision 0264) */
 body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px); }
 /* backend theme: surface/accent is black-a4 (translucent), so the player gets the admin's bar ground, like the
    ActionBar and the bulk bar (decision 0099: bars and dialogs stay surface/base) */

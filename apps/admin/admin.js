@@ -4429,7 +4429,7 @@
     var it = useState(''), into = it[0], setInto = it[1];   // where the whole shelf would go, in its Drawer: 'nest:<id>' | 'pour:<id>' (decision 0259)
     var dg = useState(null), drag = dg[0], setDrag = dg[1];   // what is being dragged: { type: 'record' | 'shelf', id, label, image }
     var ov = useState(null), over = ov[0], setOver = ov[1];   // where it would land: { key, shelf } | { key, tray } | { key, row, index }
-    var dock = usePlayDock();
+    var dock = usePlayDock(), mobile = useIsMobile();
     var dataRef = useRef(null), ghostRef = useRef(null), posRef = useRef([0, 0]), dragged = useRef(false);
 
     function set(patch) { var next = Object.assign({}, dataRef.current, patch); dataRef.current = next; setData(next); }
@@ -4670,7 +4670,7 @@
     var drawer = null;
     if (open && open.record && data.records[open.record]) {
       var rec = data.records[open.record], cur = sc ? SH.within(data.store, data.placed, sc.id, rec.id) : SH.shelfOf(data.store, data.placed, rec.id), measured = playMeasured(data.answers, rec.id);
-      drawer = h(Z.Drawer, { title: rec.name, onClose: function () { setOpen(null); } },
+      drawer = h(Z.Drawer, { key: mobile ? 'record' : 'record-docked', docked: !mobile, title: rec.name, onClose: function () { setOpen(null); } },   // beside the page on desktop, so the player stays in sight (decision 0264)
         h('div', { className: 'admin-shelves__detail' },
           rec.photos.length ? h('div', { className: 'admin-play__photos' }, rec.photos.map(function (url, i) {
             return h('img', { key: url, src: IMG.smallest(url, 400), alt: i === 0 ? 'Label, side A' : 'Label, side B', width: 400, height: 400, decoding: 'async' });
