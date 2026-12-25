@@ -107,6 +107,41 @@
   function on(store, placed, shelfId, ids) { return ids.filter(function (id) { return shelfOf(store, placed, id) === shelfId; }); }
   // the records on no shelf
   function loose(store, placed, ids) { return ids.filter(function (id) { return !shelfOf(store, placed, id); }); }
+  // the records of a shelf (all of them) or of a sub-shelf
+  function held(store, placed, id, ids) { var s = find(store, id); return !s ? [] : s.parent ? inSub(store, placed, id, ids) : on(store, placed, id, ids); }
+  // where a whole shelf can go (decision 0259): `nest` = the shelves it can become a sub-shelf of,
+  // `pour` = the shelves and sub-shelves its records can be poured into ({ id, name } with "Shelf › Sub-shelf" names)
+  function targets(store, id) {
+    var s = find(store, id), out = { nest: [], pour: [] };
+    if (!s) return out;
+    store.list.forEach(function (t) {
+      if (t.parent) return;
+      if (t.id !== id) {
+        if (s.parent !== t.id) out.nest.push({ id: t.id, name: t.name });
+        out.pour.push({ id: t.id, name: t.name });
+      }
+      children(store, t.id).forEach(function (c) { if (c.id !== id && t.id !== id) out.pour.push({ id: c.id, name: t.name + ' › ' + c.name }); });
+    });
+    return out;
+  }
+  function allowed(store, id, to, kind) { return targets(store, id)[kind].some(function (t) { return t.id === to; }); }
+  // the shelf (or sub-shelf) becomes a sub-shelf of `to` and takes its records with it. One level only: its own
+  // sub-shelves dissolve into it. → { store, changed: { <record id>: answer } } or null
+  function nest(store, placed, id, to, ids) {
+    if (!allowed(store, id, to, 'nest')) return null;
+    var s = find(store, id), changed = {};
+    held(store, placed, id, ids).forEach(function (r) { changed[r] = { shelf: to, sub: id }; });
+    var list = store.list.filter(function (x) { return x.id !== id && x.parent !== id; });
+    list.push({ id: id, name: s.name, row: 0, parent: to });
+    return { store: { n: store.n, list: list }, changed: changed };
+  }
+  // all the records of the shelf (or sub-shelf) go into `to`, a shelf or a sub-shelf, and the emptied one is removed
+  function pour(store, placed, id, to, ids) {
+    if (!allowed(store, id, to, 'pour')) return null;
+    var t = find(store, to), changed = {};
+    held(store, placed, id, ids).forEach(function (r) { changed[r] = t.parent ? { shelf: t.parent, sub: t.id } : { shelf: t.id }; });
+    return { store: remove(store, id), changed: changed };
+  }
   // n records at random from `pool`, none of `not`; rnd() is Math.random unless given
   function draw(pool, n, not, rnd) {
     var skip = {}, rest;
@@ -118,5 +153,6 @@
   }
 
   return { ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
-    move: move, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw };
+    move: move, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
+    held: held, targets: targets, nest: nest, pour: pour };
 });
