@@ -23,3 +23,9 @@
 - The Scanner's own tags (album artist "Gio", album = label + format) are read as label + format: they no longer group different records of one label, nor search Discogs for "Gio".
 - Samples go up as they are, not converted to 128 kbps nor levelled (Gio: "puoi tranquillamente caricare gli MP3 come sono").
 - Failed records can be imported again (Retry) without losing the matches; an upload error names the file and its size.
+
+## Addendum 3 (2026-12-25)
+
+- Every record starts importing as soon as it is matched (automatically or by Gio), one at a time, while the review of the doubtful ones goes on. No Import button: the Matched list shows each record's import state, with Retry for the failed ones.
+- A record whose files are already in a test batch (by file name), or whose Discogs release is already in the admin, is skipped: dropping the same folder again after a reload does not import twice.
+- Recognition: titles compared without "version / dub / mix" words, 7" sides of the same label paired, any album ending in 7"/10"/12" read as the label, several Discogs searches per record (label + title, artist + title, title alone).

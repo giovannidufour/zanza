@@ -142,8 +142,10 @@
     tags = Object.assign({}, tags);
     var own = OWN_ALBUM_ARTIST.test(String(tags.albumArtist || '').trim());
     if (own) tags.albumArtist = '';
-    var fmt = own && String(tags.album || '').match(FORMAT_END);
+    // an album that ends with 7", 10" or 12" is a label + format whoever tagged it ("Juvenile 7"" by Danny Brownie); "… LP" only from the Scanner
+    var fmt = String(tags.album || '').match(own ? FORMAT_END : /\s*(7"|10"|12")\s*$/);
     if (fmt) {
+      tags.albumArtist = '';
       if (!tags.label) tags.label = tags.album.slice(0, fmt.index).trim();
       if (!fn.format) fn.format = fmt[1].toUpperCase();
       tags.album = '';
@@ -155,7 +157,8 @@
       album: tags.album || '', label: tags.label || fn.label || '', catno: tags.catno || '', year: tags.year || '',
       format: fn.format || '', discogsId: tags.discogsId || null,
       position: fn.position || '', track: trackNo > 0 ? trackNo : fn.track || null, disc: parseInt(String(tags.disc || '').split('/')[0], 10) || 1,
-      hasPicture: !!tags.picture
+      hasPicture: !!tags.picture,
+      side: fmt ? norm(tags.label) + '|' + fn.format : ''   // a 7" side ripped on its own (Scanner tags): its record is found by title
     };
   }
 
@@ -163,6 +166,35 @@
     return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
       .replace(/\((.*?)\)|\[(.*?)\]/g, ' ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim();
   }
+
+  // ── names as reggae records spell them ──
+  // A B-side is the A-side's title + a version word ("Living Colours Version", "Version Turmoil", "Black Man Dub"), or a
+  // version word alone on Discogs ("Version"). stem() = the title without them, without a side position ("A4 Get Ready
+  // Dub") and without brackets ("Oh Well ! (Version)"; brackets are kept when they are all there is: "Dub Version (Murder She Wrote)").
+  var VERSION_WORD = /\b(version|vers|dub|dubwise|mix|remix|riddim|rhythm|instrumental|inst|skank|pt\.? ?\d|part ?\d)\b/gi;
+  function isVersion(t) { return /\b(version|dub|dubwise|riddim|rhythm|instrumental|skank)\b/i.test(String(t || '')); }
+  function stemText(t) {
+    var raw = String(t || '').replace(/[\u200e\u200f]/g, '').replace(/^[A-H]\d{1,2}[.)]?\s+/, '');
+    var inner = (raw.match(/\((.*?)\)|\[(.*?)\]/g) || []).join(' ').replace(/[()[\]]/g, ' ');
+    function clean(x) { return x.replace(VERSION_WORD, ' ').replace(/[!?.,:;"]+/g, ' ').replace(/\s+-\s+/g, ' ').replace(/\s+/g, ' ').trim(); }
+    return clean(raw.replace(/\((.*?)\)|\[(.*?)\]/g, ' ')) || clean(inner);
+  }
+  function stem(t) { return norm(stemText(t)); }
+  // two titles of one record: same stem, or one a version of the other ("Version" alone on Discogs)
+  function titleScore(a, b) {
+    var x = stem(a), y = stem(b), bonus = isVersion(a) === isVersion(b) ? 0.05 : 0;
+    if (!x && !y) return 0.8 + bonus;
+    if (!x || !y) return isVersion(a) && isVersion(b) ? 0.7 : 0;
+    return Math.min(1, similarity(x, y) + bonus);
+  }
+  // an artist as Discogs names them: no nickname in quotes, no brackets, no "A.K.A …"
+  function cleanArtist(a) {
+    return String(a || '').replace(/[\u200e\u200f]/g, '').replace(/\s+a\.?k\.?a\.?\s+.*$/i, '').replace(/["\u201c\u201d][^"\u201c\u201d]*["\u201c\u201d]/g, ' ')
+      .replace(/(^|\s)'[^']+'(?=\s)/g, ' ').replace(/\((.*?)\)/g, ' ').replace(/\s+/g, ' ').trim();
+  }
+  // a label without the words every label has ("Platinum Recordings" = "Platinum Recording")
+  function labelKey(l) { return norm(l).replace(/\b(the|records?|recordings?|productions?|music|musik|ltd|inc|label|ent|entertainment)\b/g, ' ').replace(/ /g, ''); }
+  function sameLabel(a, b) { var x = labelKey(a), y = labelKey(b); return !!x && !!y && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0 || similarity(a, b) >= 0.5); }
 
   // files → records. A record = the files of one release: the same Discogs id in the tags, else the same album
   // (+ album artist when tagged, + folder when the files came in folders). A file without album is a record of its own.
@@ -175,11 +207,23 @@
     return (a.disc - b.disc) || (a.position && b.position ? a.position.localeCompare(b.position, 'en', { numeric: true }) : 0) ||
       ((a.track || 999) - (b.track || 999)) || a.name.localeCompare(b.name, 'en', { numeric: true });
   }
+  // a 7" ripped one side per file (Scanner tags, no album): its sides share the label and the title stem
+  // ("Sign Your Name" + "Sign Your Name Version"); a 7" has two sides, a 10" / 12" up to four
+  function sideOf(groups, files, f) {
+    if (!f.side || f.discogsId) return null;
+    return groups.filter(function (g) {
+      var first = files[g.files[0]];
+      return first.side === f.side && !first.album && g.files.length < (f.format === '7"' ? 2 : 4) &&
+        g.files.some(function (j) { return titleScore(files[j].title, f.title) >= 0.6; });
+    })[0] || null;
+  }
   function groupFiles(files) {
     var by = {}, out = [];
     files.forEach(function (f, i) {
       var k = groupKey(f);
       if (k && by[k]) { by[k].files.push(i); return; }
+      var side = !k && sideOf(out, files, f);
+      if (side) { side.files.push(i); return; }
       var g = { key: k || 'file:' + i, files: [i] };
       if (k) by[k] = g;
       out.push(g);
@@ -188,12 +232,19 @@
     return out;
   }
 
-  // what to ask Discogs for a record: the album when it has one (an LP), else the title of its first file
+  // what to ask Discogs for a record: the album when it has one (an LP), else the A-side (the file that is not a version)
+  function albumText(a, bare) {
+    var t = String(a || '').replace(/\((.*?)\)|\[(.*?)\]/g, ' ');
+    if (bare) t = t.replace(/\bLP\b|#\s*\d+/gi, ' ');   // "Musicism LP #1" → "Musicism", tried as another search
+    return t.replace(/\s+/g, ' ').trim();
+  }
   function queryOf(files) {
-    var f = files[0], many = files.length > 1;
-    var artists = files.map(function (x) { return x.albumArtist || x.artist; }).filter(Boolean);
+    var f = files[0];
+    var lead = files.filter(function (x) { return !isVersion(x.title); })[0] || f;
+    var artists = files.map(function (x) { return cleanArtist(x.albumArtist || x.artist); }).filter(Boolean);
     var same = artists.every(function (a) { return norm(a) === norm(artists[0]); });
-    return { artist: same ? artists[0] || '' : 'Various', title: f.album || (many ? '' : f.title) || f.title, label: f.label, catno: f.catno };
+    var artist = f.album ? (same ? artists[0] || '' : cleanArtist(f.albumArtist) || 'Various') : cleanArtist(lead.artist) || artists[0] || '';
+    return { artist: artist, title: f.album ? albumText(f.album) : stemText(lead.title) || lead.title, label: f.label, catno: f.catno };
   }
 
   // ── files → tracks of the release ──────────────────────────────────────────
@@ -213,7 +264,7 @@
     var used = {}, out = files.map(function () { return null; });
     function take(i, j) { out[i] = j; used[j] = true; }
     var pairs = [];
-    files.forEach(function (f, i) { lines.forEach(function (l, j) { var s = similarity(f.title, l.title); if (s >= 0.6) pairs.push([s, i, j]); }); });
+    files.forEach(function (f, i) { lines.forEach(function (l, j) { var s = titleScore(f.title, l.title); if (s >= 0.6) pairs.push([s, i, j]); }); });
     pairs.sort(function (a, b) { return b[0] - a[0]; });
     pairs.forEach(function (p) { if (out[p[1]] === null && !used[p[2]]) take(p[1], p[2]); });
     files.forEach(function (f, i) {
@@ -237,16 +288,17 @@
   function compact(s) { return norm(s).replace(/ /g, ''); }
   function verifyRelease(files, d) {
     var tracks = (d.tracks || []).filter(function (t) { return t.title; });
-    var matched = files.filter(function (f) { return tracks.some(function (t) { return similarity(f.title, t.title) >= 0.6; }); }).length;
+    var matched = files.filter(function (f) { return tracks.some(function (t) { return titleScore(f.title, t.title) >= 0.6; }); }).length;
     var coverage = files.length ? matched / files.length : 0;
-    var artists = files.map(function (f) { return f.albumArtist || f.artist; }).filter(Boolean);
+    // a version is often credited to its producer, not to the record's artist: one artist of the files is enough
+    var artists = files.map(function (f) { return cleanArtist(f.albumArtist || f.artist); }).filter(Boolean);
     var theirs = [d.artist].concat(tracks.map(function (t) { return t.artist; })).filter(Boolean);
     var artistOk = !artists.length || /^various/i.test(d.artist || '') || artists.some(function (a) {
       return theirs.some(function (r) { return similarity(a, r) >= 0.6 || compact(r).indexOf(compact(a)) >= 0 || compact(a).indexOf(compact(r)) >= 0; });
     });
     var label = files.map(function (f) { return f.label; }).filter(Boolean)[0], catno = files.map(function (f) { return f.catno; }).filter(Boolean)[0];
     var catnoOk = !!(catno && d.catNo && compact(catno) === compact(d.catNo));
-    var labelOk = label ? catnoOk || similarity(label, d.label) >= 0.5 || compact(d.label || '').indexOf(compact(label)) >= 0 : null;
+    var labelOk = label ? catnoOk || sameLabel(label, d.label) : null;
     var sizeOk = tracks.length >= files.length;
     var reasons = [];
     if (coverage < 1) reasons.push((files.length - matched) + ' of ' + files.length + ' titles are not tracks of this release');
@@ -254,13 +306,17 @@
     if (labelOk === false) reasons.push('the label is different (' + (d.label || '?') + ' instead of ' + label + ')');
     if (!sizeOk) reasons.push('the release has fewer tracks (' + tracks.length + ') than files (' + files.length + ')');
     return { score: coverage * 0.5 + (artistOk ? 0.3 : 0) + (labelOk === null ? 0.1 : labelOk ? 0.15 : 0) + (catnoOk ? 0.1 : 0) + (sizeOk ? 0.05 : 0),
-             sure: coverage === 1 && artistOk && labelOk !== false && sizeOk, precise: catnoOk, reasons: reasons };
+             // the label in the tags and every title can stand for the artist (a version credited to its producer, alone)
+             sure: coverage === 1 && (artistOk || labelOk === true) && labelOk !== false && sizeOk, precise: catnoOk, reasons: reasons };
   }
   // a search result ("Artist – Title") against what the tags say, to choose which results to read in full
   function preScore(r, q, files) {
     var t = String(r.title || ''), best = 0;
-    [q.title].concat(files.map(function (f) { return f.title; })).forEach(function (x) { best = Math.max(best, similarity(t, x), similarity(t, q.artist + ' ' + x)); });
-    return best + (q.artist && norm(t).indexOf(norm(q.artist)) >= 0 ? 0.5 : 0) + (q.catno && compact(r.meta).indexOf(compact(q.catno)) >= 0 ? 1 : 0);
+    var rt = t.split(/\s+[\u2013-]\s+/).slice(1).join(' ') || t;   // the title part of "Artist – Title"
+    [q.title].concat(files.map(function (f) { return f.title; })).forEach(function (x) { best = Math.max(best, titleScore(rt, x), similarity(t, q.artist + ' ' + x)); });
+    var lab = String(r.meta || '').split(' · ')[0];
+    return best + (q.artist && norm(t).indexOf(norm(q.artist)) >= 0 ? 0.5 : 0) + (q.label && sameLabel(q.label, lab) ? 0.5 : 0) +
+      (q.catno && compact(r.meta).indexOf(compact(q.catno)) >= 0 ? 1 : 0);
   }
 
   // ── made-up price and grading (Gio 2026-12-25: test records, never sold) ──
@@ -282,7 +338,7 @@
   }
 
   var logic = { parseId3: parseId3, tagLength: tagLength, parseFileName: parseFileName, describe: describe, groupFiles: groupFiles,
-    queryOf: queryOf, matchTracks: matchTracks, verifyRelease: verifyRelease, preScore: preScore, similarity: similarity, fakeCopy: fakeCopy, guessFormat: guessFormat, norm: norm };
+    queryOf: queryOf, albumText: albumText, matchTracks: matchTracks, verifyRelease: verifyRelease, preScore: preScore, stem: stem, stemText: stemText, titleScore: titleScore, cleanArtist: cleanArtist, sameLabel: sameLabel, similarity: similarity, fakeCopy: fakeCopy, guessFormat: guessFormat, norm: norm };
   if (typeof module === 'object' && module.exports) { module.exports = logic; return; }
 
   // ── the page ────────────────────────────────────────────────────────────────
@@ -337,12 +393,13 @@
     var fs = useState({}), files = fs[0], setFiles = fs[1];          // id → { file, tags, info }
     var gs = useState([]), groups = gs[0], setGroups = gs[1];         // records: { id, files: [ids], query, results, state, choice, confirmed, text }
     var rs = useState(false), reading = rs[0], setReading = rs[1];
-    var ls = useState(null), log = ls[0], setLog = ls[1];            // import: [{ name, state, note }]
     var ks = useState(null), batches = ks[0], setBatches = ks[1];    // [{ batch, rows }]
     var ds = useState(null), del = ds[0], setDel = ds[1];            // the batch whose Delete is being confirmed
     var es = useState(null), error = es[0], setError = es[1];
     var groupsRef = useRef(groups); groupsRef.current = groups;
     var filesRef = useRef(files); filesRef.current = files;
+    var batchRef = useRef(batch); batchRef.current = batch;
+    var importing = useRef(false), started = useRef({});   // started: record id → true, never imported twice in a session
     // the record on review: the first one the analysis is not sure about (groups.length = none to review now)
     var cur = groups.findIndex(function (x) { return !x.confirmed && x.state === 'doubt'; });
     if (cur < 0) cur = groups.length;
@@ -430,26 +487,30 @@
         var t = await lookup(tagged);
         return accept(g, String(tagged), [resultOf(t)], 'Discogs id in the tags');
       }
-      // proposals: the tags' fields, then plain words when they find nothing
-      var results = (await invoke('discogs-lookup', { fields: q })).results || [];
-      await sleep(1100);
-      var words = [[q.artist, infos[0].title], [q.artist, q.title], [infos[0].title]].map(function (w) { return w.filter(Boolean).join(' '); });
-      for (var w = 0; !results.length && w < words.length; w++) {
-        if (words[w].length < 3) continue;
-        results = (await invoke('discogs-lookup', { query: words[w] })).results || [];
+      // searches from the most precise to the loosest; after each one the most likely new releases are read in full
+      // and checked against the files, until one is sure (at most 6 read per record)
+      var stemmed = q.title, searches = [{ fields: q }];
+      [[q.label, stemmed], [q.artist, stemmed], [stemmed], [q.artist, albumText(infos[0].album, true)]].forEach(function (w) {
+        var t = w.filter(Boolean).join(' ').trim();
+        if (t.length >= 3 && !searches.some(function (x) { return x.query === t; })) searches.push({ query: t });
+      });
+      var seen = {}, all = [], best = null, read = 0;
+      for (var n = 0; n < searches.length && read < 6; n++) {
+        var found = (await invoke('discogs-lookup', searches[n])).results || [];
         await sleep(1100);
+        found.forEach(function (r) { if (!seen[r.id]) { seen[r.id] = true; all.push(r); } });
+        var fresh = found.filter(function (r) { return !r.read; }).sort(function (a, b) { return preScore(b, q, infos) - preScore(a, q, infos); });
+        for (var i = 0; i < Math.min(2, fresh.length) && read < 6; i++) {
+          fresh[i].read = true; read++;
+          var v = verifyRelease(infos, await lookup(fresh[i].id));
+          if (!best || v.score > best.v.score) best = { r: fresh[i], v: v };
+        }
+        if (best && best.v.sure) break;
       }
-      if (!results.length) return patchGroup(g.id, { state: 'doubt', results: [], choice: 'tags', reasons: ['Nothing found on Discogs from the tags'] });
-      // read the most likely three in full and check them against the files
-      var ranked = results.slice().sort(function (a, b) { return preScore(b, q, infos) - preScore(a, q, infos); });
-      var best = null;
-      for (var i = 0; i < Math.min(3, ranked.length); i++) {
-        var v = verifyRelease(infos, await lookup(ranked[i].id));
-        if (!best || v.score > best.v.score) best = { r: ranked[i], v: v };
-        if (v.sure && v.precise) break;   // catalogue number and every title: no need to read more
-      }
-      if (best.v.sure) return accept(g, String(best.r.id), ranked, 'every title is a track of it');
-      patchGroup(g.id, { state: 'doubt', results: ranked, choice: String(best.r.id), reasons: best.v.reasons });
+      var ranked = all.sort(function (a, b) { return (best && b.id === best.r.id) - (best && a.id === best.r.id) || preScore(b, q, infos) - preScore(a, q, infos); });
+      if (!ranked.length) return patchGroup(g.id, { state: 'doubt', results: [], choice: 'tags', reasons: ['nothing found on Discogs from the tags'] });
+      if (best && best.v.sure) return accept(g, String(best.r.id), ranked, 'every title is a track of it');
+      patchGroup(g.id, { state: 'doubt', results: ranked, choice: String((best || { r: ranked[0] }).r.id), reasons: best ? best.v.reasons : ['no release could be read'] });
     }
     // a record matched without Gio: confirmed, merged with a record already on the same release (7" sides)
     function accept(g, choice, results, why) {
@@ -467,7 +528,7 @@
       var choice = g.choice;
       setList(function (list) {
         // the same release confirmed twice (A and B side as two records): one record
-        var twin = /^\d+$/.test(choice) && list.filter(function (x) { return x.id !== g.id && x.confirmed && x.choice === choice; })[0];
+        var twin = /^\d+$/.test(choice) && list.filter(function (x) { return x.id !== g.id && x.confirmed && !x.imp && x.choice === choice; })[0];
         if (twin) return list.filter(function (x) { return x.id !== g.id; }).map(function (x) {
           return x.id === twin.id ? Object.assign({}, x, { files: x.files.concat(g.files).sort(function (a, b) { return trackOrderOf(a, b); }) }) : x;
         });
@@ -477,7 +538,7 @@
     function trackOrderOf(a, b) { return trackOrder(files[a].info, files[b].info); }
     function skip(g) { patchGroup(g.id, { confirmed: true, choice: 'skip' }); }
     // Change: a confirmed record (by Gio or by the analysis) is on review again
-    function change(g) { patchGroup(g.id, { confirmed: false, state: 'doubt', reasons: g.reasons || [] }); }
+    function change(g) { if (!g.imp || g.imp === 'failed') delete started.current[g.id]; if (!g.imp || g.imp === 'failed') patchGroup(g.id, { confirmed: false, imp: null, note: '', state: 'doubt', reasons: g.reasons || [] }); }
     // a file that is not of this record: a record of its own, searched again
     function split(g, fileId) {
       var info = files[fileId].info;
@@ -492,27 +553,37 @@
     }
 
     // ── import ──
-    // only: the ids of the records to import again (Retry the failed ones); the matches stay as they are
-    async function importAll(only) {
-      var todo = groups.filter(function (g) { return g.confirmed && g.choice !== 'skip' && (!only || only.indexOf(g.id) >= 0); });
-      var rows = todo.map(function (g) { return { id: g.id, name: recordName(g, files), state: 'waiting', note: '' }; });
-      setLog(rows);
-      function note(i, state, text) { rows = rows.map(function (r, j) { return j === i ? Object.assign({}, r, { state: state, note: text || '' }) : r; }); setLog(rows); }
-      var ids = todo.map(function (g) { return g.choice; }).filter(function (c) { return /^\d+$/.test(c); }).map(Number);
-      var known = {};
-      if (ids.length) {
-        var ex = await sb.from('releases').select('discogs_release_id').in('discogs_release_id', ids);
-        (ex.data || []).forEach(function (r) { known[r.discogs_release_id] = true; });
-      }
-      for (var i = 0; i < todo.length; i++) {
-        var g = todo[i];
-        if (known[g.choice]) { note(i, 'skipped', 'already in the admin: this release is a real copy'); continue; }
-        try { note(i, 'working', 'importing…'); note(i, 'done', await importOne(g, function (t) { note(i, 'working', t); })); }
-        catch (e) { note(i, 'failed', e.message || String(e)); }
-      }
-      loadBatches();
+    // Every record starts importing as soon as it is matched (Gio 2026-12-25), one at a time, while the review goes on.
+    // A record whose files or release are already in the admin is not imported twice (a reload, a second drop).
+    useEffect(function () { runImports(); });
+    async function runImports() {
+      if (importing.current) return;
+      importing.current = true;
+      try {
+        for (;;) {
+          var g = groupsRef.current.filter(function (x) { return x.confirmed && x.choice !== 'skip' && !x.imp && !started.current[x.id]; })[0];
+          if (!g) break;
+          started.current[g.id] = true;
+          patchGroup(g.id, { imp: 'working', note: 'importing…' });
+          try {
+            var names = g.files.map(function (id) { return filesRef.current[id].info.name; });
+            var seen = await sb.from('listings').select('sku,import_source').not('import_source', 'is', null);
+            var old = (seen.data || []).filter(function (r) { return r.import_source && (r.import_source.files || []).some(function (n) { return names.indexOf(n) >= 0; }); })[0];
+            if (old) { patchGroup(g.id, { imp: 'skipped', note: 'already imported as SKU ' + old.sku }); continue; }
+            if (/^\d+$/.test(g.choice)) {
+              var ex = await sb.from('releases').select('id').eq('discogs_release_id', Number(g.choice)).limit(1);
+              if ((ex.data || []).length) { patchGroup(g.id, { imp: 'skipped', note: 'this release is already in the admin' }); continue; }
+            }
+            var done = await importOne(g, function (t) { patchGroup(g.id, { note: t }); });
+            patchGroup(g.id, { imp: 'done', note: done });
+          } catch (e) { patchGroup(g.id, { imp: 'failed', note: e.message || String(e) }); }
+          loadBatches();
+        }
+      } finally { importing.current = false; }
     }
+    function retryFailed() { setList(function (list) { return list.map(function (x) { if (x.imp !== 'failed') return x; delete started.current[x.id]; return Object.assign({}, x, { imp: null, note: '' }); }); }); }
     async function importOne(g, say) {
+      var files = filesRef.current, batch = batchRef.current;
       var fl = g.files.map(function (id) { return files[id]; }), infos = fl.map(function (f) { return f.info; });
       var f = LD.emptyForm(), discogs = /^\d+$/.test(g.choice);
       if (discogs) {
@@ -632,10 +703,10 @@
     var confirmedCount = groups.filter(function (x) { return x.confirmed && x.choice !== 'skip'; }).length;
     var g = groups[cur];
     var review = null;
-    var status = groups.length && !log ? h('p', { className: 'body-medium', role: 'status' },
+    var status = groups.length ? h('p', { className: 'body-medium', role: 'status' },
       plural(groups.length, 'record') + ' from ' + plural(Object.keys(files).length, 'file') + ': ' +
-      [autos ? autos + ' matched automatically' : '', doubts ? doubts + ' to check' : '', pending ? pending + ' still being analysed…' : ''].filter(Boolean).join(', ') + '.') : null;
-    if (g && !log) {
+      [autos ? autos + ' matched automatically' : '', doubts ? doubts + ' to check' : '', pending ? pending + ' still being analysed…' : ''].filter(Boolean).join(', ').replace(/^$/, 'all matched') + '.') : null;
+    if (g) {
       var options = (g.results || []).map(function (r) {
         return h(Z.Radio, { key: r.id, value: String(r.id), label: h('span', null, r.title, ' · ', h('span', { className: 'body-small' }, r.meta || ''), ' · ',
           h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, 'Discogs ↗')) });
@@ -664,33 +735,22 @@
           h(Z.Button, { hierarchy: 'secondary', onClick: function () { skip(g); } }, 'Skip record'),
           h(Z.Button, { hierarchy: 'primary', disabled: !g.choice, onClick: function () { confirm(g); } }, 'Confirm')));
     }
-    var ready = groups.length > 0 && !log && !doubts;
     var confirmed = groups.filter(function (x) { return x.confirmed; });
-    var summary = confirmed.length && !log ? h('section', { className: 'admin-dashboard__section' },
-      h('h2', { className: 'label-large' }, 'Matched'),
+    var failed = confirmed.filter(function (x) { return x.imp === 'failed'; }).length;
+    var left = confirmed.filter(function (x) { return x.choice !== 'skip' && (!x.imp || x.imp === 'working'); }).length;
+    var summary = confirmed.length ? h('section', { className: 'admin-dashboard__section' },
+      h('h2', { className: 'label-large' }, left ? 'Matched · importing into ' + batch + ', ' + left + ' to go' : 'Matched · imported into ' + batch),
       h('ul', { className: 'body-medium' }, confirmed.map(function (x) {
         var r = (x.results || []).filter(function (y) { return String(y.id) === x.choice; })[0];
         return h('li', { key: x.id }, recordName(x, files) + ' (' + plural(x.files.length, 'file') + ') → ',
           x.choice === 'skip' ? 'skipped' : x.choice === 'tags' ? 'the tags, not on Discogs' : r ? h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, r.title + (r.meta ? ' · ' + r.meta : '')) : 'Discogs ' + x.choice,
-          h('span', { className: 'body-small' }, x.state === 'auto' ? ' · automatic' + (x.why ? ': ' + x.why : '') : ' · by you'), ' ',
-          h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { change(x); } }, 'Change'));
-      }))) : null;
-    var importBox = ready ? h('section', { className: 'admin-dashboard__section' },
-      h('h2', { className: 'label-large' }, pending ? 'Analysing… ' + plural(confirmedCount, 'record') + ' ready so far' : 'Ready: ' + plural(confirmedCount, 'record')),
-      h('div', { className: 'admin-content__form' },
-        h(Z.Input, { label: 'Batch', value: batch, onChange: function (e) { setBatch(e.target.value); } })),
-      h('div', null, h(Z.Button, { hierarchy: 'primary', disabled: !!pending || !confirmedCount || !batch.trim(), onClick: function () { importAll(); } }, 'Import ' + plural(confirmedCount, 'record')))) : null;
-    var logBox = log ? h('section', { className: 'admin-dashboard__section' },
-      h('h2', { className: 'label-large' }, 'Import into ' + batch),
-      h('ol', { className: 'body-medium' }, log.map(function (r) {
-        return h('li', { key: r.id }, r.name + ': ', h('span', { className: r.state === 'failed' ? 'admin-status--error' : undefined }, r.state === 'waiting' ? 'waiting' : r.note));
+          h('span', { className: 'body-small' }, x.state === 'auto' ? ' · automatic' : ' · by you'),
+          x.choice !== 'skip' ? h('span', { className: x.imp === 'failed' ? 'body-small admin-status--error' : 'body-small' }, ' · ' + (x.imp ? x.note : 'waiting to import')) : null, ' ',
+          !x.imp || x.imp === 'failed' ? h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { change(x); } }, 'Change') : null);
       })),
-      log.every(function (r) { return r.state !== 'waiting' && r.state !== 'working'; })
-        ? h('div', { className: 'admin-bulk__actions' },
-            log.some(function (r) { return r.state === 'failed'; })
-              ? h(Z.Button, { hierarchy: 'primary', onClick: function () { importAll(log.filter(function (r) { return r.state === 'failed'; }).map(function (r) { return r.id; })); } },
-                  'Retry ' + plural(log.filter(function (r) { return r.state === 'failed'; }).length, 'failed record')) : null,
-            h(Z.Button, { hierarchy: 'secondary', onClick: function () { setLog(null); setGroups([]); setFiles({}); } }, 'Import more')) : null) : null;
+      failed ? h('div', null, h(Z.Button, { hierarchy: 'primary', onClick: retryFailed }, 'Retry ' + plural(failed, 'failed record'))) : null) : null;
+    var batchField = h('div', { className: 'admin-content__form' },
+      h(Z.Input, { label: 'Batch', value: batch, disabled: confirmed.some(function (x) { return x.imp; }), onChange: function (e) { setBatch(e.target.value); } }));
     var batchBox = h('section', { className: 'admin-dashboard__section' },
       h('h2', { className: 'label-large' }, 'Batches'),
       batches === null ? h('p', { className: 'body-medium' }, 'Loading…')
@@ -706,10 +766,10 @@
 
     return h('div', { className: 'admin-dashboard' }, head, intro,
       error ? h('p', { className: 'body-medium admin-status--error', role: 'alert' }, error) : null,
-      !log && !doubts ? h(Z.DropZone, { label: reading ? 'Reading the tags…' : 'Choose MP3s', accept: '.mp3,audio/mpeg', multiple: true, disabled: reading,
+      !doubts ? h(Z.DropZone, { label: reading ? 'Reading the tags…' : 'Choose MP3s', accept: '.mp3,audio/mpeg', multiple: true, disabled: reading,
         onFiles: onFiles,
         onDrop: function (e) { e.preventDefault(); if (!reading) filesOfDrop(e.dataTransfer).then(onFiles); } }) : null,
-      status, review, importBox, summary, logBox, batchBox, dialog);
+      batchField, status, review, summary, batchBox, dialog);
   }
 
   root.HighmuzikTestImport = { Page: Page, logic: logic };
