@@ -283,3 +283,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0260](0260-play-shelf-views.md) | Play → Which shelf: several views (arrangements) of the same records; select View + Drawer to rename, duplicate, add, delete | accepted |
 | [0261](0261-play-shelves-tree.md) | Play → Which shelf: switch Default / Tree on the same board; in Tree the sub-shelves hang under their shelf with their records | accepted |
 | [0262](0262-play-shelves-any-depth.md) | Play → Which shelf: sub-shelves at any depth, every shelf opens; replaces the one-level limit of 0258 and the merge of sub-shelves in 0259 | accepted |
+| [0263](0263-play-shelf-rows.md) | Play → Which shelf: rows without a limit (always one empty row at the end), Up / Down move a whole row; replaces the three rows of 0256 | accepted |
