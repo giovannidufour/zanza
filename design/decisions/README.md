@@ -291,3 +291,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0268](0268-play-shelf-name-opens.md) | Play → Which shelf: the name of a shelf, sub-shelf, tree branch or sub-shelf row is a link to its page; a drag from the name still moves the shelf | accepted |
 | [0269](0269-shelves-shop-preview.md) | TEMPORARY: /shelves/ in the shop shows one view of Which shelf as categories (tree in the side column, a page per shelf with the open one as a removable chip); the admin keeps it updated by itself | accepted, temporary |
 | [0270](0270-shelves-preview-header-tab.md) | TEMPORARY: the shelves preview starts with the site's collection cards and has a tab "Shelves" in the header next to Bargain crate while a view is sent; the search field narrows below 1100 | 2026-12-25 |
+| [0271](0271-menu-nested-shelves.md) | Mobile menu: "Browse shelves" opens the shelves as nested levels (menu layer with back), each level starting with View all | 2026-12-25 |

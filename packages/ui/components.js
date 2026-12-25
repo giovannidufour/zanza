@@ -1800,8 +1800,11 @@
   function MenuLayer(props) {
     var titleId = useId();
     return h('div', Object.assign({ className: cx('hm-menu-layer', props.className) },
-      omit(props, ['title', 'legal', 'legalLabel', 'onClose', 'closeLabel', 'children', 'className'])),
+      omit(props, ['title', 'legal', 'legalLabel', 'onClose', 'closeLabel', 'back', 'onBack', 'backLabel', 'children', 'className'])),
       h('div', { className: 'hm-menu-layer__bar' },
+        // a nested level (decision 0271): back to the level above, as `filters layer` level=facet
+        props.back ? h(IconButton, { className: 'hm-menu-layer__back', icon: h(ChevronLeftIcon), 'aria-label': props.backLabel || 'Back',
+          onClick: props.onBack, 'data-menu-back': '' }) : null,
         h('h2', { id: titleId, className: 'hm-menu-layer__title label-medium' }, props.title || 'Menu'),
         h(IconButton, { className: 'hm-menu-layer__close', icon: h(CloseIcon), 'aria-label': props.closeLabel || 'Close menu',
           onClick: props.onClose, 'data-menu-close': '' })),
