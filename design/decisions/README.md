@@ -288,3 +288,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0265](0265-test-import.md) | Test import (temporary): ripped MP3s → published test listings with made-up price and grading, LP files grouped and matched to tracks, deleted by batch (`import_source`) after a CSV of their categories | accepted |
 | [0266](0266-home-links-picked.md) | Home side column: Gio picks genres and tags in admin → Collections (site_texts `home.links`, ids, chip order); none = automatic genres A–Z | accepted |
 | [0267](0267-play-drop-on-sub-shelf.md) | Play → Which shelf: a record drops straight onto a sub-shelf; the default board lists a shelf's sub-shelves as drop rows, every branch of the tree takes a record | accepted |
+| [0268](0268-play-shelf-name-opens.md) | Play → Which shelf: the name of a shelf, sub-shelf, tree branch or sub-shelf row is a link to its page; a drag from the name still moves the shelf | accepted |
