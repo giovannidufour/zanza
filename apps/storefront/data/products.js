@@ -261,6 +261,23 @@ async function collectionsFromSupabase(env, fetchImpl = fetch) {
   return rows.map((r) => Collections.resolve(r, genres, tags));
 }
 
+// the genres and tags Gio picked for the home's side column (admin → Collections, decision 0266): the site_texts row
+// `home.links` = { items: [{ kind: 'genre' | 'tag', id }] } (no migration: site_texts takes any key, admin_set_text
+// rebuilds the shop). Ids resolved to names here, so a renamed genre follows; a deleted one drops out.
+// [] = nothing picked (or no row): the home stays automatic. Local JSON: [] too.
+async function homeLinksFromSupabase(env, rows, fetchImpl = fetch) {
+  const row = (rows || []).find((r) => r.key === HOME_LINKS_KEY);
+  const items = (row && row.value && Array.isArray(row.value.items) ? row.value.items : []).filter((x) => x && (x.kind === 'genre' || x.kind === 'tag') && x.id);
+  if (!items.length) return [];
+  const base = env.SUPABASE_URL.replace(/\/$/, '');
+  const get = (q) => fetchImpl(`${base}/rest/v1/${q}`, { headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' } });
+  const [g, t] = await Promise.all([get('genres?select=id,name'), get('tags?select=id,name')]);
+  if (!g.ok || !t.ok) throw new Error(`Supabase genres/tags: ${g.status} ${t.status}`);
+  const names = { genre: new Map((await g.json()).map((r) => [r.id, r.name])), tag: new Map((await t.json()).map((r) => [r.id, r.name])) };
+  return items.map((x) => ({ kind: x.kind, name: names[x.kind].get(x.id) })).filter((x) => x.name);
+}
+const HOME_LINKS_KEY = 'home.links';
+
 function collectionsFromJson() {
   const f = path.join(APP, 'content/collections.json');
   if (!fs.existsSync(f)) return [];
@@ -286,6 +303,10 @@ async function loadSettings({ source, trade, identity, wantlist } = {}) {
 
 async function loadTexts({ source } = {}) {
   return source === 'supabase' ? textsFromSupabase(readEnv()) : [];
+}
+
+async function loadHomeLinks({ source, texts } = {}) {
+  return source === 'supabase' ? homeLinksFromSupabase(readEnv(), texts) : [];
 }
 
 // Photo sizes (decision 0108): which photos have their smaller copies in storage. One HEAD per photo, on the copy the
@@ -322,4 +343,4 @@ async function loadProducts(site, { source } = {}) {
   return { products, source: useDb ? 'supabase' : 'json' };
 }
 
-module.exports = { loadProducts, loadCollections, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };
+module.exports = { loadProducts, loadCollections, loadHomeLinks, homeLinksFromSupabase, HOME_LINKS_KEY, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };
