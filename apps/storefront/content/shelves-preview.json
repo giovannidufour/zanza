@@ -1,0 +1,23 @@
+{
+  "view": "v2",
+  "name": "Example view",
+  "n": 6,
+  "list": [
+    { "id": "s1", "name": "Dancehall", "row": 0 },
+    { "id": "s2", "name": "Early Digital", "row": 0, "parent": "s1" },
+    { "id": "s3", "name": "Digi", "row": 0, "parent": "s2" },
+    { "id": "s4", "name": "Late Digital", "row": 0, "parent": "s1" },
+    { "id": "s5", "name": "Digital Reggae", "row": 1 },
+    { "id": "s6", "name": "Steppers", "row": 1 }
+  ],
+  "placed": {
+    "baji-man-sawderrer": { "shelf": "s1", "sub": "s2" },
+    "bramwell-gunny-gunny": { "shelf": "s1", "sub": "s3" },
+    "danekee-steady-ranks-heart-beat": { "shelf": "s1", "sub": "s4" },
+    "leopard-me-hot": { "shelf": "s1" },
+    "little-meeky-swear": { "shelf": "s1", "sub": "s4" },
+    "george-nooks-hero": { "shelf": "s5" },
+    "gregory-isaacs-why-did-you-leave": { "shelf": "s5" },
+    "emanuel-walsh-ut-ras-revolution-blood-of-my-children": { "shelf": "s6" }
+  }
+}
