@@ -387,6 +387,10 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged] { opacity: 0.4; }
 .admin-shelves__head { display: flex; align-items: center; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
 .admin-shelves__head > h2, .admin-shelves__head > h3 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+/* the name opens the shelf (0268): the text as it was, underlined on hover and focus */
+.admin-shelves__open { color: inherit; text-decoration: none; cursor: pointer; -webkit-user-drag: none; }
+.admin-shelves__open:hover, .admin-shelves__open:focus-visible { text-decoration: underline; }
+.admin-shelves__open:focus-visible { outline: auto; }
 .admin-shelves__branch > .admin-shelves__head { cursor: default; }
 .admin-shelves__shelf > p { margin: 0; }
 .admin-shelves__records { display: flex; flex-wrap: wrap; gap: 4px; }
