@@ -51,7 +51,7 @@ function Tree({ view, products, url, current }) {
     if (!list.length) return null;
     return h('ul', { className: 'shelves-tree__list' }, list.map((s) =>
       h('li', { key: s.id },
-        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', 'aria-current': s.id === current ? 'page' : undefined },
+        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', 'data-kind': SH.kindOf(s), 'aria-current': s.id === current ? 'page' : undefined },
           s.name, ' ', h('span', { className: 'shelves-tree__count' }, recordsIn(view, products, s.id).length)),
         branch(s.id))));
   };
@@ -89,7 +89,7 @@ function Shelves({ view, products, site, url, current, collections = [] }) {
       collections.length ? h(Z.HomeCollections, { className: 'home-collections shelves-collections', collections }) : null,
       open ? h('div', { className: 'shelves-active' },
         h(Z.ActiveFilter, { 'aria-label': 'Open shelf' }, [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
-          h(Z.EntityChip, { key: size, label: path, size: size === 'large' ? 'large' : undefined, className: `plp-chip ${cls}`,
+          h(Z.EntityChip, { key: size, label: path, size: size === 'large' ? 'large' : undefined, className: `plp-chip ${cls}`, 'data-kind': SH.kindOf(SH.find(view.store, current)),
             removeHref: hrefOf(url), removeLabel: `Close ${path}, show all shelves` })))) : null,
       h('div', { className: 'home-side' }, h(Tree, { view, products, url, current: open ? open.id : null })),
       h('div', { className: 'home-main', id: 'home-main' },
