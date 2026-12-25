@@ -283,4 +283,20 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
     { r1: { shelf: 'a', sub: 'a1' }, r2: { shelf: 'a' } });
 }
 
+// what a shelf is: container, genre (default, not stored) or tag (decision 0274)
+{
+  let st = { n: 4, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'a1', name: 'A1', row: 0, parent: 'a' }, { id: 'b', name: 'B', row: 1 }] };
+  assert.strictEqual(S.kindOf(S.find(st, 'a')), 'genre');
+  st = S.setKind(st, 'a', 'container'); st = S.setKind(st, 'a1', 'tag');
+  assert.strictEqual(S.kindOf(S.find(st, 'a')), 'container'); assert.strictEqual(S.kindOf(S.find(st, 'a1')), 'tag');
+  assert.strictEqual(S.setKind(st, 'a', 'nope'), st);
+  assert.strictEqual('kind' in S.find(S.setKind(st, 'a', 'genre'), 'a'), false);           // the default is not stored
+  assert.strictEqual(S.kindOf(S.find(S.clean(st), 'a1')), 'tag');                          // kept by clean,
+  assert.strictEqual(S.kindOf(S.find(S.move(st, 'a', 2), 'a')), 'container');              // by a move,
+  assert.strictEqual(S.kindOf(S.find(S.moveRow(st, null, 0, 1), 'a')), 'container');       // by a row move,
+  assert.strictEqual(S.kindOf(S.find(S.rename(st, 'a1', 'X'), 'a1')), 'tag');              // by a rename
+  assert.strictEqual(S.kindOf(S.find(S.nest(st, {}, 'a', 'b', []).store, 'a')), 'container');   // and when nested
+  assert.strictEqual(S.clean({ n: 2, list: [{ id: 'a', name: 'A', row: 0, kind: 'weird' }] }).list[0].kind, undefined);
+}
+
 console.log('taxonomy: ok');

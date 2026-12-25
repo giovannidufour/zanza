@@ -19,6 +19,21 @@
   var ROWS = 3;      // rows of shelves always on the board; there are as many more as he fills (decision 0263)
   var TRAY = 7;      // records drawn from the crate at a time
 
+  // what a shelf is for the shop's taxonomy (decision 0274): a container only groups, a genre and a tag are labels a
+  // record gets. Stored on the shelf as `kind` only when it is not the default (genre).
+  var KINDS = ['container', 'genre', 'tag'];
+  var KIND_DEFAULT = 'genre';
+  function kindOf(s) { return s && KINDS.indexOf(s.kind) >= 0 ? s.kind : KIND_DEFAULT; }
+  function withKind(x, s) { if (kindOf(s) !== KIND_DEFAULT) x.kind = s.kind; return x; }
+  function setKind(store, id, kind) {
+    if (KINDS.indexOf(kind) < 0) return store;
+    return { n: store.n, list: store.list.map(function (s) {
+      if (s.id !== id) return s;
+      var x = Object.assign({}, s); delete x.kind;
+      if (kind !== KIND_DEFAULT) x.kind = kind;
+      return x;
+    }) };
+  }
   function empty() { return { n: 1, list: [] }; }
   function valid(store) { return !!store && Array.isArray(store.list); }
   function row(x) { var r = Math.round(Number(x)); return r >= 0 && r < 1000 ? r : 0; }
@@ -30,6 +45,7 @@
       seen[s.id] = true;
       var item = { id: String(s.id), name: String(s.name || '').trim() || 'Shelf', row: row(s.row) };
       if (s.parent) item.parent = String(s.parent);
+      withKind(item, s);
       list.push(item);
     });
     // a sub-shelf whose line of shelves does not reach the board (a shelf gone, or a loop) goes
@@ -59,7 +75,7 @@
   // what a record's row says when the record is in this shelf
   function at(store, id) { var p = path(store, id); return !p ? null : p.length === 1 ? { shelf: id } : { shelf: p[0].id, sub: id }; }
   function same(s, parent) { return (s.parent || null) === (parent || null); }
-  function item(s, r) { var x = { id: s.id, name: s.name, row: row(r) }; if (s.parent) x.parent = s.parent; return x; }
+  function item(s, r) { var x = { id: s.id, name: s.name, row: row(r) }; if (s.parent) x.parent = s.parent; return withKind(x, s); }
   // the board: one list of shelves per row, in order. parent = a shelf id for its sub-shelves, nothing for the shelves
   function rows(store, parent) {
     // at least ROWS, and always one empty row after the last one in use, so there is room for one more
@@ -182,7 +198,7 @@
   // sub-shelves with it. → { store, changed: { <record id>: answer } } or null
   function nest(store, placed, id, to, ids) {
     if (!allowed(store, id, to, 'nest')) return null;
-    var s = find(store, id), moved = { id: id, name: s.name, row: 0 }, changed = {};
+    var s = find(store, id), moved = withKind({ id: id, name: s.name, row: 0 }, s), changed = {};
     if (to) moved.parent = to;
     var next = { n: store.n, list: store.list.filter(function (x) { return x.id !== id; }).concat([moved]) };
     held(store, placed, id, ids).forEach(function (r) { changed[r] = at(next, nodeOf(store, placed, r)); });
@@ -243,7 +259,7 @@
     return out;
   }
 
-  return { ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
