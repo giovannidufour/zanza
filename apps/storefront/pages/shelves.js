@@ -60,11 +60,11 @@ function Tree({ view, products, url, current }) {
     h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', href: hrefOf(url), 'aria-current': current ? undefined : 'page' }, 'All'));
 }
 
-// Mobile (decisions 0277, 0279): every shelf of the tree in one row that scrolls sideways, in the order of the tree
+// Mobile (decisions 0277, 0279): every genre shelf of the tree in one row that scrolls sideways, in the order of the tree
 // (a shelf, then what is inside it), not indented; the open shelf is marked. Tags at the size of the open-shelf chip.
 function Row({ view, products, url, open }) {
   const all = (parent) => level(view.store, parent).reduce((out, s) => out.concat([s], all(s.id)), []);
-  const list = all(null);
+  const list = all(null).filter((s) => SH.kindOf(s) === 'genre');   // genres only: no tags, no containers (Gio 2026-12-25)
   if (!list.length) return null;
   return h('nav', { className: 'shelves-row', 'aria-label': 'Shelves', 'data-shelves-row': '' },
     h('ul', { className: 'shelves-row__list' }, list.map((s) =>
