@@ -8,7 +8,7 @@
 - **/shelves/** is laid out as the home: the side column holds the whole tree of the view (every level, each level 16 under the one above, each a link with the number of shop records under it, then "All"); the main column has one home shelf per shelf of the board, with Play all and the grid | list toggle of the home (same classes, same remembered choice).
 - **/shelves/<shelf id>/** is the page of one shelf or sub-shelf: the same tree with the open shelf marked (1px border divider/strong, `aria-current`); above, the `active filter` row with the open shelf as a removable chip named by its path (remove → /shelves/); the records under it, sub-shelves included.
 - Records: every public record that is not in the Bargain crate, sold last. A placed record the shop does not show is simply absent.
-- Nothing in the shop links to these pages. Nothing sent = no pages.
+- Nothing in the shop links to these pages (replaced by [0270](0270-shelves-preview-header-tab.md): a header tab). Nothing sent = no pages.
 - **Which view.** admin → Which shelf → Edit views → "Show this view in the shop" picks it. While that view is on show in the admin, every change (names, shelves, places) is sent by itself one minute after he stops, so a session of sorting is one rebuild and not one per record. Live about 2 minutes later.
 
 **Data.** No migration: `site_texts` row `preview.shelves` = `{ view, name, n, list, placed }` through `admin_set_text` (which requests the rebuild). The row is readable by anyone like every site text: shelf names and release ids, nothing private. `product.release.id` is now in the shop's product model, to match a placed release.

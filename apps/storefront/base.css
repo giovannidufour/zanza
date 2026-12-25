@@ -99,3 +99,8 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, main[tabindex="-1"]:focus, dia
 /* "(Reserved) Notify me" (decision 0065): on mobile only "Reserved" + the envelope (Gio 2026-11-12) */
 @media (--mobile) { .site-reserved__bracket, .site-reserved__action { display: none; } }
 
+
+/* TEMPORARY (decision 0269): with the fourth tab "Shelves" the desktop header no longer fits below 1100 (decision 0095
+   counted three tabs). Until the tab goes, the search field gives the room: 280 where there is space, narrower below. */
+.site-header .hm-header__trailing { min-width: 0; }
+.site-header .hm-header__search { width: auto; flex: 0 1 280px; min-width: 88px; }
