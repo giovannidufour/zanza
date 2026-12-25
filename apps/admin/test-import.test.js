@@ -90,7 +90,8 @@ const lp = [T.describe('1.mp3', { title: 'Satta Massagana', artist: 'The Abyssin
             T.describe('2.mp3', { title: 'Declaration of Rights', artist: 'The Abyssinians', label: 'Clinch' })];
 const rel = { artist: 'The Abyssinians', label: 'Clinch', catNo: 'CL-1', tracks: [{ title: 'Declaration Of Rights' }, { title: 'Satta Massa Gana' }, { title: 'Y Mas Gan' }] };
 assert.strictEqual(T.verifyRelease(lp, rel).sure, true);
-assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { artist: 'Burning Spear' })).sure, false);
+assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { artist: 'Burning Spear' })).sure, true);   // label + every title stand for the artist
+assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { artist: 'Burning Spear', label: 'Fox' })).sure, false);
 assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { label: 'Studio One' })).sure, false);
 assert.strictEqual(T.verifyRelease(lp, Object.assign({}, rel, { tracks: [{ title: 'Satta Massagana' }] })).sure, false);
 const other = T.verifyRelease(lp, Object.assign({}, rel, { tracks: [{ title: 'Something' }, { title: 'Else' }] }));
