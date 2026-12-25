@@ -23,6 +23,9 @@ The sample player docked at the bottom of the site: now playing (cover, track po
 | `onPrevious` | `() => void` |  | Previous sample. |
 | `onNext` | `() => void` |  | Next sample. |
 | `onTogglePlay` | `() => void` |  | Play / pause. |
+| `shuffleAvailable` | `boolean` |  | Shows the shuffle button after Next (decision 0273): the site turns it on for a "Play all" queue only. Icon TEMPORARY until drawn in Figma. |
+| `shuffled` | `boolean` |  | Shuffle on: `aria-pressed="true"`, drawn with the pressed tint. |
+| `onShuffle` | `() => void` |  | Shuffle button. |
 | `onClose` | `() => void` |  | Close button (top right): the site stops playback and hides the player. |
 | `audioRef` | `Ref<HTMLAudioElement>` |  | Ref to the native audio element. |
 
