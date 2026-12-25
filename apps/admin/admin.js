@@ -3722,8 +3722,53 @@
         h('div', { className: 'admin-settings__number' }, h(Z.Input, { id: 'settings-per-page-input', type: 'number', inputMode: 'numeric', min: 1, max: 100, step: 1,
           'aria-labelledby': 'settings-per-page', 'aria-describedby': 'settings-per-page-help', value: perPage,
           onChange: function (e) { setPerPage(e.target.value); setProblem(null); } }))) : null,
+      h(ShelvesInShop),
       h(PhotoSizes),
       h(LevelSamples));
+  }
+
+  /* Settings → Shelves in the shop (TEMPORARY with 0269, decision 0275): which view of Play → Which shelf the shop
+     shows at /shelves/ (and the Shelves tab, 0270), or none. The choice is applied at once, not by Save: it copies the
+     view into the site_texts row `preview.shelves` (admin_set_text, which rebuilds the shop); None empties the row.
+     Same data as Which shelf → Edit views → "Show this view in the shop". */
+  function ShelvesInShop() {
+    var st = useState(null), data = st[0], setData = st[1];   // { views, rows: { subject: answer }, placedFirst, shown }
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    var er = useState(null), error = er[0], setError = er[1];
+    useEffect(function () {
+      Promise.all([sb.from('play_answers').select('game,subject,answer').in('game', [QUIZ_DEF, 'shelf']),
+        sb.from('site_texts').select('value').eq('key', PREVIEW_KEY).maybeSingle()]).then(function (res) {
+        if (res[0].error) { setError(res[0].error.message); return; }
+        var rows = {}, placedFirst = {};
+        res[0].data.forEach(function (a) { if (a.game === QUIZ_DEF) rows[a.subject] = a.answer; else placedFirst[a.subject] = a.answer; });
+        var v = res[1].data && res[1].data.value;
+        setData({ views: SH.views(rows[VIEWS_ROW]), rows: rows, placedFirst: placedFirst, shown: v && v.view ? v.view : '' });
+      });
+    }, []);
+    if (error) return null;   // Play is not set up (migration 0054): nothing to choose
+    if (!data) return null;
+    function valueOf(id) {
+      if (!id) return {};
+      var own = data.rows[SH.viewRow(id)], store = SH.clean(own), from = id === SH.FIRST ? data.placedFirst : (own && own.placed) || {}, placed = {};
+      Object.keys(from).forEach(function (r) { var a = from[r]; if (a && a.shelf) placed[r] = a.sub ? { shelf: a.shelf, sub: a.sub } : { shelf: a.shelf }; });
+      return { view: id, name: SH.viewOf(data.views, id).name, n: store.n, list: store.list, placed: placed };
+    }
+    function choose(e) {
+      var id = e.target.value, was = data.shown;
+      setBusy(true); setData(Object.assign({}, data, { shown: id }));
+      sb.rpc('admin_set_text', { p_key: PREVIEW_KEY, p_value: valueOf(id) }).then(function (res) {
+        setBusy(false);
+        if (res.error) { setData(Object.assign({}, data, { shown: was })); toast('Not saved: ' + res.error.message); return; }
+        toast((id ? 'The shop shows “' + SH.viewOf(data.views, id).name + '” at /shelves/.' : 'The shop shows no shelves.') + ' It updates in about 2 minutes.');
+      });
+    }
+    return h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-shelves' },
+      h('h2', { id: 'settings-shelves', className: 'label-medium' }, 'Shelves in the shop'),
+      h('p', { className: 'body-small', id: 'settings-shelves-help' }, 'Which view of Play → Which shelf the shop shows as categories: the page /shelves/, the Shelves tab in the header and Browse shelves in the mobile menu. None: no page and no tab. Applied as soon as you choose, without Save. While a view is shown, the changes you make to it in Which shelf reach the shop by themselves.'),
+      h('div', { className: 'admin-settings__select' }, h(Z.Input, { variant: 'select', id: 'settings-shelves-view', label: 'View', value: data.shown, disabled: busy,
+        'aria-describedby': 'settings-shelves-help', onChange: choose },
+        h('option', { value: '' }, 'None'),
+        data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); }))));
   }
 
   /* Settings → Photo sizes (decision 0108; not in Figma yet, design/open.md): makes the smaller copies of the photos
@@ -4500,7 +4545,8 @@
     var previewRef = useRef(null), previewTimer = useRef(null);
     previewRef.current = preview;
     useEffect(function () {
-      sb.from('site_texts').select('value').eq('key', PREVIEW_KEY).maybeSingle().then(function (res) { setPreview((res.data && res.data.value) || null); });
+      // a value without a view = none on show (Settings → Shelves in the shop → None, decision 0275)
+      sb.from('site_texts').select('value').eq('key', PREVIEW_KEY).maybeSingle().then(function (res) { var v = res.data && res.data.value; setPreview(v && v.view ? v : null); });
     }, []);
     function previewOf(d) {
       var placed = {};

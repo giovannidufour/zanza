@@ -286,6 +286,7 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 
 /* Settings → Records per page (Figma `number setting`, decision 0179): the field is 120 wide */
 .admin-settings__number { width: 120px; }
+.admin-settings__select { width: 280px; max-width: 100%; }   /* Settings → Shelves in the shop (0275) */
 
 /* ── Take photo (decision 0200, Figma BACKEND → Crate photo): one column, gap 16 (Figma `body`), the actions in the
    ActionBar at the bottom of the viewport on every width (Figma has the mobile frames only: on desktop the same
