@@ -60,13 +60,13 @@ function Tree({ view, products, url, current }) {
     h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', href: hrefOf(url), 'aria-current': current ? undefined : 'page' }, 'All'));
 }
 
-// Mobile (decision 0277): one level of the tree as a row of tags that scrolls sideways. The start page shows the
-// first level; an open shelf shows its sub-shelves, or, when it has none, the shelves next to it with itself marked.
+// Mobile (decisions 0277, 0279): every shelf of the tree in one row that scrolls sideways, in the order of the tree
+// (a shelf, then what is inside it), not indented; the open shelf is marked. Tags at the size of the open-shelf chip.
 function Row({ view, products, url, open }) {
-  const below = open ? level(view.store, open.id) : [];
-  const list = !open ? level(view.store, null) : below.length ? below : level(view.store, open.parent || null);
+  const all = (parent) => level(view.store, parent).reduce((out, s) => out.concat([s], all(s.id)), []);
+  const list = all(null);
   if (!list.length) return null;
-  return h('nav', { className: 'shelves-row', 'aria-label': open && below.length ? `Inside ${open.name}` : 'Shelves', 'data-shelves-row': '' },
+  return h('nav', { className: 'shelves-row', 'aria-label': 'Shelves', 'data-shelves-row': '' },
     h('ul', { className: 'shelves-row__list' }, list.map((s) =>
       h('li', { key: s.id },
         h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', kind: SH.kindOf(s) === 'tag' ? 'tag' : undefined, 'aria-current': open && s.id === open.id ? 'page' : undefined },
@@ -105,7 +105,7 @@ function Shelves({ view, products, site, url, current, collections = [] }) {
         h(Z.ActiveFilter, { 'aria-label': 'Open shelf' }, [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
           h(Z.EntityChip, { key: size, label: path, size: size === 'large' ? 'large' : undefined, className: `plp-chip ${cls}`, 'data-kind': SH.kindOf(SH.find(view.store, current)),
             removeHref: hrefOf(url), removeLabel: `Close ${path}, show all shelves` })))) : null,
-      // Mobile (decision 0277): the tree is not on the page; a row of tags that scrolls sideways shows one level
+      // Mobile (decisions 0277, 0279): the tree is not on the page; a row of tags that scrolls sideways holds every shelf
       h(Row, { view, products, url, open }),
       h('div', { className: 'home-side' }, h(Tree, { view, products, url, current: open ? open.id : null })),
       h('div', { className: 'home-main', id: 'home-main', 'data-open': open ? '' : undefined },
