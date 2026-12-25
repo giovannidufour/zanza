@@ -219,6 +219,38 @@
     return out;
   }
 
+  // how sure a Discogs release is for these files. d = the discogs-lookup { releaseId } answer.
+  // Sure = every file's title is a track of the release, the artist matches, the label in the tags (if any) matches,
+  // and the release has at least as many tracks as there are files. score (0–1) ranks the candidates.
+  function compact(s) { return norm(s).replace(/ /g, ''); }
+  function verifyRelease(files, d) {
+    var tracks = (d.tracks || []).filter(function (t) { return t.title; });
+    var matched = files.filter(function (f) { return tracks.some(function (t) { return similarity(f.title, t.title) >= 0.6; }); }).length;
+    var coverage = files.length ? matched / files.length : 0;
+    var artists = files.map(function (f) { return f.albumArtist || f.artist; }).filter(Boolean);
+    var theirs = [d.artist].concat(tracks.map(function (t) { return t.artist; })).filter(Boolean);
+    var artistOk = !artists.length || /^various/i.test(d.artist || '') || artists.some(function (a) {
+      return theirs.some(function (r) { return similarity(a, r) >= 0.6 || compact(r).indexOf(compact(a)) >= 0 || compact(a).indexOf(compact(r)) >= 0; });
+    });
+    var label = files.map(function (f) { return f.label; }).filter(Boolean)[0], catno = files.map(function (f) { return f.catno; }).filter(Boolean)[0];
+    var catnoOk = !!(catno && d.catNo && compact(catno) === compact(d.catNo));
+    var labelOk = label ? catnoOk || similarity(label, d.label) >= 0.5 || compact(d.label || '').indexOf(compact(label)) >= 0 : null;
+    var sizeOk = tracks.length >= files.length;
+    var reasons = [];
+    if (coverage < 1) reasons.push((files.length - matched) + ' of ' + files.length + ' titles are not tracks of this release');
+    if (!artistOk) reasons.push('the artist is different (' + (d.artist || '?') + ')');
+    if (labelOk === false) reasons.push('the label is different (' + (d.label || '?') + ' instead of ' + label + ')');
+    if (!sizeOk) reasons.push('the release has fewer tracks (' + tracks.length + ') than files (' + files.length + ')');
+    return { score: coverage * 0.5 + (artistOk ? 0.3 : 0) + (labelOk === null ? 0.1 : labelOk ? 0.15 : 0) + (catnoOk ? 0.1 : 0) + (sizeOk ? 0.05 : 0),
+             sure: coverage === 1 && artistOk && labelOk !== false && sizeOk, precise: catnoOk, reasons: reasons };
+  }
+  // a search result ("Artist – Title") against what the tags say, to choose which results to read in full
+  function preScore(r, q, files) {
+    var t = String(r.title || ''), best = 0;
+    [q.title].concat(files.map(function (f) { return f.title; })).forEach(function (x) { best = Math.max(best, similarity(t, x), similarity(t, q.artist + ' ' + x)); });
+    return best + (q.artist && norm(t).indexOf(norm(q.artist)) >= 0 ? 0.5 : 0) + (q.catno && compact(r.meta).indexOf(compact(q.catno)) >= 0 ? 1 : 0);
+  }
+
   // ── made-up price and grading (Gio 2026-12-25: test records, never sold) ──
   function pick(list, r) { return list[Math.floor(r * list.length) % list.length]; }
   function fakeCopy(format, random) {
@@ -238,7 +270,7 @@
   }
 
   var logic = { parseId3: parseId3, tagLength: tagLength, parseFileName: parseFileName, describe: describe, groupFiles: groupFiles,
-    queryOf: queryOf, matchTracks: matchTracks, similarity: similarity, fakeCopy: fakeCopy, guessFormat: guessFormat, norm: norm };
+    queryOf: queryOf, matchTracks: matchTracks, verifyRelease: verifyRelease, preScore: preScore, similarity: similarity, fakeCopy: fakeCopy, guessFormat: guessFormat, norm: norm };
   if (typeof module === 'object' && module.exports) { module.exports = logic; return; }
 
   // ── the page ────────────────────────────────────────────────────────────────
@@ -299,9 +331,13 @@
     var es = useState(null), error = es[0], setError = es[1];
     var groupsRef = useRef(groups); groupsRef.current = groups;
     var filesRef = useRef(files); filesRef.current = files;
-    // the record on review: the first one not confirmed yet (groups.length = all reviewed)
-    var cur = groups.findIndex(function (x) { return !x.confirmed; });
+    // the record on review: the first one the analysis is not sure about (groups.length = none to review now)
+    var cur = groups.findIndex(function (x) { return !x.confirmed && x.state === 'doubt'; });
     if (cur < 0) cur = groups.length;
+    var pending = groups.filter(function (x) { return x.state === 'waiting' || x.state === 'searching'; }).length;
+    var doubts = groups.filter(function (x) { return !x.confirmed && x.state === 'doubt'; }).length;
+    var autos = groups.filter(function (x) { return x.state === 'auto'; }).length;
+    var search = A.useDiscogsSearch('ti-discogs', { resolveLinks: true });
     var searching = useRef(false);
 
     function loadBatches() {
@@ -348,7 +384,17 @@
       searchAll();
     }
 
-    // propose releases for every record without proposals, one at a time (Discogs allows ~60 requests a minute)
+    // ── automatic analysis: every record gets its release without Gio when it is sure (verifyRelease) ──
+    // One record at a time: Discogs allows ~60 requests a minute; a busy answer waits and tries the same record again.
+    var releases = useRef({});   // Discogs id → the discogs-lookup answer, read once (the import reuses it)
+    async function lookup(id) {
+      if (!releases.current[id]) { releases.current[id] = await invoke('discogs-lookup', { releaseId: Number(id) }); await sleep(1100); }
+      return releases.current[id];
+    }
+    function resultOf(d) {
+      return { id: d.releaseId, title: (d.artist || '') + ' – ' + (d.title || ''), uri: 'https://www.discogs.com/release/' + d.releaseId,
+        meta: [d.label, d.catNo, d.year, d.country, ((d.format || {}).descriptions || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') };
+    }
     async function searchAll() {
       if (searching.current) return;
       searching.current = true;
@@ -356,28 +402,53 @@
         for (;;) {
           var g = groupsRef.current.filter(function (x) { return x.state === 'waiting'; })[0];
           if (!g) break;
-          await search(g, null);
-          await sleep(1100);
+          try { await analyse(g); }
+          catch (e) {
+            if (/busy|429|too many/i.test(e.message)) { patchGroup(g.id, { state: 'waiting' }); await sleep(30000); continue; }
+            patchGroup(g.id, { state: 'doubt', results: [], choice: 'tags', reasons: ['Discogs did not answer: ' + e.message] });
+          }
         }
       } finally { searching.current = false; }
     }
-    async function search(g, text) {
+    async function analyse(g) {
       patchGroup(g.id, { state: 'searching' });
-      try {
-        var tagged = !text && g.files.map(function (id) { return filesRef.current[id] || {}; }).map(function (f) { return f.info && f.info.discogsId; }).filter(Boolean)[0];
-        var link = text && LD.discogsId(text);
-        var results;
-        if (tagged || link) {
-          var d = await invoke('discogs-lookup', { releaseId: tagged || link });
-          results = [{ id: d.releaseId, title: (d.artist || '') + ' – ' + (d.title || ''), uri: 'https://www.discogs.com/release/' + d.releaseId,
-            meta: [d.label, d.catNo, d.year, d.country, ((d.format || {}).descriptions || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') }];
-        } else if (text) results = (await invoke('discogs-lookup', { query: text })).results || [];
-        else results = (await invoke('discogs-lookup', { fields: g.query })).results || [];
-        patchGroup(g.id, function (cur) { return { state: 'ready', results: results, choice: cur.choice || (results[0] ? String(results[0].id) : 'tags') }; });
-      } catch (e) {
-        if (/busy|429/.test(e.message)) { await sleep(20000); patchGroup(g.id, { state: 'waiting' }); return; }
-        patchGroup(g.id, { state: 'ready', results: [], error: e.message, choice: 'tags' });
+      var infos = g.files.map(function (id) { return filesRef.current[id].info; }), q = g.query;
+      var tagged = infos.map(function (x) { return x.discogsId; }).filter(Boolean)[0];
+      if (tagged) {   // the release id written in the tags: nothing to guess
+        var t = await lookup(tagged);
+        return accept(g, String(tagged), [resultOf(t)], 'Discogs id in the tags');
       }
+      // proposals: the tags' fields, then plain words when they find nothing
+      var results = (await invoke('discogs-lookup', { fields: q })).results || [];
+      await sleep(1100);
+      var words = [[q.artist, infos[0].title], [q.artist, q.title], [infos[0].title]].map(function (w) { return w.filter(Boolean).join(' '); });
+      for (var w = 0; !results.length && w < words.length; w++) {
+        if (words[w].length < 3) continue;
+        results = (await invoke('discogs-lookup', { query: words[w] })).results || [];
+        await sleep(1100);
+      }
+      if (!results.length) return patchGroup(g.id, { state: 'doubt', results: [], choice: 'tags', reasons: ['Nothing found on Discogs from the tags'] });
+      // read the most likely three in full and check them against the files
+      var ranked = results.slice().sort(function (a, b) { return preScore(b, q, infos) - preScore(a, q, infos); });
+      var best = null;
+      for (var i = 0; i < Math.min(3, ranked.length); i++) {
+        var v = verifyRelease(infos, await lookup(ranked[i].id));
+        if (!best || v.score > best.v.score) best = { r: ranked[i], v: v };
+        if (v.sure && v.precise) break;   // catalogue number and every title: no need to read more
+      }
+      if (best.v.sure) return accept(g, String(best.r.id), ranked, 'every title is a track of it');
+      patchGroup(g.id, { state: 'doubt', results: ranked, choice: String(best.r.id), reasons: best.v.reasons });
+    }
+    // a record matched without Gio: confirmed, merged with a record already on the same release (7" sides)
+    function accept(g, choice, results, why) {
+      patchGroup(g.id, { state: 'auto', results: results, choice: choice, why: why });
+      confirm(Object.assign({}, g, { choice: choice }));
+    }
+    // a release picked in the search while typing: on top of the list, chosen
+    function pickRelease(g, r) {
+      patchGroup(g.id, function (cur) {
+        return { results: [r].concat((cur.results || []).filter(function (x) { return String(x.id) !== String(r.id); })), choice: String(r.id) };
+      });
     }
 
     function confirm(g) {
@@ -388,22 +459,20 @@
         if (twin) return list.filter(function (x) { return x.id !== g.id; }).map(function (x) {
           return x.id === twin.id ? Object.assign({}, x, { files: x.files.concat(g.files).sort(function (a, b) { return trackOrderOf(a, b); }) }) : x;
         });
-        return list.map(function (x) { return x.id === g.id ? Object.assign({}, x, { confirmed: true }) : x; });
+        return list.map(function (x) { return x.id === g.id ? Object.assign({}, x, { confirmed: true, choice: choice }) : x; });
       });
     }
     function trackOrderOf(a, b) { return trackOrder(files[a].info, files[b].info); }
     function skip(g) { patchGroup(g.id, { confirmed: true, choice: 'skip' }); }
-    // Back: the record confirmed last before this one is on review again
-    function back() {
-      for (var i = Math.min(cur, groups.length) - 1; i >= 0; i--) if (groups[i].confirmed) { patchGroup(groups[i].id, { confirmed: false }); return; }
-    }
+    // Change: a confirmed record (by Gio or by the analysis) is on review again
+    function change(g) { patchGroup(g.id, { confirmed: false, state: 'doubt', reasons: g.reasons || [] }); }
     // a file that is not of this record: a record of its own, searched again
     function split(g, fileId) {
       var info = files[fileId].info;
       setList(function (list) {
         var i = list.findIndex(function (x) { return x.id === g.id; });
         var rest = g.files.filter(function (x) { return x !== fileId; });
-        var mine = Object.assign({}, g, { files: rest, query: queryOf(rest.map(function (id) { return files[id].info; })), state: 'waiting', results: null, choice: null });
+        var mine = Object.assign({}, g, { files: rest, query: queryOf(rest.map(function (id) { return files[id].info; })), state: 'waiting', results: null, choice: null, confirmed: false });
         var alone = { id: 'g' + (++seq), files: [fileId], query: queryOf([info]), results: null, state: 'waiting', choice: null, confirmed: false, text: '' };
         return list.slice(0, i).concat([mine, alone], list.slice(i + 1));
       });
@@ -435,7 +504,7 @@
       var f = LD.emptyForm(), discogs = /^\d+$/.test(g.choice);
       if (discogs) {
         say('reading the release on Discogs…');
-        var d = await invoke('discogs-lookup', { releaseId: Number(g.choice) });
+        var d = await lookup(g.choice);
         Object.assign(f, LD.patchFromDiscogs(f, d, null).patch);
       } else {
         // not on Discogs: the tags as they are, one line per file
@@ -541,46 +610,59 @@
     // ── render ──
     var head = h('div', { className: 'admin-dashboard__head' }, h('h1', { className: 'label-extra-large' }, 'Test import'));
     var intro = h('p', { className: 'body-medium' },
-      'Temporary tool (decision 0265): MP3s become test listings on the staging shop, with a made-up price and grading, ',
+      'Temporary tool (decision 0265): MP3s become test listings on the staging shop, with a made-up price and grading. Records are matched to Discogs automatically; you check only the doubtful ones. ',
       'marked with the batch below so they can be deleted together. Not for real records.');
-    var confirmedCount = groups.filter(function (g) { return g.confirmed && g.choice !== 'skip'; }).length;
+    var confirmedCount = groups.filter(function (x) { return x.confirmed && x.choice !== 'skip'; }).length;
     var g = groups[cur];
     var review = null;
+    var status = groups.length && !log ? h('p', { className: 'body-medium', role: 'status' },
+      plural(groups.length, 'record') + ' from ' + plural(Object.keys(files).length, 'file') + ': ' +
+      [autos ? autos + ' matched automatically' : '', doubts ? doubts + ' to check' : '', pending ? pending + ' still being analysed…' : ''].filter(Boolean).join(', ') + '.') : null;
     if (g && !log) {
       var options = (g.results || []).map(function (r) {
         return h(Z.Radio, { key: r.id, value: String(r.id), label: h('span', null, r.title, ' · ', h('span', { className: 'body-small' }, r.meta || ''), ' · ',
           h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, 'Discogs ↗')) });
       });
       options.push(h(Z.Radio, { key: 'tags', value: 'tags', label: 'Not on Discogs: use the tags as they are' }));
+      var pick = function (r) { pickRelease(g, r); };
       review = h('section', { className: 'admin-dashboard__section', 'aria-labelledby': 'ti-review' },
-        h('h2', { id: 'ti-review', className: 'label-large' }, 'Record ' + (cur + 1) + ' of ' + groups.length + ': ' + recordName(g, files)),
+        h('h2', { id: 'ti-review', className: 'label-large' }, 'To check (' + doubts + ' left): ' + recordName(g, files)),
+        (g.reasons || []).length ? h('p', { className: 'body-medium' }, 'Not sure because ' + g.reasons.join('; ') + '.') : null,
         h('ul', { className: 'body-medium' }, g.files.map(function (id) {
           var x = files[id].info;
           return h('li', { key: id }, [x.position || x.track, [x.artist, x.title].filter(Boolean).join(' – ')].filter(Boolean).join('. '),
             h('span', { className: 'body-small' }, ' · ' + [x.album, x.label, x.catno, x.year].filter(Boolean).join(' · ') + ' · ' + x.name + (x.hasPicture ? ' · cover' : '')),
             ' ', g.files.length > 1 ? h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { split(g, id); } }, 'Not this record') : null);
         })),
-        g.state === 'ready'
-          ? h(Z.RadioGroup, { legend: (g.results || []).length ? 'Which release is it?' : 'No release found' + (g.error ? ' (' + g.error + ')' : '') + '. Search again or use the tags.',
-              value: g.choice || '', onValueChange: function (v) { patchGroup(g.id, { choice: v }); } }, options)
-          : h('p', { className: 'body-medium', role: 'status' }, 'Looking on Discogs…'),
-        h('div', { className: 'admin-content__form' },
-          h(Z.Input, { label: 'Search Discogs or paste a release link', value: g.text,
-            onChange: function (e) { patchGroup(g.id, { text: e.target.value }); },
-            onKeyDown: function (e) { if (e.key === 'Enter' && g.text.trim()) search(g, g.text.trim()); } })),
-        h('div', { className: 'admin-dashboard__head' },
-          h('div', { className: 'admin-bulk__actions' },
-            h(Z.Button, { hierarchy: 'secondary', disabled: !g.text.trim() || g.state === 'searching', onClick: function () { search(g, g.text.trim()); } }, 'Search'),
-            h(Z.Button, { hierarchy: 'secondary', disabled: !groups.some(function (x, j) { return j < cur && x.confirmed; }), onClick: back }, 'Back'),
-            h(Z.Button, { hierarchy: 'secondary', onClick: function () { skip(g); } }, 'Skip record'),
-            h(Z.Button, { hierarchy: 'primary', disabled: g.state !== 'ready' || !g.choice, onClick: function () { confirm(g); } }, 'Confirm'))));
+        h(Z.RadioGroup, { legend: (g.results || []).length ? 'Which release is it?' : 'Nothing found. Search below or use the tags.',
+          value: g.choice || '', onValueChange: function (v) { patchGroup(g.id, { choice: v }); } }, options),
+        // search while typing, as in Create listing (decision 0156)
+        h('div', { className: 'admin-picker admin-content__form' },
+          h(Z.Input, Object.assign({ id: 'ti-discogs', label: 'Search Discogs', variant: 'search', placeholder: 'Artist – title, or release link', value: g.text || '',
+            clearLabel: 'Clear search', onClear: function () { patchGroup(g.id, { text: '' }); search.close(); } },
+            search.inputProps(pick),
+            { onChange: function (e) { patchGroup(g.id, { text: e.target.value }); search.search(e.target.value); } })),
+          search.list(pick)),
+        h('div', { className: 'admin-bulk__actions' },
+          h(Z.Button, { hierarchy: 'secondary', onClick: function () { skip(g); } }, 'Skip record'),
+          h(Z.Button, { hierarchy: 'primary', disabled: !g.choice, onClick: function () { confirm(g); } }, 'Confirm')));
     }
-    var ready = groups.length > 0 && cur >= groups.length && !log;
+    var ready = groups.length > 0 && !log && !doubts;
+    var confirmed = groups.filter(function (x) { return x.confirmed; });
+    var summary = confirmed.length && !log ? h('section', { className: 'admin-dashboard__section' },
+      h('h2', { className: 'label-large' }, 'Matched'),
+      h('ul', { className: 'body-medium' }, confirmed.map(function (x) {
+        var r = (x.results || []).filter(function (y) { return String(y.id) === x.choice; })[0];
+        return h('li', { key: x.id }, recordName(x, files) + ' (' + plural(x.files.length, 'file') + ') → ',
+          x.choice === 'skip' ? 'skipped' : x.choice === 'tags' ? 'the tags, not on Discogs' : r ? h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, r.title + (r.meta ? ' · ' + r.meta : '')) : 'Discogs ' + x.choice,
+          h('span', { className: 'body-small' }, x.state === 'auto' ? ' · automatic' + (x.why ? ': ' + x.why : '') : ' · by you'), ' ',
+          h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { change(x); } }, 'Change'));
+      }))) : null;
     var importBox = ready ? h('section', { className: 'admin-dashboard__section' },
-      h('h2', { className: 'label-large' }, 'Ready: ' + plural(confirmedCount, 'record')),
+      h('h2', { className: 'label-large' }, pending ? 'Analysing… ' + plural(confirmedCount, 'record') + ' ready so far' : 'Ready: ' + plural(confirmedCount, 'record')),
       h('div', { className: 'admin-content__form' },
         h(Z.Input, { label: 'Batch', value: batch, onChange: function (e) { setBatch(e.target.value); } })),
-      h('div', null, h(Z.Button, { hierarchy: 'primary', disabled: !confirmedCount || !batch.trim(), onClick: importAll }, 'Import ' + plural(confirmedCount, 'record')))) : null;
+      h('div', null, h(Z.Button, { hierarchy: 'primary', disabled: !!pending || !confirmedCount || !batch.trim(), onClick: importAll }, 'Import ' + plural(confirmedCount, 'record')))) : null;
     var logBox = log ? h('section', { className: 'admin-dashboard__section' },
       h('h2', { className: 'label-large' }, 'Import into ' + batch),
       h('ol', { className: 'body-medium' }, log.map(function (r) {
@@ -603,10 +685,10 @@
 
     return h('div', { className: 'admin-dashboard' }, head, intro,
       error ? h('p', { className: 'body-medium admin-status--error', role: 'alert' }, error) : null,
-      !log && cur >= groups.length ? h(Z.DropZone, { label: reading ? 'Reading the tags…' : 'Choose MP3s', accept: '.mp3,audio/mpeg', multiple: true, disabled: reading,
+      !log && !doubts ? h(Z.DropZone, { label: reading ? 'Reading the tags…' : 'Choose MP3s', accept: '.mp3,audio/mpeg', multiple: true, disabled: reading,
         onFiles: onFiles,
         onDrop: function (e) { e.preventDefault(); if (!reading) filesOfDrop(e.dataTransfer).then(onFiles); } }) : null,
-      review, importBox, logBox, batchBox, dialog);
+      status, review, importBox, summary, logBox, batchBox, dialog);
   }
 
   root.HighmuzikTestImport = { Page: Page, logic: logic };

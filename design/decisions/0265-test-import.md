@@ -14,3 +14,7 @@
 - Before the shop opens to the public no test batch may be left. Once the batches are gone the tool goes too: `apps/admin/test-import.js` + `.test.js`, the `#test-import` route and `window.HighmuzikAdmin` in `admin.js`, its line in `index.html` and `build.js`, this decision becomes superseded.
 
 **Where.** `apps/admin/test-import.js` (logic + page), `apps/admin/test-import.test.js` (`node apps/admin/test-import.test.js`), `apps/admin/admin.js` (route, `window.HighmuzikAdmin`), `apps/admin/index.html`, `apps/admin/build.js`.
+
+**Addendum (2026-12-25, Gio: "prima tu facessi un'analisi, mi proponessi solo quello su cui hai dei dubbi… la search di Discogs vorrei vedere i risultati mentre digito… più automatismi che puoi").**
+- After the drop every record is analysed on its own: proposals from the tags (then plain words when the tags find nothing), the three most likely read in full and checked against the files (`verifyRelease`: every title is a track, the artist matches, the label in the tags matches, enough tracks). Sure = confirmed without Gio; among several sure pressings the best score wins (catalogue number first).
+- Gio reviews only the records the analysis is not sure about, with the reason ("2 of 3 titles are not tracks of this release"). The search there works while typing, the same hook as Create listing (0156). Every match, automatic or his, is listed with a Change button before the import.
