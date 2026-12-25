@@ -45,7 +45,8 @@ function menuTree(view, products) {
 }
 
 // the tree: every shelf a link (name + how many records the shop has under it), its sub-shelves indented under it
-function Tree({ view, products, url, current }) {
+// `layer`: the copy inside the mobile filters layer (decision 0277), which is already a labelled nav
+function Tree({ view, products, url, current, layer }) {
   const branch = (parent) => {
     const list = level(view.store, parent);
     if (!list.length) return null;
@@ -55,7 +56,7 @@ function Tree({ view, products, url, current }) {
           s.name, ' ', h('span', { className: 'shelves-tree__count' }, recordsIn(view, products, s.id).length)),
         branch(s.id))));
   };
-  return h('nav', { className: 'shelves-tree', 'aria-label': 'Shelves' },
+  return h(layer ? 'div' : 'nav', { className: 'shelves-tree', 'aria-label': layer ? undefined : 'Shelves' },
     branch(null),
     h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', href: hrefOf(url), 'aria-current': current ? undefined : 'page' }, 'All'));
 }
@@ -81,6 +82,8 @@ function Records({ id, title, items, url, href, divider }) {
 function Shelves({ view, products, site, url, current, collections = [] }) {
   const open = current ? SH.find(view.store, current) : null;
   const path = open ? SH.label(view.store, open.id) : '';
+  const openItems = open ? recordsIn(view, products, open.id) : [];
+  const tree = (layer) => h(Tree, { view, products, url, current: open ? open.id : null, layer });
   return h('div', { className: 'hm-page' },
     h(SiteHeader, { site, url, section: 'shelves' }),
     h('main', { className: 'home-content shelves-content', 'data-view': 'grid' },
@@ -91,11 +94,19 @@ function Shelves({ view, products, site, url, current, collections = [] }) {
         h(Z.ActiveFilter, { 'aria-label': 'Open shelf' }, [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
           h(Z.EntityChip, { key: size, label: path, size: size === 'large' ? 'large' : undefined, className: `plp-chip ${cls}`, 'data-kind': SH.kindOf(SH.find(view.store, current)),
             removeHref: hrefOf(url), removeLabel: `Close ${path}, show all shelves` })))) : null,
-      h('div', { className: 'home-side' }, h(Tree, { view, products, url, current: open ? open.id : null })),
-      h('div', { className: 'home-main', id: 'home-main' },
+      // Mobile (decision 0277): the tree is not on the page, "Filter" opens it in a layer; the bar is the PLP's
+      // (`PLP header`), with Play all where the PLP has Sort when one shelf is open (its head is hidden there)
+      h(Z.PlpHeader, { className: 'shelves-bar', 'data-open': open ? '' : undefined,
+        filters: h(Z.Button, { hierarchy: 'secondary', size: 'small', type: 'button', 'aria-haspopup': 'dialog', 'data-shelves-open': '' }, 'Filter'),
+        sort: open && openItems.some((p) => (p.samples || []).some((s) => s.audio_url))
+          ? h(Z.Button, { hierarchy: 'secondary', size: 'small', type: 'button', 'data-play-all': '' }, 'Play all') : h('span') }),
+      h('div', { className: 'home-side' }, tree(false)),
+      h('div', { className: 'home-main', id: 'home-main', 'data-open': open ? '' : undefined },
         open
-          ? h(Records, { id: 'shelf-records', title: open.name, items: recordsIn(view, products, open.id), url, divider: false })
-          : level(view.store, null).map((s) => h(Records, { key: s.id, id: `shelf-${s.id}`, title: s.name, href: hrefOf(url, s.id), items: recordsIn(view, products, s.id), url })))));
+          ? h(Records, { id: 'shelf-records', title: open.name, items: openItems, url, divider: false })
+          : level(view.store, null).map((s) => h(Records, { key: s.id, id: `shelf-${s.id}`, title: s.name, href: hrefOf(url, s.id), items: recordsIn(view, products, s.id), url })))),
+    h('dialog', { className: 'shelves-layer', 'aria-label': 'Filter', tabIndex: -1, 'data-shelves-layer': '' },
+      h(Z.MenuLayer, { title: 'Filter', closeLabel: 'Close filters' }, tree(true))));
 }
 
 module.exports = { Shelves, menuTree, read, KEY, ROOT, title: (view, id) => (id ? SH.label(view.store, id) : 'Shelves') };
