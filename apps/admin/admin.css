@@ -390,6 +390,9 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__thumb img { -webkit-user-drag: none; user-select: none; -webkit-user-select: none; pointer-events: none; }
 .admin-shelves__thumb:focus-visible, .admin-shelves__name:focus-visible { outline: auto; }   /* browser ring: no focus token yet (open.md) */
 .admin-shelves__add { flex: none; align-self: flex-start; }
+/* the end of a row (0263): add a shelf to it, and move the whole row up or down */
+.admin-shelves__rowtools { flex: none; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.admin-shelves__updown { display: flex; gap: 8px; }
 .admin-shelves__slot { flex: none; width: 2px; background: var(--border-divider-strong); }
 .admin-shelves__tray { position: sticky; bottom: var(--admin-player-height, 0px); z-index: 1; display: flex; flex-direction: column; gap: 8px; padding: 8px 0 16px; background: var(--surface-page); border-top: 1px solid var(--border-divider-strong); }
 .admin-shelves__tray-head { display: flex; align-items: center; gap: 8px; }

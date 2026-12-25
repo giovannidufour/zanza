@@ -4749,7 +4749,14 @@
           kids.splice(before ? list.indexOf(before) : list.length, 0, h('div', { key: 'slot', className: 'admin-shelves__slot', 'aria-hidden': 'true' }));
         }
         return h('div', { key: i, className: 'admin-shelves__row', role: 'group', 'aria-label': 'Row ' + (i + 1), 'data-drop': 'row', 'data-id': i },
-          kids, h(Z.Button, { key: 'add', hierarchy: 'secondary', size: 'small', className: 'admin-shelves__add', onClick: function () { addShelf(i); } }, 'Add a ' + word));
+          kids, h('div', { key: 'tools', className: 'admin-shelves__rowtools' },
+            h(Z.Button, { hierarchy: 'secondary', size: 'small', className: 'admin-shelves__add', onClick: function () { addShelf(i); } }, 'Add a ' + word),
+            // a whole row up or down (decision 0263); an empty row has nothing to move
+            list.length ? h('div', { className: 'admin-shelves__updown' },
+              h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: i === 0, 'aria-label': 'Move row ' + (i + 1) + ' up',
+                onClick: function () { saveStore(SH.moveRow(dataRef.current.store, sc ? sc.id : null, i, -1)); } }, 'Up'),
+              h(Z.Button, { hierarchy: 'secondary', size: 'small', disabled: i === board.length - 1, 'aria-label': 'Move row ' + (i + 1) + ' down',
+                onClick: function () { saveStore(SH.moveRow(dataRef.current.store, sc ? sc.id : null, i, 1)); } }, 'Down')) : null));
       })),
       h('section', { className: 'admin-shelves__tray', 'aria-label': sc ? 'On this shelf' : 'From the crate', 'data-drop': 'tray', 'data-over': over && over.tray ? '' : undefined },
         h('div', { className: 'admin-shelves__tray-head' },

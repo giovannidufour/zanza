@@ -166,7 +166,7 @@ assert.deepStrictEqual(S.rows(sh), [[], [], []]);
 const sa = S.add(sh, 'Roots', 0); sh = sa.store;
 const sb2 = S.add(sh, ' Digi ', 0); sh = sb2.store;
 const sc = S.add(sh, '', 2); sh = sc.store;
-assert.deepStrictEqual(S.rows(sh).map((r) => r.map((x) => x.name)), [['Roots', 'Digi'], [], ['Shelf 3']]);
+assert.deepStrictEqual(S.rows(sh).map((r) => r.map((x) => x.name)), [['Roots', 'Digi'], [], ['Shelf 3'], []]);   // one empty row after the last one in use (0263)
 assert.notStrictEqual(sa.id, sb2.id);
 sh = S.rename(sh, sc.id, 'Oddities'); assert.strictEqual(S.find(sh, sc.id).name, 'Oddities');
 assert.strictEqual(S.rename(sh, sc.id, '  '), sh);   // an empty name changes nothing
@@ -176,7 +176,8 @@ assert.deepStrictEqual(S.place(sh, sc.id), { row: 0, index: 1, count: 3 });
 sh = S.step(sh, sc.id, -1); assert.deepStrictEqual(S.rows(sh)[0].map((x) => x.name), ['Oddities', 'Roots', 'Digi']);
 assert.strictEqual(S.step(sh, sc.id, -1), sh);   // already first
 sh = S.move(sh, sb2.id, 1); assert.deepStrictEqual(S.rows(sh).map((r) => r.length), [2, 1, 0]);
-sh = S.move(sh, sb2.id, 9, 5); assert.strictEqual(S.find(sh, sb2.id).row, 0);   // a row that does not exist is the first
+assert.strictEqual(S.find(S.move(sh, sb2.id, 9, 5), sb2.id).row, 9);   // any row (0263)
+sh = S.move(sh, sb2.id, -4, 5); assert.strictEqual(S.find(sh, sb2.id).row, 0);   // a row that cannot be is the first
 const placed = { r1: { shelf: sa.id }, r2: { shelf: sa.id }, r3: { shelf: 'gone' }, r4: { style: 'Roots' } };
 const rids = ['r1', 'r2', 'r3', 'r4', 'r5'];
 assert.deepStrictEqual(S.on(sh, placed, sa.id, rids), ['r1', 'r2']);
@@ -185,7 +186,7 @@ assert.strictEqual(S.shelfOf(S.remove(sh, sa.id), placed, 'r1'), null);
 const drawn = S.draw(rids, 3, ['r1'], () => 0);
 assert.deepStrictEqual(drawn, ['r2', 'r3', 'r4']);
 assert.strictEqual(S.draw(rids, 9, []).length, 5);
-assert.deepStrictEqual(S.clean({ n: 4, list: [{ id: 'a', name: '', row: 7 }, { id: 'a', name: 'twice' }, null] }), { n: 4, list: [{ id: 'a', name: 'Shelf', row: 0 }] });
+assert.deepStrictEqual(S.clean({ n: 4, list: [{ id: 'a', name: '', row: 7 }, { id: 'a', name: 'twice' }, null] }), { n: 4, list: [{ id: 'a', name: 'Shelf', row: 7 }] });
 assert.deepStrictEqual(S.clean(null), S.empty());
 // sub-shelves (decision 0258)
 let ss = S.empty(); const pA = S.add(ss, 'Digi', 0); ss = pA.store; const pB = S.add(ss, 'Roots', 1); ss = pB.store;
@@ -246,6 +247,22 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
   const l2 = S.add(st, 'A1x', 0, 'a1'); assert.ok(l2.id); assert.strictEqual(S.find(l2.store, l2.id).parent, 'a1');
   assert.deepStrictEqual(S.remove(l2.store, 'a').list.map((x) => x.id), ['b', 'b1']);
   assert.deepStrictEqual(S.at(l2.store, l2.id), { shelf: 'a', sub: l2.id });
+}
+
+// rows without a limit, and whole rows moved (decision 0263)
+{
+  let st = { n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'b', name: 'B', row: 0 }, { id: 'c', name: 'C', row: 2 }, { id: 'a1', name: 'A1', row: 5, parent: 'a' }] };
+  assert.strictEqual(S.rows(st).length, 4);                 // rows 0..2 in use, one empty after
+  assert.strictEqual(S.rows(st, 'a').length, 7);
+  assert.strictEqual(S.rows(S.empty()).length, 3);
+  st = S.move(st, 'b', 3); assert.strictEqual(S.rows(st).length, 5); assert.strictEqual(S.find(st, 'b').row, 3);
+  const dn = S.moveRow(st, null, 0, 1);                     // row 1 (A) changes places with the empty row 2
+  assert.deepStrictEqual(dn.list.filter((x) => !x.parent).map((x) => x.id + x.row).sort(), ['a1', 'b3', 'c2']);
+  const sw = S.moveRow(st, null, 2, 1);                     // C and B change rows
+  assert.strictEqual(S.find(sw, 'c').row, 3); assert.strictEqual(S.find(sw, 'b').row, 2);
+  assert.strictEqual(S.find(sw, 'a1').row, 5);              // the rows of another shelf are left alone
+  assert.strictEqual(S.moveRow(st, null, 0, -1), st);
+  assert.strictEqual(S.find(S.moveRow(st, 'a', 5, -1), 'a1').row, 4);
 }
 
 // views of the shelves (decision 0260)

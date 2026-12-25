@@ -16,12 +16,12 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var ROWS = 3;      // rows of shelves on the board
+  var ROWS = 3;      // rows of shelves always on the board; there are as many more as he fills (decision 0263)
   var TRAY = 7;      // records drawn from the crate at a time
 
   function empty() { return { n: 1, list: [] }; }
   function valid(store) { return !!store && Array.isArray(store.list); }
-  function row(x) { var r = Math.round(Number(x)); return r >= 0 && r < ROWS ? r : 0; }
+  function row(x) { var r = Math.round(Number(x)); return r >= 0 && r < 1000 ? r : 0; }
   function clean(store) {
     if (!valid(store)) return empty();
     var seen = {}, list = [];
@@ -62,7 +62,10 @@
   function item(s, r) { var x = { id: s.id, name: s.name, row: row(r) }; if (s.parent) x.parent = s.parent; return x; }
   // the board: one list of shelves per row, in order. parent = a shelf id for its sub-shelves, nothing for the shelves
   function rows(store, parent) {
-    var out = []; for (var i = 0; i < ROWS; i++) out.push([]);
+    // at least ROWS, and always one empty row after the last one in use, so there is room for one more
+    var last = -1, out = [];
+    store.list.forEach(function (s) { if (same(s, parent)) last = Math.max(last, row(s.row)); });
+    for (var i = 0; i < Math.max(ROWS, last + 2); i++) out.push([]);
     store.list.forEach(function (s) { if (same(s, parent)) out[row(s.row)].push(s); });
     return out;
   }
@@ -92,10 +95,21 @@
   function move(store, id, r, index) {
     var s = find(store, id);
     if (!s) return store;
-    var board = rows(store, s.parent).map(function (list) { return list.filter(function (x) { return x.id !== id; }); }), to = board[row(r)];
+    var board = rows(store, s.parent).map(function (list) { return list.filter(function (x) { return x.id !== id; }); });
+    while (board.length <= row(r)) board.push([]);   // any row, also one further down than those on the board
+    var to = board[row(r)];
     var at = index === undefined || index === null ? to.length : Math.max(0, Math.min(to.length, index));
     to.splice(at, 0, item(s, r));
     return { n: store.n, list: withBoard(store, s.parent, board) };
+  }
+  // a whole row one place up (-1) or down (+1): it changes places with the row there
+  function moveRow(store, parent, r, by) {
+    var to = r + by;
+    if (to < 0 || to >= rows(store, parent).length) return store;
+    return { n: store.n, list: store.list.map(function (s) {
+      if (!same(s, parent)) return s;
+      return row(s.row) === r ? item(s, to) : row(s.row) === to ? item(s, r) : s;
+    }) };
   }
   // where a shelf is among its own: { row, index, count } (count = shelves on its row)
   function place(store, id) {
@@ -230,7 +244,7 @@
   }
 
   return { ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
-    move: move, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
+    move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
 });
