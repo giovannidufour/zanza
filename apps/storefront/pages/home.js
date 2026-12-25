@@ -3,7 +3,8 @@
    - intro: the welcome line (admin → Content → Home) + "Subscribe to newsletter" → the newsletter box below
    - collections (decision 0174): the cards of admin → Collections set to "Show on the home", in Gio's order, full
      width under the intro; none → no row
-   - side (desktop, 3 of 12 columns): the genres one per line + All (→ /sale/)
+   - side (desktop, 3 of 12 columns): the genres one per line + All (→ /sale/). Gio picks them in admin → Collections →
+     Genres and tags on the home (decision 0266): genres and tags, in his order; none picked = automatic (every genre)
    - main (9 columns): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
      in the same order (decision 0167).
@@ -22,8 +23,15 @@ const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, IMAGE
 const SHELF_COUNT = 12;   // New in: 4 rows of 3 tiles on desktop (Gio 2026-12-16, decision 0232)
 const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 4 rows of 3 (decision 0167)
 
-// the genres of the available sale listings, A–Z, each linking to the sale PLP filtered by it
-function genresOf(products, url) {
+// the links of the side column, each to the sale PLP filtered by it (genre → ?genre=, tag → ?tag=), only those with a
+// record for sale (no link to an empty list).
+// · picked (decision 0266): Gio's list of admin → Collections, [{ kind: 'genre' | 'tag', name }], in his order
+// · none picked: automatic, every genre of the records for sale, A–Z (as before 0266)
+function genresOf(products, url, picked = []) {
+  const has = (kind, name) => products.some((p) => ((kind === 'tag' ? p.release.tags : p.release.genres) || []).includes(name));
+  if (picked.length) {
+    return picked.filter((x) => has(x.kind, x.name)).map((x) => ({ label: x.name, href: plpHref(url, x.kind, x.name) }));
+  }
   const names = new Set();
   products.forEach((p) => (p.release.genres || []).forEach((g) => names.add(g)));
   return [...names].sort((a, b) => a.localeCompare(b)).map((g) => ({ label: g, href: plpHref(url, 'genre', g) }));
@@ -82,7 +90,7 @@ function Shelf({ id, title, meta, items, url, divider, viewAll }) {
       h(Z.Button, { hierarchy: 'secondary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
 }
 
-function Home({ products, site, url, collections = [], now = Date.now() }) {
+function Home({ products, site, url, collections = [], homeLinks = [], now = Date.now() }) {
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean
   const sale = products.filter((p) => p.listing.section === 'sale' && !p.listing.bargain);
   // the shelves follow Gio's order of admin → Listings → Live (decision 0232, replaces 0129's "home stays by date"):
@@ -90,7 +98,7 @@ function Home({ products, site, url, collections = [], now = Date.now() }) {
   const onSale = sale.filter((p) => ['available', 'reserved'].includes(p.listing.status));
   const newIn = onSale.slice(0, SHELF_COUNT);
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
-  const genres = genresOf(sale.filter((p) => p.listing.status === 'available'), url);
+  const genres = genresOf(sale.filter((p) => p.listing.status === 'available'), url, homeLinks);
   const nl = site.newsletter || {};
   const intro = textOf(site, 'short.home', 'intro');
 
@@ -114,4 +122,4 @@ function Home({ products, site, url, collections = [], now = Date.now() }) {
         !newIn.length ? h('p', { className: 'body-medium home-empty' }, 'No records right now.') : null)));
 }
 
-module.exports = { Home, title: 'Reggae and dancehall records', SHELF_COUNT, RECENT_COUNT };
+module.exports = { Home, genresOf, title: 'Reggae and dancehall records', SHELF_COUNT, RECENT_COUNT };

@@ -381,7 +381,7 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__row { display: flex; align-items: stretch; gap: 8px; min-height: 96px; overflow-x: auto; }
 .admin-shelves__shelf { flex: 1 1 0; min-width: 176px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border-divider-strong); }
 .admin-shelves__shelf[data-over], .admin-shelves__tray[data-over], .admin-shelves__branch[data-over], .admin-shelves__sub[data-over] { background: var(--surface-hover); }
-/* the sub-shelves of a shelf on the default board (0265): a list of places to drop a record, name + count */
+/* the sub-shelves of a shelf on the default board (0267): a list of places to drop a record, name + count */
 .admin-shelves__subs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .admin-shelves__sub { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 4px 8px; border: 1px solid var(--border-divider-strong); overflow-wrap: anywhere; }
 .admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged] { opacity: 0.4; }
@@ -439,3 +439,9 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
   .admin-shelves__tray { position: static; }   /* a phone has no room for a fixed crate */
   .admin-shelves__shelf { min-width: 144px; }
 }
+
+/* Collections → Genres and tags on the home (decision 0266, Figma BACKEND → Collections `home links setting`):
+   a Settings-like section under the list, a divider above; the field 400 wide as the Shipping check field */
+.admin-home-links { border-top: 1px solid var(--border-divider-strong); padding-top: 24px; }
+.admin-home-links h2, .admin-home-links p { margin: 0; }
+.admin-home-links .hm-entity-field { width: 400px; max-width: 100%; }

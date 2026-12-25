@@ -1,4 +1,4 @@
-# 0265 — Play: a record drops straight onto a sub-shelf
+# 0267 — Play: a record drops straight onto a sub-shelf
 
 **Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("voglio poter draggare un disco anche direttamente in un sottoshelf, non solo negli shelf principali") · Figma: page `Play`, `shelf` → frame `subs` (boolean `subs`) with rows of the new set `shelf sub` (state default | drop target); `note: play`. Closes "no drop on a sub-shelf in the tree" of [0261](0261-play-shelves-tree.md).
 

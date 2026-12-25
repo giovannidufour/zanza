@@ -66,6 +66,7 @@ const files = {
   // the texts of page Content (decision 0106): the blocks + today's texts as defaults (site.json → owner, legal Markdown)
   'content.js': fs.readFileSync(path.join(ROOT, 'packages/content/content.js'), 'utf8') + contentDefaults(),
   'config.js': `window.ADMIN_CONFIG = ${JSON.stringify(config, null, 2)};\n`,
+  'test-import.js': fs.readFileSync(path.join(APP, 'test-import.js'), 'utf8'),   // TEMPORARY, decision 0265
   'admin.js': fs.readFileSync(path.join(APP, 'admin.js'), 'utf8')
 };
 for (const [name, body] of Object.entries(files)) fs.writeFileSync(path.join(OUT, name), body);

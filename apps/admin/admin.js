@@ -3272,6 +3272,46 @@
         h(Z.Button, { hierarchy: 'secondary', href: '#collections/new' }, 'New collection')),
       list,
       h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
+      h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''),
+      h(HomeLinks, { genres: data.genres, tags: data.tags }));
+  }
+
+  /* Collections → Genres and tags on the home (decision 0266): which links the home's side column shows (Figma
+     `genre links`), genres and tags mixed, in the order of the chips. Saved as the site_texts row `home.links`
+     = { items: [{ kind: 'genre' | 'tag', id }] } with admin_set_text (no migration; it rebuilds the shop). Empty =
+     automatic: every genre with a record for sale, A–Z, as before. The shop skips a picked one with no record for sale. */
+  var HOME_LINKS_KEY = 'home.links';
+  function HomeLinks(props) {
+    var vs = useState(null), value = vs[0], setValue = vs[1];   // chips: { id: 'genre:<uuid>' | 'tag:<uuid>', name }
+    var ms = useState(null), message = ms[0], setMessage = ms[1];
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    // a tag reads "Name (tag)": a genre and a tag can have the same name
+    var options = props.genres.map(function (g) { return { id: 'genre:' + g.id, name: g.name, aliases: [] }; })
+      .concat(props.tags.map(function (t) { return { id: 'tag:' + t.id, name: t.name + ' (tag)', aliases: [] }; }));
+    useEffect(function () {
+      sb.from('site_texts').select('value').eq('key', HOME_LINKS_KEY).maybeSingle().then(function (res) {
+        if (res.error) { setMessage({ error: true, text: 'Could not read the home links: ' + res.error.message }); setValue([]); return; }
+        var items = (res.data && res.data.value && res.data.value.items) || [];
+        setValue(items.map(function (x) { return options.filter(function (o) { return o.id === x.kind + ':' + x.id; })[0]; }).filter(Boolean)
+          .map(function (o) { return { id: o.id, name: o.name }; }));
+      });
+    }, []);
+    async function save() {
+      setBusy(true);
+      var items = value.filter(function (c) { return c.id; }).map(function (c) { var p = c.id.split(':'); return { kind: p[0], id: p[1] }; });
+      var res = await sb.rpc('admin_set_text', { p_key: HOME_LINKS_KEY, p_value: { items: items } });
+      setBusy(false);
+      setMessage(res.error ? { error: true, text: 'Not saved: ' + res.error.message }
+        : { error: false, text: (items.length ? 'Saved.' : 'Saved: the home picks its genres by itself.') + ' The shop updates in about 2 minutes.' });
+    }
+    return h('section', { className: 'admin-shipping__section admin-home-links', 'aria-labelledby': 'home-links-title' },
+      h('h2', { id: 'home-links-title', className: 'label-medium' }, 'Genres and tags on the home'),
+      value === null ? h('p', { className: 'body-small' }, 'Loading…') : h(React.Fragment, null,
+        h(Z.EntityField, { id: 'home-links', label: 'Links in the side column', placeholder: 'Type a genre or a tag', options: options, allowCreate: false,
+          value: value, onChange: function (chips) { setValue(chips); setMessage(null); },
+          supportText: value.length ? 'Shown in this order. One without records for sale stays hidden until it has one.'
+            : 'Empty: every genre with a record for sale, A–Z.' }),
+        h('div', null, h(Z.Button, { hierarchy: 'secondary', 'aria-busy': busy || undefined, onClick: busy ? undefined : save }, 'Save'))),
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''));
   }
 
@@ -4511,7 +4551,7 @@
     }
     function put(recordId, shelfId, exact) {
       var d = dataRef.current, sc = scope();
-      if (sc) {   // on a shelf's page: into one of its sub-shelves (at any depth, decision 0265), or (none) back among the shelf's loose records
+      if (sc) {   // on a shelf's page: into one of its sub-shelves (at any depth, decision 0267), or (none) back among the shelf's loose records
         if (shelfId ? already(d, recordId, shelfId, exact) : SH.nodeOf(d.store, d.placed, recordId) === sc.id) return;
         var inside = Object.assign({}, d.placed);
         inside[recordId] = SH.at(d.store, shelfId || sc.id);
@@ -4521,7 +4561,7 @@
       }
       if (shelfId ? already(d, recordId, shelfId, exact) : !SH.shelfOf(d.store, d.placed, recordId)) return;
       var placed = Object.assign({}, d.placed);
-      if (shelfId) placed[recordId] = SH.at(d.store, shelfId); else delete placed[recordId];   // a shelf or a sub-shelf at any depth (decision 0265)
+      if (shelfId) placed[recordId] = SH.at(d.store, shelfId); else delete placed[recordId];   // a shelf or a sub-shelf at any depth (decision 0267)
       set({ placed: placed }); setError(null);
       setTray(function (t) {
         var at = t.indexOf(recordId), next = t.slice();
@@ -4574,7 +4614,7 @@
       var el = document.elementFromPoint(x, y), t = el && el.closest ? el.closest('[data-drop]') : null;
       if (!t) return null;
       var kind = t.getAttribute('data-drop'), id = t.getAttribute('data-id');
-      // a record lands on a shelf, on a sub-shelf drawn in it or under it (decision 0265), or back on the crate
+      // a record lands on a shelf, on a sub-shelf drawn in it or under it (decision 0267), or back on the crate
       if (what.type === 'record') return kind === 'shelf' || kind === 'sub' ? { key: 'shelf:' + id, shelf: id, sub: kind === 'sub' } : kind === 'tray' ? { key: 'tray', tray: true } : null;
       var rowEl = kind === 'row' ? t : t.closest('[data-drop="row"]');
       if (!rowEl) return null;
@@ -4650,7 +4690,7 @@
             onClick: function () { setInto(''); setName(s.name); setOpen({ shelf: s.id }); } }, 'Edit')),
         recs.length ? h('div', { className: 'admin-shelves__records' }, recs.map(function (id) { return thumb(data.records[id]); }))
           : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'),
-        // on the default board its sub-shelves, at every depth, are places to drop a record (decision 0265)
+        // on the default board its sub-shelves, at every depth, are places to drop a record (decision 0267)
         !branched && subs ? h('ul', { className: 'admin-shelves__subs', 'aria-label': 'Sub-shelves of ' + s.name }, SH.below(data.store, s.id).map(function (k) {
           return h('li', { key: k.id, className: 'admin-shelves__sub', 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
             h('span', { className: 'body-small' }, SH.label(data.store, k.id).slice(SH.label(data.store, s.id).length + 3)),
@@ -5623,6 +5663,8 @@
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
     else if (hash === '#content') body = h(Content, { key: 'content-' + route.visit });
+    // TEMPORARY (decision 0265): MP3s → test listings, deleted by batch; goes with apps/admin/test-import.js
+    else if (hash === '#test-import' && window.HighmuzikTestImport) body = h(window.HighmuzikTestImport.Page, { key: 'test-import-' + route.visit });
     else if (/^#content\/[a-z_.]+$/.test(hash)) body = h(ContentEditor, { key: hash + route.visit, blockKey: hash.slice(9) });
     else if (/^#orders(\/(shipped|all))?$/.test(hash)) body = h(Orders, { key: hash + route.visit, tab: hash.split('/')[1] || 'toship' });
     else if (/^#offers(\/(accepted|all))?$/.test(hash)) body = h(Offers, { key: hash + route.visit, tab: hash.split('/')[1] || 'new' });
@@ -5683,6 +5725,8 @@
           h(Z.MenuGroup, null, h(Z.MenuItem, { label: 'Sign out', detail: props.email, onClick: signOut })))));
   }
 
+  // TEMPORARY (decision 0265): the helpers apps/admin/test-import.js uses; goes with it
+  window.HighmuzikAdmin = { sb: sb, invoke: invoke, toast: toast, uploadFile: uploadFile, upload: upload, uploadPhoto: uploadPhoto, useDiscogsSearch: useDiscogsSearch };
   window.ReactDOM.createRoot(document.getElementById('root')).render(h(App));
   // the toast region (decision 0049): its own root, rendered once and never again, so toast.js owns what goes in it
   window.ReactDOM.createRoot(document.getElementById('toasts')).render(h(Z.ToastRegion));
