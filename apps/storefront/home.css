@@ -67,7 +67,7 @@
 .shelves-tree__count { color: var(--text-moderate); }
 /* a shelf that is a tag (decision 0274) is on surface/support-2, in the tree and as the open chip (decision 0276);
    genres and containers keep the tags' surface/support-1 */
-.shelves-tree__link[data-kind="tag"], .shelves-active .plp-chip[data-kind="tag"] { background: var(--surface-support-2); }
+.shelves-active .plp-chip[data-kind="tag"] { background: var(--surface-support-2); }   /* the tree's tags: Tag kind=tag (0278) */
 .shelves-title { color: inherit; text-decoration: none; }
 .shelves-title:hover, .shelves-title:focus-visible { text-decoration: underline; }
 

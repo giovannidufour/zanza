@@ -357,4 +357,21 @@ on conflict (id) do update set title = excluded.title, audio_key = excluded.audi
 insert into public.samples (id, release_id, track_position, title, audio_key, duration_s, source, sort)
 values (md5('sample:tony-curtis-nitty-kutchie-i-don-t-know:B')::uuid, md5('release:tony-curtis-nitty-kutchie-i-don-t-know')::uuid, 'B', 'Side B', 'https://dl.dropboxusercontent.com/s/2o9zz5o71h8iep35s5n0m/Bd_25.mp3?rlkey=l54vsnaevo05mqgrevym0n86i&st=xtkppnqc&dl=0', null, 'jammersrecord', 1)
 on conflict (id) do update set title = excluded.title, audio_key = excluded.audio_key, duration_s = excluded.duration_s, source = excluded.source, sort = excluded.sort;
+
+-- trade-test-gregory-isaacs-why-did-you-leave
+insert into public.releases (id, discogs_release_id, discogs_master_id, label, cat_no, year, country, format, macro_genre, genres, tracklist)
+values (md5('release:trade-test-gregory-isaacs-why-did-you-leave')::uuid, null, null, 'GG''S', null, null, null, '7"', array['Reggae']::text[], array['90''s Dancehall', 'Lovers']::text[], '[]'::jsonb)
+on conflict (id) do update set label = excluded.label, cat_no = excluded.cat_no, year = excluded.year, country = excluded.country, format = excluded.format, macro_genre = excluded.macro_genre, genres = excluded.genres, tracklist = excluded.tracklist;
+insert into public.release_lines (id, release_id, position, artist, title)
+values (md5('line:trade-test-gregory-isaacs-why-did-you-leave:1')::uuid, md5('release:trade-test-gregory-isaacs-why-did-you-leave')::uuid, 1, 'GREGORY ISAACS', 'WHY DID YOU LEAVE')
+on conflict (id) do update set artist = excluded.artist, title = excluded.title;
+insert into public.listings (id, slug, release_id, section, status, price_cents, currency, condition_media, condition_sleeve, sleeve_type, notes, photo_keys, import_source, published_at)
+values (md5('listing:trade-test-gregory-isaacs-why-did-you-leave')::uuid, 'trade-test-gregory-isaacs-why-did-you-leave', md5('release:trade-test-gregory-isaacs-why-did-you-leave')::uuid, 'trade', 'available', null, 'EUR', 'VG+', null, 'original', 'Placeholder: two lines in your words. Where you found it, when you play it, what it would take to let it go.', array['https://img08.shop-pro.jp/PA01032/434/product/194311044.jpg?cmsp_timestamp=20261104141510']::text[], '{"legacy_id":"lst_0007-trade","shop":"jammersrecord.com","url":"https://jammersrecord.com/?pid=194311044","price_jpy":990,"note":"test content: images and samples hotlinked from the source shop"}'::jsonb, now())
+on conflict (id) do update set section = excluded.section, status = excluded.status, price_cents = excluded.price_cents, currency = excluded.currency, condition_media = excluded.condition_media, condition_sleeve = excluded.condition_sleeve, sleeve_type = excluded.sleeve_type, notes = excluded.notes, photo_keys = excluded.photo_keys, import_source = excluded.import_source;
+insert into public.samples (id, release_id, track_position, title, audio_key, duration_s, source, sort)
+values (md5('sample:trade-test-gregory-isaacs-why-did-you-leave:A')::uuid, md5('release:trade-test-gregory-isaacs-why-did-you-leave')::uuid, 'A', 'Side A', 'https://dl.dropboxusercontent.com/s/atxq94lrw2n8utl4qrid1/GR_28.mp3?rlkey=bpd67hdjebf9fmj5wj25exlwx&st=9gshib26&dl=0', null, 'jammersrecord', 0)
+on conflict (id) do update set title = excluded.title, audio_key = excluded.audio_key, duration_s = excluded.duration_s, source = excluded.source, sort = excluded.sort;
+insert into public.samples (id, release_id, track_position, title, audio_key, duration_s, source, sort)
+values (md5('sample:trade-test-gregory-isaacs-why-did-you-leave:B')::uuid, md5('release:trade-test-gregory-isaacs-why-did-you-leave')::uuid, 'B', 'Side B', 'https://dl.dropboxusercontent.com/s/jae2vlsddvrulf18qh2h2/D_29.mp3?rlkey=1tg2xm19j9lj9i0xm541z1y7p&st=861mvzvn&dl=0', null, 'jammersrecord', 1)
+on conflict (id) do update set title = excluded.title, audio_key = excluded.audio_key, duration_s = excluded.duration_s, source = excluded.source, sort = excluded.sort;
 commit;

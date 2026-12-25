@@ -298,3 +298,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0275](0275-settings-shelves-view.md) | TEMPORARY: Settings → Shelves in the shop, a select (None + the views of Which shelf) that chooses the view the shop shows, applied at once | 2026-12-25 |
 | [0276](0276-shelves-preview-tag-colour.md) | TEMPORARY: in the shop's shelves preview a tag shelf is on surface/support-2 (tree entry and open chip) | 2026-12-25 |
 | [0277](0277-shelves-preview-mobile-row.md) | TEMPORARY: on mobile the shelves preview has no tree on the page; one level of it is a row of tags that scrolls sideways (first level, then the open shelf's sub-shelves); the open shelf's title is hidden | 2026-12-25 |
+| [0278](0278-tag-kind-colour.md) | `Tag` kind: a genre is on surface/support-1, one of the shop's tags on surface/support-2, everywhere a record's genres and tags show (cards, PDP, home links, shelves) | 2026-12-25 |

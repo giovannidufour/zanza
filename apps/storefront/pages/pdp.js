@@ -53,7 +53,7 @@ function Pdp({ product, related = [], site, url }) {
         // best offer (Figma page Offers, decision 0158): no price slot, the "Make an offer" CTA says it
         price: priceText(listing),
         releaseInfo: releaseInfoLinked(release, url),
-        tags: tagsOf(release).length ? h(Z.TagGroup, null, tagLinksOf(release, url).map((t) => h(Z.Tag, { key: t.label, size: 'large', href: t.href }, t.label))) : null,
+        tags: tagsOf(release).length ? h(Z.TagGroup, null, tagLinksOf(release, url).map((t) => h(Z.Tag, { key: t.label, size: 'large', href: t.href, kind: t.kind }, t.label))) : null,
         description: trade ? null : copy.notes,
         ...gradingProps(copy),
         // each PlayerButton carries what the site player needs (scripts/site.js): the product's samples are its queue

@@ -426,6 +426,8 @@ a.hm-header__home:focus-visible { outline: auto; }   /* browser ring: no focus t
   color: var(--text-strong);
   white-space: nowrap;
 }
+/* kind=tag (decision 0278): the shop's own tags, apart from the genres */
+.hm-tag[data-kind="tag"] { background: var(--surface-support-2); }
 a.hm-tag { text-decoration: none; }   /* a tag with href: same look, no interaction states yet (open.md) */
 /* type: the label carries body-extra-small (extra-small, small) | body-small (medium) | body-medium (large) */
 .hm-tag[data-size="extra-small"] { padding: 2px 4px; }

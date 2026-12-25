@@ -31,7 +31,7 @@ The blocks of the home page, Home v2 (decision 0120, replaces 0085). Figma: page
 
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
-| `genres` * | `{ label: ReactNode; href: string }[]` |  | The genres, in order. |
+| `genres` * | `{ label: ReactNode; href: string; kind?: "genre" \| "tag" }[]` |  | The genres, in order. |
 | `layout` | `'row' \| 'column' \| 'responsive'` | `responsive` | Figma `layout`: row = wrapping, column = one per line; responsive = column on desktop, row on mobile. |
 | `allHref` | `string` |  | "All" (Button secondary extra-small, own line): the link to every record (the shop: /sale/). Omit → no All. |
 | `allLabel` | `ReactNode` | `All` |  |

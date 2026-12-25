@@ -140,8 +140,10 @@ export interface ActiveFilterProps extends HTMLAttributes<HTMLDivElement> {
 }
 export declare function ActiveFilter(props: ActiveFilterProps): JSX.Element;
 
-/** Mirrors the Figma component `tag item`: a static label chip on surface-support-1. */
+/** Mirrors the Figma component `tag item`: a static label chip, on surface-support-1 (kind genre) or surface-support-2 (kind tag). */
 export interface TagProps extends HTMLAttributes<HTMLElement> {
+  /** Figma: `kind`. genre = a genre (surface-support-1), tag = one of the shop's own tags (surface-support-2, decision 0278). @default "genre" */
+  kind?: "genre" | "tag";
   /** Renders the tag as a link (<a>). Same look; hover/focus states are not designed yet. */
   href?: string;
   /** Figma: `size`. extra-small = 18px, small = 22px, medium = 24px, large = 28px. @default "small" */
@@ -291,7 +293,7 @@ export interface ProductCardProps extends HTMLAttributes<HTMLElement> {
   /** Figma `conditions` (boolean + text): the conditions comment on its own line below the cover grade, already formatted ("(Light marks)").
    *  Same type and gap as the grade lines. Omit when there is no comment, or when it already follows the record grade (no cover line). */
   conditions?: ReactNode;
-  /** Tag labels, or `{ label, href }` for a tag that links somewhere. Rendered as a TagGroup: size large on desktop, small on mobile. */
+  /** Tag labels, or `{ label, href, kind }` for a tag that links somewhere (kind tag = surface-support-2). Rendered as a TagGroup: size large on desktop, small on mobile. */
   tags?: Array<string | { label: string; href?: string }>;
   /** <PlayerButton>s, in a row (gap 8). */
   samples?: ReactNode;
@@ -1561,7 +1563,7 @@ export declare function SectionHead(props: SectionHeadProps): JSX.Element;
 /** Figma `genre links` (page Home, layout row | column): the catalogue's genres as Tag links (size large) + "All". A <nav> named "Genres". */
 export interface GenreLinksProps extends HTMLAttributes<HTMLElement> {
   /** The genres, in order. */
-  genres: { label: ReactNode; href: string }[];
+  genres: { label: ReactNode; href: string; kind?: "genre" | "tag" }[];
   /** Figma `layout`: row = wrapping, column = one per line; responsive = column on desktop, row on mobile. @default "responsive" */
   layout?: 'row' | 'column' | 'responsive';
   /** "All" (Button secondary extra-small, own line): the link to every record (the shop: /sale/). Omit → no All. */

@@ -51,7 +51,7 @@ function Tree({ view, products, url, current }) {
     if (!list.length) return null;
     return h('ul', { className: 'shelves-tree__list' }, list.map((s) =>
       h('li', { key: s.id },
-        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', 'data-kind': SH.kindOf(s), 'aria-current': s.id === current ? 'page' : undefined },
+        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', kind: SH.kindOf(s) === 'tag' ? 'tag' : undefined, 'aria-current': s.id === current ? 'page' : undefined },
           s.name, ' ', h('span', { className: 'shelves-tree__count' }, recordsIn(view, products, s.id).length)),
         branch(s.id))));
   };
@@ -69,7 +69,7 @@ function Row({ view, products, url, open }) {
   return h('nav', { className: 'shelves-row', 'aria-label': open && below.length ? `Inside ${open.name}` : 'Shelves', 'data-shelves-row': '' },
     h('ul', { className: 'shelves-row__list' }, list.map((s) =>
       h('li', { key: s.id },
-        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', 'data-kind': SH.kindOf(s), 'aria-current': open && s.id === open.id ? 'page' : undefined },
+        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', kind: SH.kindOf(s) === 'tag' ? 'tag' : undefined, 'aria-current': open && s.id === open.id ? 'page' : undefined },
           s.name, ' ', h('span', { className: 'shelves-tree__count' }, recordsIn(view, products, s.id).length))))));
 }
 

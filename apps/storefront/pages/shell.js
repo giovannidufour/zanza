@@ -359,7 +359,7 @@ function tagLinksOf(release, url) {
   [['genre', release.genres || []], ['tag', release.tags || []]].forEach(([key, names]) => names.forEach((name) => {
     if (seen.has(name)) return;
     seen.add(name);
-    out.push({ label: name, href: plpHref(url, key, name) });
+    out.push({ label: name, href: plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
   }));
   return out;
 }
