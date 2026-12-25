@@ -5609,6 +5609,8 @@
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
     else if (hash === '#content') body = h(Content, { key: 'content-' + route.visit });
+    // TEMPORARY (decision 0265): MP3s → test listings, deleted by batch; goes with apps/admin/test-import.js
+    else if (hash === '#test-import' && window.HighmuzikTestImport) body = h(window.HighmuzikTestImport.Page, { key: 'test-import-' + route.visit });
     else if (/^#content\/[a-z_.]+$/.test(hash)) body = h(ContentEditor, { key: hash + route.visit, blockKey: hash.slice(9) });
     else if (/^#orders(\/(shipped|all))?$/.test(hash)) body = h(Orders, { key: hash + route.visit, tab: hash.split('/')[1] || 'toship' });
     else if (/^#offers(\/(accepted|all))?$/.test(hash)) body = h(Offers, { key: hash + route.visit, tab: hash.split('/')[1] || 'new' });
@@ -5669,6 +5671,8 @@
           h(Z.MenuGroup, null, h(Z.MenuItem, { label: 'Sign out', detail: props.email, onClick: signOut })))));
   }
 
+  // TEMPORARY (decision 0265): the helpers apps/admin/test-import.js uses; goes with it
+  window.HighmuzikAdmin = { sb: sb, invoke: invoke, toast: toast, uploadFile: uploadFile, uploadPhoto: uploadPhoto };
   window.ReactDOM.createRoot(document.getElementById('root')).render(h(App));
   // the toast region (decision 0049): its own root, rendered once and never again, so toast.js owns what goes in it
   window.ReactDOM.createRoot(document.getElementById('toasts')).render(h(Z.ToastRegion));
