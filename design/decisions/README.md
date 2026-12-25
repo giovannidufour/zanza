@@ -289,3 +289,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0266](0266-home-links-picked.md) | Home side column: Gio picks genres and tags in admin → Collections (site_texts `home.links`, ids, chip order); none = automatic genres A–Z | accepted |
 | [0267](0267-play-drop-on-sub-shelf.md) | Play → Which shelf: a record drops straight onto a sub-shelf; the default board lists a shelf's sub-shelves as drop rows, every branch of the tree takes a record | accepted |
 | [0268](0268-play-shelf-name-opens.md) | Play → Which shelf: the name of a shelf, sub-shelf, tree branch or sub-shelf row is a link to its page; a drag from the name still moves the shelf | accepted |
+| [0269](0269-shelves-shop-preview.md) | TEMPORARY: /shelves/ in the shop shows one view of Which shelf as categories (tree in the side column, a page per shelf with the open one as a removable chip); the admin keeps it updated by itself | accepted, temporary |

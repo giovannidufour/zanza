@@ -81,6 +81,7 @@ const Legal = require('./pages/legal.js');
 const ContactPage = require('./pages/contact.js');
 const Newsletter = require('./pages/newsletter.js');
 const Home = require('./pages/home.js');
+const Shelves = require('./pages/shelves.js');   // TEMPORARY (decision 0269)
 const Account = require('./pages/account.js');
 const Z = require(path.join(UI, 'components.js'));
 
@@ -381,6 +382,20 @@ for (const { c, products: inIt } of collectionPages) {
   write(`collections/${c.slug}/index.html`, page({ template: 'collection', title: c.name, body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: inIt, allProducts: products, site, url, collection: c })) }));
 }
 const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.name, href: url(`/collections/${c.slug}/`) }));
+
+// TEMPORARY (decision 0269): /shelves/ and a page per shelf, from the view Gio sent from admin → Play → Which shelf
+// (site_texts `preview.shelves`). Nothing sent: no page. Every public record, sold last.
+// The local JSON build reads the example in content/shelves-preview.json, where a record is named by its listing slug.
+const shelfRow = source === 'supabase' ? textRows.find(r => r.key === Shelves.KEY)
+  : { value: JSON.parse(fs.readFileSync(path.join(APP, 'content/shelves-preview.json'), 'utf8')) };
+const shelfView = Shelves.read(shelfRow && shelfRow.value);
+if (shelfView) {
+  const shown = Plp.soldLast(products.filter(p => !p.listing.bargain));
+  const shelfPage = (id) => page({ template: 'shelves_preview', title: Shelves.title(shelfView, id), body: renderToStaticMarkup(React.createElement(Shelves.Shelves, { view: shelfView, products: shown, site, url, current: id })) });
+  write('shelves/index.html', shelfPage(null));
+  shelfView.store.list.forEach(s => write(`shelves/${s.id}/index.html`, shelfPage(s.id)));
+  console.log(`shelves preview: "${shelfView.name}", ${shelfView.store.list.length} shelves`);
+}
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)

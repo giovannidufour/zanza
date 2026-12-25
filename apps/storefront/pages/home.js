@@ -122,4 +122,4 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
         !newIn.length ? h('p', { className: 'body-medium home-empty' }, 'No records right now.') : null)));
 }
 
-module.exports = { Home, genresOf, title: 'Reggae and dancehall records', SHELF_COUNT, RECENT_COUNT };
+module.exports = { Home, TileFor, genresOf, title: 'Reggae and dancehall records', SHELF_COUNT, RECENT_COUNT };

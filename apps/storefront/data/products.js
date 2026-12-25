@@ -92,6 +92,7 @@ function toProduct(row, mediaUrl, artists = [], families = {}) {
       bargain: !!row.bargain   // Bargain crate (migration 0046, decision 0201): /bargain-crate/, hidden elsewhere until ticked
     },
     release: {
+      id: r.id,   // the release itself: what admin → Play places on a shelf (pages/shelves.js)
       discogs_release_id: r.discogs_release_id,
       discogs_master_id: r.discogs_master_id,
       name: nameOf(lines, row.custom_title),
