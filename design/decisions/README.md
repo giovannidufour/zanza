@@ -285,3 +285,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0262](0262-play-shelves-any-depth.md) | Play → Which shelf: sub-shelves at any depth, every shelf opens; replaces the one-level limit of 0258 and the merge of sub-shelves in 0259 | accepted |
 | [0263](0263-play-shelf-rows.md) | Play → Which shelf: rows without a limit (always one empty row at the end), Up / Down move a whole row; replaces the three rows of 0256 | accepted |
 | [0264](0264-drawer-docked.md) | Drawer `docked`: beside the page, not over it (no backdrop, page pushed, player never covered); desktop only; used for the record in Play → Which shelf | accepted |
+| [0265](0265-test-import.md) | Test import (temporary): ripped MP3s → published test listings with made-up price and grading, LP files grouped and matched to tracks, deleted by batch (`import_source`) after a CSV of their categories | accepted |
