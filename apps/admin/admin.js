@@ -5672,7 +5672,7 @@
   }
 
   // TEMPORARY (decision 0265): the helpers apps/admin/test-import.js uses; goes with it
-  window.HighmuzikAdmin = { sb: sb, invoke: invoke, toast: toast, uploadFile: uploadFile, uploadPhoto: uploadPhoto, useDiscogsSearch: useDiscogsSearch };
+  window.HighmuzikAdmin = { sb: sb, invoke: invoke, toast: toast, uploadFile: uploadFile, upload: upload, uploadPhoto: uploadPhoto, useDiscogsSearch: useDiscogsSearch };
   window.ReactDOM.createRoot(document.getElementById('root')).render(h(App));
   // the toast region (decision 0049): its own root, rendered once and never again, so toast.js owns what goes in it
   window.ReactDOM.createRoot(document.getElementById('toasts')).render(h(Z.ToastRegion));

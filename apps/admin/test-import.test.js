@@ -99,3 +99,14 @@ assert.ok(/2 of 2 titles/.test(other.reasons[0]));
 assert.ok(T.preScore({ title: 'The Abyssinians – Satta Massagana', meta: '' }, { artist: 'The Abyssinians', title: 'Satta Massagana' }, lp) >
           T.preScore({ title: 'Burning Spear – Marcus', meta: '' }, { artist: 'The Abyssinians', title: 'Satta Massagana' }, lp));
 console.log('test-import: verify good');
+
+// the Scanner's own tags: album artist "Gio", album = label + format
+const rip = T.describe('Johnny Osbourne - Truths [STUDIO ONE 7"].mp3', { title: 'Truths', artist: 'Johnny Osbourne', albumArtist: 'Gio', album: 'Studio One 7"' });
+assert.strictEqual(rip.album, '');
+assert.strictEqual(rip.albumArtist, '');
+assert.strictEqual(rip.label, 'Studio One');
+assert.strictEqual(rip.format, '7"');
+const rip2 = T.describe('x.mp3', { title: 'Other', artist: 'Someone', albumArtist: 'Gio', album: 'Studio One 7"' });
+assert.strictEqual(T.groupFiles([rip, rip2]).length, 2);   // same label is not the same record
+assert.deepStrictEqual(T.queryOf([rip]), { artist: 'Johnny Osbourne', title: 'Truths', label: 'Studio One', catno: '' });
+console.log('test-import: rips good');

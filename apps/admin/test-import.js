@@ -134,8 +134,20 @@
   }
 
   // ── one file = tags + name ──────────────────────────────────────────────────
+  // the Scanner's own tags (Rips and Shop exports, apps/scanner Archive.swift): album artist "Gio" and album = label + format
+  // (`Blue Trac 7"`). Neither says anything about the record: the album is its label, the album artist is nobody.
+  var OWN_ALBUM_ARTIST = /^gio$/i, FORMAT_END = /\s*(7"|10"|12"|LP)\s*$/i;
   function describe(name, tags, folder) {
     var fn = parseFileName(name);
+    tags = Object.assign({}, tags);
+    var own = OWN_ALBUM_ARTIST.test(String(tags.albumArtist || '').trim());
+    if (own) tags.albumArtist = '';
+    var fmt = own && String(tags.album || '').match(FORMAT_END);
+    if (fmt) {
+      if (!tags.label) tags.label = tags.album.slice(0, fmt.index).trim();
+      if (!fn.format) fn.format = fmt[1].toUpperCase();
+      tags.album = '';
+    }
     var trackNo = parseInt(String(tags.track || '').split('/')[0], 10);
     return {
       name: name, folder: folder || '',
@@ -480,8 +492,9 @@
     }
 
     // ── import ──
-    async function importAll() {
-      var todo = groups.filter(function (g) { return g.confirmed && g.choice !== 'skip'; });
+    // only: the ids of the records to import again (Retry the failed ones); the matches stay as they are
+    async function importAll(only) {
+      var todo = groups.filter(function (g) { return g.confirmed && g.choice !== 'skip' && (!only || only.indexOf(g.id) >= 0); });
       var rows = todo.map(function (g) { return { id: g.id, name: recordName(g, files), state: 'waiting', note: '' }; });
       setLog(rows);
       function note(i, state, text) { rows = rows.map(function (r, j) { return j === i ? Object.assign({}, r, { state: state, note: text || '' }) : r; }); setLog(rows); }
@@ -527,7 +540,10 @@
       var samples = [];
       for (var i = 0; i < fl.length; i++) {
         say('sample ' + (i + 1) + ' of ' + fl.length + '…');
-        var key = await A.uploadFile('sample', fl[i].file);
+        var key;
+        // as it is, not converted to 128 kbps nor levelled (Gio 2026-12-25: test records, the original MP3 is fine)
+        try { key = await A.upload('sample', fl[i].file.type === 'audio/mpeg' ? fl[i].file : new Blob([fl[i].file], { type: 'audio/mpeg' })); }
+        catch (e) { throw new Error('sample ' + fl[i].file.name + ' (' + (fl[i].file.size / 1048576).toFixed(1) + ' MB): ' + e.message); }
         samples.push({ id: 's' + (++seq), key: key, line: at[i] === null ? null : at[i] + 1, title: at[i] === null ? infos[i].title : '' });
       }
       // in track order: the shop's player follows it
@@ -536,7 +552,8 @@
       if (pic) {
         say('photo…');
         var photo = new File([pic.data], 'cover.' + (pic.mime === 'image/png' ? 'png' : 'jpg'), { type: pic.mime });
-        f.images = [{ id: 'i1', key: await A.uploadPhoto(photo) }];
+        try { f.images = [{ id: 'i1', key: await A.uploadPhoto(photo) }]; }
+        catch (e) { throw new Error('cover photo: ' + e.message); }
       }
       say('saving…');
       var payload = LD.payloadOf(f, 'available');
@@ -662,14 +679,18 @@
       h('h2', { className: 'label-large' }, pending ? 'Analysing… ' + plural(confirmedCount, 'record') + ' ready so far' : 'Ready: ' + plural(confirmedCount, 'record')),
       h('div', { className: 'admin-content__form' },
         h(Z.Input, { label: 'Batch', value: batch, onChange: function (e) { setBatch(e.target.value); } })),
-      h('div', null, h(Z.Button, { hierarchy: 'primary', disabled: !!pending || !confirmedCount || !batch.trim(), onClick: importAll }, 'Import ' + plural(confirmedCount, 'record')))) : null;
+      h('div', null, h(Z.Button, { hierarchy: 'primary', disabled: !!pending || !confirmedCount || !batch.trim(), onClick: function () { importAll(); } }, 'Import ' + plural(confirmedCount, 'record')))) : null;
     var logBox = log ? h('section', { className: 'admin-dashboard__section' },
       h('h2', { className: 'label-large' }, 'Import into ' + batch),
       h('ol', { className: 'body-medium' }, log.map(function (r) {
         return h('li', { key: r.id }, r.name + ': ', h('span', { className: r.state === 'failed' ? 'admin-status--error' : undefined }, r.state === 'waiting' ? 'waiting' : r.note));
       })),
       log.every(function (r) { return r.state !== 'waiting' && r.state !== 'working'; })
-        ? h('div', null, h(Z.Button, { hierarchy: 'secondary', onClick: function () { setLog(null); setGroups([]); setFiles({}); } }, 'Import more')) : null) : null;
+        ? h('div', { className: 'admin-bulk__actions' },
+            log.some(function (r) { return r.state === 'failed'; })
+              ? h(Z.Button, { hierarchy: 'primary', onClick: function () { importAll(log.filter(function (r) { return r.state === 'failed'; }).map(function (r) { return r.id; })); } },
+                  'Retry ' + plural(log.filter(function (r) { return r.state === 'failed'; }).length, 'failed record')) : null,
+            h(Z.Button, { hierarchy: 'secondary', onClick: function () { setLog(null); setGroups([]); setFiles({}); } }, 'Import more')) : null) : null;
     var batchBox = h('section', { className: 'admin-dashboard__section' },
       h('h2', { className: 'label-large' }, 'Batches'),
       batches === null ? h('p', { className: 'body-medium' }, 'Loading…')
