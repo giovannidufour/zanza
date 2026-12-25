@@ -268,13 +268,31 @@ function SiteMenu({ site, url, current }) {
   const item = (key, label, href, detail) => h(Z.MenuItem, { key, label, href: url(href), detail, current: key === current });
   const legal = LEGAL_LINKS
     .map(([text, href]) => h('a', { key: href, href: url(href) }, text));
+  // TEMPORARY with 0269 (decision 0271): the shelves as nested levels of the menu. "Browse shelves" opens the first
+  // level; a shelf with sub-shelves opens its own level, one without is a link to its page; every level starts with
+  // "View all". One layer shows at a time (scripts/site.js → initMenu), all of them are in the page.
+  const tree = site.shelvesMenu || [];
+  const levels = [];
+  const addLevel = (id, title, href, count, list, parent) => {
+    levels.push(h(Z.MenuLayer, { key: id, title, closeLabel: 'Close menu', back: true, backLabel: parent === 'main' ? 'Back to the menu' : 'Back',
+      hidden: true, 'data-menu-level': id, 'data-menu-parent': parent },
+      h(Z.MenuGroup, null,
+        h(Z.MenuItem, { label: 'View all', href: url(href), detail: String(count) }),
+        list.map((s) => s.children.length
+          ? h(Z.FilterFacet, { key: s.id, className: 'site-menu__branch', label: s.name, value: String(s.count), 'data-menu-open-level': s.id })
+          : h(Z.MenuItem, { key: s.id, label: s.name, href: url(`/shelves/${s.id}/`), detail: String(s.count) })))));
+    list.forEach((s) => { if (s.children.length) addLevel(s.id, s.name, `/shelves/${s.id}/`, s.count, s.children, id); });
+  };
+  if (tree.length) addLevel('shelves', 'Shelves', '/shelves/', tree.reduce((n, s) => n + s.count, 0), tree, 'main');
   return h('dialog', { id: 'site-menu', className: 'site-menu', 'aria-label': 'Menu', tabIndex: -1, 'data-site-menu': '' },
-    h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', legal },
+    levels,
+    h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', legal, 'data-menu-level': 'main' },
       // Figma `menu layer`: the search field on top of the body (Gio 2026-11-12: mobile search in the menu, not the header)
       h(SearchForm, { url, id: 'site-search-menu', className: 'site-menu__search' }),
       h(Z.MenuGroup, null, item('sale', 'For sale', '/sale/'), trade ? item('trade', 'For trade', '/trade/') : null,
         item('bargain', 'Bargain crate', '/bargain-crate/'),
         site.shelvesPreview ? item('shelves', 'Shelves', '/shelves/') : null,   // TEMPORARY (decision 0269)
+        tree.length ? h(Z.FilterFacet, { key: 'browse', className: 'site-menu__branch', label: 'Browse shelves', 'data-menu-open-level': 'shelves' }) : null,
         wantlistOn(site) ? item('wantlist', 'Check your wantlist', '/wantlist/') : null),
       // the detail becomes the signed-in email (scripts/account.js, [data-account-email]); decision 0101
       h(Z.MenuGroup, null, item('account', 'Account', '/account/', h('span', { 'data-account-email': '' }, 'Sign in to see your orders'))),

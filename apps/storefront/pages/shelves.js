@@ -37,6 +37,13 @@ function recordsIn(view, products, id) {
   return products.filter((p) => inside.has(p.release.id || p.listing.slug));   // local JSON build: no release id, the example names listing slugs
 }
 
+// the tree as plain data for the mobile menu (SiteMenu in shell.js, decision 0271): [{ id, name, count, children }]
+function menuTree(view, products) {
+  const branch = (parent) => level(view.store, parent).map((s) =>
+    ({ id: s.id, name: s.name, count: recordsIn(view, products, s.id).length, children: branch(s.id) }));
+  return branch(null);
+}
+
 // the tree: every shelf a link (name + how many records the shop has under it), its sub-shelves indented under it
 function Tree({ view, products, url, current }) {
   const branch = (parent) => {
@@ -91,4 +98,4 @@ function Shelves({ view, products, site, url, current, collections = [] }) {
           : level(view.store, null).map((s) => h(Records, { key: s.id, id: `shelf-${s.id}`, title: s.name, href: hrefOf(url, s.id), items: recordsIn(view, products, s.id), url })))));
 }
 
-module.exports = { Shelves, read, KEY, ROOT, title: (view, id) => (id ? SH.label(view.store, id) : 'Shelves') };
+module.exports = { Shelves, menuTree, read, KEY, ROOT, title: (view, id) => (id ? SH.label(view.store, id) : 'Shelves') };

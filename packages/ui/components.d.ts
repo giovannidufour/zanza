@@ -925,6 +925,12 @@ export interface MenuLayerProps extends HTMLAttributes<HTMLDivElement> {
   closeLabel?: string;
   /** Click on the close button (the storefront closes the dialog in scripts/site.js instead). */
   onClose?: () => void;
+  /** A nested level: a back button before the title (decision 0271). Figma: `back`. @default false */
+  back?: boolean;
+  /** Accessible name of the back button. @default "Back" */
+  backLabel?: string;
+  /** Click on the back button (the storefront handles it in scripts/site.js instead). */
+  onBack?: () => void;
 }
 export declare function MenuLayer(props: MenuLayerProps): JSX.Element;
 

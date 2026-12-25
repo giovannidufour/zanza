@@ -259,6 +259,7 @@ const shelfRow = source === 'supabase' ? textRows.find(r => r.key === Shelves.KE
   : { value: JSON.parse(fs.readFileSync(path.join(APP, 'content/shelves-preview.json'), 'utf8')) };
 const shelfView = Shelves.read(shelfRow && shelfRow.value);
 site.shelvesPreview = !!shelfView;
+site.shelvesMenu = shelfView ? Shelves.menuTree(shelfView, products.filter(p => !p.listing.bargain)) : null;   // the mobile menu's nested levels (decision 0271)
 console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'automatic'}`);
 
 // only now that the data is here: a failed fetch must not leave an empty dist/

@@ -14,6 +14,9 @@ The mobile menu, opened by the header hamburger ([0060](../../../../design/decis
 | `legalLabel` | `string` | `Legal` | Accessible name of the legal links group. |
 | `closeLabel` | `string` |  | Accessible name of the close button. @default "Close menu" |
 | `onClose` | `() => void` |  | Click on the close button (the storefront closes the dialog in scripts/site.js instead). |
+| `back` | `boolean` | `false` | A nested level: a back button before the title (decision 0271). Figma: `back`. |
+| `backLabel` | `string` | `Back` | Accessible name of the back button. |
+| `onBack` | `() => void` |  | Click on the back button (the storefront handles it in scripts/site.js instead). |
 
 `*` required.
 <!-- /api -->

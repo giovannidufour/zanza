@@ -95,6 +95,9 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, main[tabindex="-1"]:focus, dia
 }
 .site-menu:not([open]) { display: none; }
 .site-menu::backdrop { background: var(--surface-accent); }
+/* nested levels of the menu (decision 0271): one layer at a time; a row that opens a level is the filters' facet row */
+.site-menu .hm-menu-layer[hidden] { display: none; }
+.site-menu__branch { width: 100%; padding-left: var(--small); padding-right: var(--small); }   /* the menu rows' side padding, so names line up */
 
 /* "(Reserved) Notify me" (decision 0065): on mobile only "Reserved" + the envelope (Gio 2026-11-12) */
 @media (--mobile) { .site-reserved__bracket, .site-reserved__action { display: none; } }
