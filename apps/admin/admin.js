@@ -4434,7 +4434,7 @@
 
     function set(patch) { var next = Object.assign({}, dataRef.current, patch); dataRef.current = next; setData(next); }
     // the shelf whose page this is (null on the board, or when the id names no shelf)
-    function scope() { var d = dataRef.current, s = parent && d ? SH.find(d.store, parent) : null; return s && !s.parent ? s : null; }
+    function scope() { var d = dataRef.current; return (parent && d && SH.find(d.store, parent)) || null; }   // a shelf at any depth (decision 0262)
     function load(keepTray) {
       loadPlay().then(function (res) {
         var bad = res[0].error || res[1].error;
@@ -4505,9 +4505,9 @@
     function put(recordId, shelfId) {
       var d = dataRef.current, sc = scope();
       if (sc) {   // on a shelf's page: into one of its sub-shelves, or (none) back among the shelf's loose records
-        if (SH.subOf(d.store, d.placed, recordId) === (shelfId || null)) return;
+        if (SH.within(d.store, d.placed, sc.id, recordId) === (shelfId || null)) return;
         var inside = Object.assign({}, d.placed);
-        inside[recordId] = shelfId ? { shelf: sc.id, sub: shelfId } : { shelf: sc.id };
+        inside[recordId] = SH.at(d.store, shelfId || sc.id);
         set({ placed: inside }); setError(null);
         persist(d.store, inside, [recordId]);
         return;
@@ -4533,9 +4533,9 @@
     function removeShelf(id) {
       var d = dataRef.current, shelf = SH.find(d.store, id), sub = !!shelf.parent;
       // a sub-shelf gives its records back to its shelf; a shelf gives them back to the crate and takes its sub-shelves with it
-      var ids = sub ? SH.inSub(d.store, d.placed, id, d.ids) : SH.on(d.store, d.placed, id, d.ids);
+      var ids = SH.on(d.store, d.placed, id, d.ids);
       var before = { store: d.store, placed: d.placed }, placed = Object.assign({}, d.placed);
-      ids.forEach(function (x) { if (sub) placed[x] = { shelf: shelf.parent }; else delete placed[x]; });
+      ids.forEach(function (x) { if (sub) placed[x] = SH.at(d.store, shelf.parent); else delete placed[x]; });
       var next = SH.remove(d.store, id);
       setOpen(null); set({ store: next, placed: placed });
       persist(next, placed, sub ? ids : [], sub ? [] : ids).then(function (bad) {
@@ -4547,15 +4547,15 @@
     }
     // a whole shelf into another (decision 0259): it becomes a sub-shelf there, or its records are poured in and it goes
     function moveShelf(id, kind, to) {
-      var d = dataRef.current, shelf = SH.find(d.store, id), target = SH.find(d.store, to);
+      var d = dataRef.current, shelf = SH.find(d.store, id);
       var res = kind === 'nest' ? SH.nest(d.store, d.placed, id, to, d.ids) : SH.pour(d.store, d.placed, id, to, d.ids);
       if (!res) return;
       var ids = Object.keys(res.changed), before = { store: d.store, placed: d.placed }, placed = Object.assign({}, d.placed, res.changed);
-      var where = (target.parent ? SH.find(d.store, target.parent).name + ' › ' : '') + target.name;
+      var where = to ? SH.label(d.store, to) : '';
       setOpen(null); setInto(''); set({ store: res.store, placed: placed });
       persist(res.store, placed, ids).then(function (bad) {
         if (bad) return;
-        toast(kind === 'nest' ? '“' + shelf.name + '” is now a sub-shelf of “' + where + '”.' : plural(ids.length, 'record') + ' of “' + shelf.name + '” moved to “' + where + '”.', function () {
+        toast(kind === 'nest' ? (to ? '“' + shelf.name + '” is now a sub-shelf of “' + where + '”.' : '“' + shelf.name + '” is now a shelf on the board.') : plural(ids.length, 'record') + ' of “' + shelf.name + '” moved to “' + where + '”.', function () {
           set(before); persist(before.store, before.placed, ids);
         });
       });
@@ -4618,7 +4618,7 @@
     var looseIds = sc ? SH.looseIn(data.store, data.placed, sc.id, data.ids) : SH.loose(data.store, data.placed, data.ids);
     // the board draws seven at random from the crate; a shelf's page shows all its records that are in no sub-shelf
     var onTray = sc ? looseIds : tray.filter(function (id) { return data.records[id] && !SH.shelfOf(data.store, data.placed, id); });
-    function recordsOf(s) { return s.parent ? SH.inSub(data.store, data.placed, s.id, data.ids) : SH.on(data.store, data.placed, s.id, data.ids); }
+    function recordsOf(s) { return SH.on(data.store, data.placed, s.id, data.ids); }
     function photo(r, size) { return r.photos[0] ? IMG.smallest(r.photos[0], size) : null; }
     function thumb(r) {
       return h('button', { key: r.id, type: 'button', className: 'admin-shelves__thumb', title: r.name, 'aria-label': r.name,
@@ -4629,7 +4629,7 @@
         h(Z.Thumbnail, { src: photo(r, 200) || undefined }));
     }
     function shelfBox(s) {
-      var kids = sc ? [] : SH.children(data.store, s.id), subs = kids.length, branched = tree && subs > 0;
+      var kids = SH.children(data.store, s.id), subs = kids.length, branched = tree && subs > 0;
       // as a tree (decision 0261) the shelf keeps the records that are in no sub-shelf, and its sub-shelves hang under it
       var all = recordsOf(s), recs = branched ? SH.looseIn(data.store, data.placed, s.id, data.ids) : all;
       var box = h('section', { key: s.id, className: 'admin-shelves__shelf', 'aria-label': s.name, 'data-drop': 'shelf', 'data-id': s.id,
@@ -4637,20 +4637,24 @@
         h('div', { className: 'admin-shelves__head', onPointerDown: function (e) { startDrag(e, { type: 'shelf', id: s.id, label: s.name }); } },
           h('h2', { className: 'label-small' }, s.name),
           h('span', { className: 'body-small admin-play__moderate' }, all.length + (subs ? ' · ' + plural(subs, 'sub-shelf', 'sub-shelves') : '')),
-          sc ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/shelf/' + s.id, 'aria-label': 'Open shelf ' + s.name, onPointerDown: hold }, 'Open'),
+          h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/shelf/' + s.id, 'aria-label': 'Open ' + word + ' ' + s.name, onPointerDown: hold }, 'Open'),
           h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-label': 'Edit ' + word + ' ' + s.name, onPointerDown: hold,
             onClick: function () { setInto(''); setName(s.name); setOpen({ shelf: s.id }); } }, 'Edit')),
         recs.length ? h('div', { className: 'admin-shelves__records' }, recs.map(function (id) { return thumb(data.records[id]); }))
           : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'));
       if (!branched) return box;
-      return h('div', { key: s.id, className: 'admin-shelves__node', style: { '--branches': subs } }, box,
-        h('div', { className: 'admin-shelves__tree', role: 'group', 'aria-label': 'Sub-shelves of ' + s.name }, kids.map(function (k) {
-          var inside = SH.inSub(data.store, data.placed, k.id, data.ids);
-          return h('section', { key: k.id, className: 'admin-shelves__branch', 'aria-label': k.name },
-            h('div', { className: 'admin-shelves__head' }, h('h3', { className: 'label-small' }, k.name), h('span', { className: 'body-small admin-play__moderate' }, inside.length)),
+      // every sub-shelf under it, level after level; a sub-shelf shows the records that are in none of its own
+      function branch(k) {
+        var own = SH.children(data.store, k.id), inside = SH.looseIn(data.store, data.placed, k.id, data.ids), total = recordsOf(k).length;
+        return h('div', { key: k.id, className: 'admin-shelves__limb' },
+          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name },
+            h('div', { className: 'admin-shelves__head' }, h('h3', { className: 'label-small' }, k.name), h('span', { className: 'body-small admin-play__moderate' }, total)),
             inside.length ? h('div', { className: 'admin-shelves__records' }, inside.map(function (id) { return thumb(data.records[id]); }))
-              : h('p', { className: 'body-small admin-play__moderate' }, 'Empty.'));
-        })));
+              : h('p', { className: 'body-small admin-play__moderate' }, own.length ? 'All in sub-shelves.' : 'Empty.')),
+          own.length ? h('div', { className: 'admin-shelves__tree' }, own.map(branch)) : null);
+      }
+      return h('div', { key: s.id, className: 'admin-shelves__node' }, box,
+        h('div', { className: 'admin-shelves__tree', role: 'group', 'aria-label': 'Sub-shelves of ' + s.name }, kids.map(branch)));
     }
     function card(r) {
       var clip = r.samples[0];
@@ -4665,7 +4669,7 @@
     // ── the Drawers ──
     var drawer = null;
     if (open && open.record && data.records[open.record]) {
-      var rec = data.records[open.record], cur = sc ? SH.subOf(data.store, data.placed, rec.id) : SH.shelfOf(data.store, data.placed, rec.id), measured = playMeasured(data.answers, rec.id);
+      var rec = data.records[open.record], cur = sc ? SH.within(data.store, data.placed, sc.id, rec.id) : SH.shelfOf(data.store, data.placed, rec.id), measured = playMeasured(data.answers, rec.id);
       drawer = h(Z.Drawer, { title: rec.name, onClose: function () { setOpen(null); } },
         h('div', { className: 'admin-shelves__detail' },
           rec.photos.length ? h('div', { className: 'admin-play__photos' }, rec.photos.map(function (url, i) {
@@ -4694,7 +4698,7 @@
           first ? h('p', { className: 'body-small admin-play__moderate' }, 'The first view stays: it is the one the other Play pages read.') : null));
     } else if (open && open.shelf && SH.find(data.store, open.shelf)) {
       var sh = SH.find(data.store, open.shelf), at = SH.place(data.store, sh.id), inside = recordsOf(sh);
-      var goes = SH.targets(data.store, sh.id), pick = into.split(':'), lost = pick[0] === 'nest' && !sh.parent ? SH.children(data.store, sh.id).length : 0;
+      var goes = SH.targets(data.store, sh.id), pick = into.split(':'), under = SH.below(data.store, sh.id).length;
       var rename = function (e) { e.preventDefault(); if (name.trim() && name.trim() !== sh.name) saveStore(SH.rename(dataRef.current.store, sh.id, name)); };
       drawer = h(Z.Drawer, { title: (open.fresh ? 'New ' : 'Edit ') + word, onClose: function () { setOpen(null); } },
         h('div', { className: 'admin-shelves__detail' },
@@ -4719,17 +4723,17 @@
                 [h('optgroup', { key: 'pour', label: 'Move its records to' }, goes.pour.map(function (t) { return h('option', { key: t.id, value: 'pour:' + t.id }, t.name); }))])),
             h(Z.Button, { hierarchy: 'secondary', disabled: !into, onClick: function () { moveShelf(sh.id, pick[0], pick[1]); } }, 'Move')) : null,
           into ? h('p', { className: 'body-small admin-play__moderate' }, pick[0] === 'nest'
-            ? 'It keeps its name and its records.' + (lost ? ' Its ' + plural(lost, 'sub-shelf', 'sub-shelves') + ' will be merged into it.' : '')
-            : 'Its records go there and this ' + word + ' is removed.' + (!sh.parent && SH.children(data.store, sh.id).length ? ' Its sub-shelves go with it.' : '')) : null,
+            ? 'It keeps its name and its records.' + (under ? ' Its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' ' + (under === 1 ? 'goes' : 'go') + ' with it.' : '')
+            : 'Its records go there and this ' + word + ' is removed.' + (under ? ' Its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' ' + (under === 1 ? 'is' : 'are') + ' removed too.' : '')) : null,
           h(Z.Button, { hierarchy: 'secondary', onClick: function () { removeShelf(sh.id); } }, 'Delete ' + word)));
     }
 
     var playingRecord = dock.openId ? data.ids.map(function (id) { return data.records[id]; }).filter(function (r) { return r.samples.some(function (s) { return s.id === dock.openId; }); })[0] : null;
     return h('div', { className: 'admin-section admin-play admin-shelves' },
-      h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: sc ? '#play/shelf' : '#play' }, sc ? 'All shelves' : 'Back'),
+      h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: !sc ? '#play' : sc.parent ? '#play/shelf/' + sc.parent : '#play/shelf' }, !sc ? 'Back' : sc.parent ? SH.find(data.store, sc.parent).name : 'All shelves'),
         h('p', { className: 'label-small admin-play__step' }, 'Which shelf · ' + (data.views.list.length > 1 ? SH.viewOf(data.views, data.view).name + ' · ' : '') + (mine.length - looseIds.length) + ' of ' + plural(mine.length, 'record') + (sc ? ' in a sub-shelf' : ' on a shelf'))),
       error ? h(Z.Alert, null, error) : null,
-      h('h1', { className: 'label-extra-large' }, sc ? sc.name : 'Your shelves'),
+      h('h1', { className: 'label-extra-large' }, sc ? SH.label(data.store, sc.id) : 'Your shelves'),
       sc ? null : h('div', { className: 'admin-play__add admin-shelves__views' },
         h(Z.Input, { variant: 'select', id: 'shelf-view', label: 'View', value: data.view, onChange: function (e) { showView(e.target.value); } },
           data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); })),

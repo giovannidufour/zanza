@@ -397,15 +397,21 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__tray-head > span { flex: 1 1 auto; }
 .admin-shelves__tray > p { margin: 0; }
 .admin-shelves__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-/* the board as a tree (0261): a shelf with sub-shelves becomes a node, the sub-shelves hang under it, joined by 1px lines */
-.admin-shelves__node { flex: 1 1 0; min-width: max(176px, calc(var(--branches) * 104px)); display: flex; flex-direction: column; }
+/* the board as a tree (0261, any depth 0262): a shelf with sub-shelves becomes a node, the sub-shelves hang under it,
+   level after level, joined by 1px lines: each limb draws its own stem and its part of the bar above it */
+.admin-shelves__node { flex: 1 1 auto; min-width: 176px; display: flex; flex-direction: column; }
 .admin-shelves__node > .admin-shelves__shelf { flex: 0 0 auto; }
-.admin-shelves__tree { position: relative; display: flex; align-items: flex-start; gap: 8px; padding-top: 16px; }
+.admin-shelves__tree { position: relative; display: flex; align-items: flex-start; padding-top: 8px; }
 .admin-shelves__tree::before { content: ""; position: absolute; top: 0; left: 50%; height: 8px; border-left: 1px solid var(--border-divider-strong); }
-.admin-shelves__tree::after { content: ""; position: absolute; top: 8px; border-top: 1px solid var(--border-divider-strong);
-  left: calc((100% - (var(--branches) - 1) * 8px) / (2 * var(--branches))); right: calc((100% - (var(--branches) - 1) * 8px) / (2 * var(--branches))); }
-.admin-shelves__branch { position: relative; flex: 1 1 0; min-width: 96px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border-divider-strong); }
-.admin-shelves__branch::before { content: ""; position: absolute; top: -9px; left: 50%; height: 8px; border-left: 1px solid var(--border-divider-strong); }
+.admin-shelves__limb { position: relative; flex: 1 1 0; min-width: 104px; display: flex; flex-direction: column; padding: 8px 4px 0; }
+.admin-shelves__limb:first-child { padding-left: 0; }
+.admin-shelves__limb:last-child { padding-right: 0; }
+.admin-shelves__limb::before { content: ""; position: absolute; top: 0; left: 50%; height: 8px; border-left: 1px solid var(--border-divider-strong); }
+.admin-shelves__limb::after { content: ""; position: absolute; top: 0; left: 0; right: 0; border-top: 1px solid var(--border-divider-strong); }
+.admin-shelves__limb:first-child::after { left: 50%; }
+.admin-shelves__limb:last-child::after { right: 50%; }
+.admin-shelves__limb:only-child::after { display: none; }
+.admin-shelves__branch { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border-divider-strong); }
 .admin-shelves__branch > p { margin: 0; }
 /* the view on show and the door to the others (0260): the select keeps the width of a form field */
 .admin-shelves__views { max-width: 480px; }

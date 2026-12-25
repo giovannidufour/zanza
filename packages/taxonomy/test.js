@@ -193,7 +193,7 @@ const u1 = S.add(ss, 'Slow', 0, pA.id); ss = u1.store; const u2 = S.add(ss, '', 
 assert.strictEqual(S.find(ss, u2.id).name, 'Sub-shelf 2');
 assert.deepStrictEqual(S.rows(ss).map((r) => r.map((x) => x.name)), [['Digi'], ['Roots'], []]);   // the board shows shelves only
 assert.deepStrictEqual(S.rows(ss, pA.id).map((r) => r.map((x) => x.name)), [['Slow', 'Sub-shelf 2'], [], []]);
-assert.strictEqual(S.add(ss, 'deeper', 0, u1.id).id, null);   // one level only
+assert.ok(S.add(ss, 'deeper', 0, u1.id).id); assert.strictEqual(S.add(ss, 'nowhere', 0, 'gone').id, null);   // any depth (0262), but under a shelf that exists
 ss = S.step(ss, u2.id, -1); assert.deepStrictEqual(S.rows(ss, pA.id)[0].map((x) => x.name), ['Sub-shelf 2', 'Slow']);
 assert.strictEqual(S.find(ss, u2.id).parent, pA.id);
 ss = S.move(ss, pB.id, 0, 0); assert.deepStrictEqual(S.rows(ss)[0].map((x) => x.name), ['Roots', 'Digi']);
@@ -207,23 +207,31 @@ assert.deepStrictEqual(S.inSub(ss, sp, u1.id, ['r1', 'r2', 'r3']), ['r1']);
 assert.deepStrictEqual(S.looseIn(ss, sp, pA.id, ['r1', 'r2', 'r3', 'r4']), ['r2', 'r3']);
 assert.deepStrictEqual(S.children(ss, pA.id).map((x) => x.id).sort(), [u1.id, u2.id].sort());
 assert.deepStrictEqual(S.remove(ss, pA.id).list.map((x) => x.name).sort(), ['Heavy', 'Roots']);   // a shelf goes with its sub-shelves
-assert.strictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'b', name: 'B', row: 0, parent: 'a' }, { id: 'c', name: 'C', row: 0, parent: 'b' }, { id: 'd', name: 'D', row: 0, parent: 'gone' }] }).list.length, 2);
+assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'b', name: 'B', row: 0, parent: 'a' }, { id: 'c', name: 'C', row: 0, parent: 'b' }, { id: 'd', name: 'D', row: 0, parent: 'gone' }, { id: 'x', name: 'X', row: 0, parent: 'y' }, { id: 'y', name: 'Y', row: 0, parent: 'x' }] }).list.map((x) => x.id), ['a', 'b', 'c']);   // any depth; orphans and loops go
 
-// moving a whole shelf (decision 0259)
+// moving a whole shelf (decisions 0259, 0262)
 {
   const st = { n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'b', name: 'B', row: 1 }, { id: 'a1', name: 'A1', row: 0, parent: 'a' }, { id: 'b1', name: 'B1', row: 0, parent: 'b' }] };
   const pl = { r1: { shelf: 'a' }, r2: { shelf: 'a', sub: 'a1' }, r3: { shelf: 'b', sub: 'b1' }, r4: { shelf: 'b' } }, all = ['r1', 'r2', 'r3', 'r4', 'r5'];
   const tg = S.targets(st, 'a');
-  assert.deepStrictEqual(tg.nest.map((x) => x.id), ['b']);
+  assert.deepStrictEqual(tg.nest.map((x) => x.id), ['b', 'b1']);
   assert.deepStrictEqual(tg.pour.map((x) => x.name), ['B', 'B › B1']);
-  assert.deepStrictEqual(S.targets(st, 'a1').nest.map((x) => x.id), ['b']);          // not its own shelf again
+  assert.deepStrictEqual(S.targets(st, 'a1').nest.map((x) => x.id), ['', 'b', 'b1']);   // the board, and not its own shelf again
   assert.deepStrictEqual(S.targets(st, 'a1').pour.map((x) => x.id), ['a', 'b', 'b1']);
-  const n = S.nest(st, pl, 'a', 'b', all);                                            // A becomes a sub-shelf of B, A1 dissolves into it
-  assert.deepStrictEqual(n.store.list.map((x) => x.id + '/' + (x.parent || '')), ['b/', 'b1/b', 'a/b']);
-  assert.deepStrictEqual(n.changed, { r1: { shelf: 'b', sub: 'a' }, r2: { shelf: 'b', sub: 'a' } });
+  const n = S.nest(st, pl, 'a', 'b', all);                                            // A becomes a sub-shelf of B and keeps A1
+  assert.deepStrictEqual(n.store.list.map((x) => x.id + '/' + (x.parent || '')), ['b/', 'a1/a', 'b1/b', 'a/b']);
+  assert.deepStrictEqual(n.changed, { r1: { shelf: 'b', sub: 'a' }, r2: { shelf: 'b', sub: 'a1' } });
   const after = Object.assign({}, pl, n.changed);
-  assert.deepStrictEqual(S.inSub(n.store, after, 'a', all), ['r1', 'r2']);
+  assert.deepStrictEqual(S.on(n.store, after, 'a', all), ['r1', 'r2']);
+  assert.deepStrictEqual(S.looseIn(n.store, after, 'a', all), ['r1']);
   assert.strictEqual(S.on(n.store, after, 'b', all).length, 4);
+  assert.strictEqual(S.within(n.store, after, 'b', 'r2'), 'a'); assert.strictEqual(S.within(n.store, after, 'a', 'r2'), 'a1'); assert.strictEqual(S.within(n.store, after, 'a', 'r1'), null);
+  assert.strictEqual(S.label(n.store, 'a1'), 'B › A › A1');
+  const deep = S.nest(st, pl, 'a', 'b1', all);                                        // any depth
+  assert.deepStrictEqual(deep.changed, { r1: { shelf: 'b', sub: 'a' }, r2: { shelf: 'b', sub: 'a1' } });
+  assert.strictEqual(S.path(deep.store, 'a1').length, 4);
+  const up = S.nest(st, pl, 'a1', '', all);                                           // a sub-shelf becomes a shelf on the board
+  assert.strictEqual(S.find(up.store, 'a1').parent, undefined); assert.deepStrictEqual(up.changed, { r2: { shelf: 'a1' } });
   const p1 = S.pour(st, pl, 'a', 'b1', all);                                          // every record of A into B › B1
   assert.deepStrictEqual(p1.store.list.map((x) => x.id), ['b', 'b1']);
   assert.deepStrictEqual(p1.changed, { r1: { shelf: 'b', sub: 'b1' }, r2: { shelf: 'b', sub: 'b1' } });
@@ -231,8 +239,13 @@ assert.strictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 
   assert.deepStrictEqual(S.pour(st, pl, 'a1', 'a', all).changed, { r2: { shelf: 'a' } });   // a sub-shelf back into its shelf
   assert.deepStrictEqual(S.nest(st, pl, 'b1', 'a', all).changed, { r3: { shelf: 'a', sub: 'b1' } });
   assert.strictEqual(S.nest(st, pl, 'a', 'a', all), null);
-  assert.strictEqual(S.nest(st, pl, 'a', 'b1', all), null);                            // one level only
+  assert.strictEqual(S.nest(st, pl, 'a', 'a1', all), null);                            // not under itself
+  assert.strictEqual(S.nest(st, pl, 'a', '', all), null);                              // already on the board
   assert.strictEqual(S.pour(st, pl, 'a', 'a1', all), null);                            // not into its own sub-shelf
+  // three levels: add, remove with everything under it
+  const l2 = S.add(st, 'A1x', 0, 'a1'); assert.ok(l2.id); assert.strictEqual(S.find(l2.store, l2.id).parent, 'a1');
+  assert.deepStrictEqual(S.remove(l2.store, 'a').list.map((x) => x.id), ['b', 'b1']);
+  assert.deepStrictEqual(S.at(l2.store, l2.id), { shelf: 'a', sub: l2.id });
 }
 
 // views of the shelves (decision 0260)
