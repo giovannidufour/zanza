@@ -202,13 +202,33 @@
   function mediaSession(cur, playing) {
     if (!('mediaSession' in navigator)) return;
     var ms = navigator.mediaSession;
-    if (cur && typeof window.MediaMetadata === 'function') {
-      ms.metadata = new window.MediaMetadata({
-        title: cur.title, artist: cur.product,
-        artwork: cur.image ? [{ src: cur.image, sizes: '512x512' }] : []
-      });
+    if (cur && typeof window.MediaMetadata === 'function' && (!ms.metadata || ms.metadata.title !== cur.title || ms.metadata.artist !== cur.product)) {
+      ms.metadata = new window.MediaMetadata({ title: cur.title, artist: cur.product, artwork: artwork(cur.image) });
     }
     ms.playbackState = cur ? (playing ? 'playing' : 'paused') : 'none';
+  }
+  // the lock screen / Now Playing image (Gio 2026-12-25): the record's cover, large. data-product-image is the 200 px copy of
+  // the player's 48 px cover; its 800 and 400 copies sit next to it (packages/images, decision 0108). Largest first: iOS
+  // takes the first entry for every size it draws
+  function artwork(src) {
+    if (!src) return [];
+    var m = /-w\d+\.webp(\?.*)?$/.exec(src);
+    if (!m) return [{ src: src }];
+    return [800, 400, 200].map(function (w) {
+      return { src: src.replace(/-w\d+\.webp/, '-w' + w + '.webp'), sizes: w + 'x' + w, type: 'image/webp' };
+    });
+  }
+  // lock screen / headphones / Control Center: previous and next sample, play, pause; never the ±10/15 s skip buttons
+  // (Gio 2026-12-25). iOS shows skip buttons when the page registers no actions or a seek action, and it only reads the
+  // actions once a media element plays: register them again on every 'play' (WebKit keeps the first, empty set otherwise)
+  function mediaActions() {
+    if (!('mediaSession' in navigator)) return;
+    var ms = navigator.mediaSession;
+    var actions = { play: play, pause: function () { audio.pause(); }, previoustrack: previousOrRestart, nexttrack: next,
+      seekbackward: null, seekforward: null };
+    Object.keys(actions).forEach(function (a) {
+      try { ms.setActionHandler(a, actions[a]); } catch (err) { /* this browser does not know the action */ }
+    });
   }
 
   function measure() {
@@ -256,6 +276,12 @@
   }
   function previous() { if (index > 0) load(index - 1, true); }
   function next() { if (index < queue.length - 1) load(index + 1, true); }
+  // lock screen "previous": as in a music app, past the first seconds it restarts the sample, else the one before; the first
+  // sample of the queue always restarts
+  function previousOrRestart() {
+    if (index > 0 && audio.currentTime < 3) previous();
+    else { audio.currentTime = 0; if (!isPlaying()) play(); }
+  }
 
   // a PlayerButton: same sample -> play/pause; another sample -> its product's samples become the queue
   function onSampleClick(btn) {
@@ -297,15 +323,8 @@
     ['play', 'pause', 'ended', 'emptied'].forEach(function (t) { audio.addEventListener(t, render); });
     audio.addEventListener('ended', function () { if (index < queue.length - 1) next(); });
     if ('ResizeObserver' in window) new ResizeObserver(measure).observe(player);
-    if ('mediaSession' in navigator) {
-      var ms = navigator.mediaSession;
-      try {
-        ms.setActionHandler('play', toggle);
-        ms.setActionHandler('pause', toggle);
-        ms.setActionHandler('previoustrack', previous);
-        ms.setActionHandler('nexttrack', next);
-      } catch (err) { /* an action is not supported by this browser */ }
-    }
+    mediaActions();
+    audio.addEventListener('play', mediaActions);
   }
 
   /* -- mobile menu (Figma page `menu`, SiteMenu in pages/shell.js) --------- */
