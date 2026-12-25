@@ -49,6 +49,8 @@
     'icon-plus-small-thin': [24, 24, '<path d="M12 7V17" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><path d="M17 12H7" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>'],
     'icon-radio-dot': [18, 18, '<defs><clipPath id="hm-icon-radio-dot-clip"><path transform="translate(0 0)" d="M0 9A9 9 0 1 0 18 9A9 9 0 1 0 0 9Z"/></clipPath></defs><path transform="translate(0 0)" d="M0 9A9 9 0 1 0 18 9A9 9 0 1 0 0 9Z" clip-path="url(#hm-icon-radio-dot-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M3 9A6 6 0 1 0 15 9A6 6 0 1 0 3 9Z" fill="currentColor"/>'],
     'icon-radio-empty': [18, 18, '<defs><clipPath id="hm-icon-radio-empty-clip"><path transform="translate(0 0)" d="M0 9A9 9 0 1 0 18 9A9 9 0 1 0 0 9Z"/></clipPath></defs><path transform="translate(0 0)" d="M0 9A9 9 0 1 0 18 9A9 9 0 1 0 0 9Z" clip-path="url(#hm-icon-radio-empty-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>'],
+    // TEMPORARY (decision 0273): drawn in code until Gio draws `icon-shuffle` in Figma; replace this entry with the Figma geometry
+    'icon-shuffle': [24, 24, '<path d="M2 7H6C11 7 13 17 18 17H22" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><path d="M2 17H6C11 17 13 7 18 7H22" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 4L22 7L19 10" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><path d="M19 14L22 17L19 20" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>'],
     'icon-skip-back': [24, 24, '<defs><clipPath id="hm-icon-prev-clip"><path transform="translate(0 0)" d="M 24 24 L 0 12 L 24 0 Z"/></clipPath></defs><path transform="translate(0 0)" d="M 24 24 L 0 12 L 24 0 Z" clip-path="url(#hm-icon-prev-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M0.5 0V24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>'],
     'icon-skip-forward': [24, 24, '<defs><clipPath id="hm-icon-next-clip"><path transform="translate(0 0)" d="M 0 24 L 24 12 L 0 0 Z"/></clipPath></defs><path transform="translate(0 0)" d="M 0 24 L 24 12 L 0 0 Z" clip-path="url(#hm-icon-next-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path d="M23.5 0V24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>'],
     'icon-square': [24, 24, '<defs><clipPath id="hm-icon-square-clip"><path d="M0 0H24V24H0Z"/></clipPath></defs><path d="M0 0H24V24H0Z" clip-path="url(#hm-icon-square-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>'],
@@ -367,6 +369,7 @@
   function PreviousIcon() { return icon('icon-skip-back'); }
   function NextIcon() { return icon('icon-skip-forward'); }
   function CloseIcon() { return icon('icon-x'); }
+  function ShuffleIcon() { return icon('icon-shuffle'); }   // TEMPORARY icon (0273)
   /* Figma: `_player controls` (state default | playing): position "n of total" + previous · play/pause · next.
      Internal (0008): Player exposes its state as `playing`. Previous/next are disabled at the ends of the queue. */
   function PlayerControls(props) {
@@ -376,7 +379,10 @@
       h('div', { className: 'hm-player__transport' },
         h(IconButton, { className: 'hm-player__previous', icon: h(PreviousIcon), 'aria-label': 'Previous sample', disabled: index <= 1, onClick: props.onPrevious }),
         h(IconButton, { className: 'hm-player__toggle', icon: h(PlayPauseIcons), 'aria-label': props.playing ? 'Pause' : 'Play', onClick: props.onTogglePlay }),
-        h(IconButton, { className: 'hm-player__next', icon: h(NextIcon), 'aria-label': 'Next sample', disabled: index >= total, onClick: props.onNext })));
+        h(IconButton, { className: 'hm-player__next', icon: h(NextIcon), 'aria-label': 'Next sample', disabled: index >= total, onClick: props.onNext }),
+        // shuffle (decision 0273): only for a "Play all" queue, hidden otherwise; on = aria-pressed, drawn with the pressed tint
+        h(IconButton, { className: 'hm-player__shuffle', icon: h(ShuffleIcon), 'aria-label': 'Shuffle', 'aria-pressed': props.shuffled ? 'true' : 'false',
+          hidden: !props.shuffleAvailable, onClick: props.onShuffle })));
   }
   function Player(props) {
     var device = props.device || 'responsive';
@@ -399,6 +405,7 @@
             h('span', { className: 'hm-player__product' }, props.productName)))),
       props.actions ? h('div', { className: 'hm-player__actions' }, props.actions) : null,
       h(PlayerControls, { index: props.index, total: props.total, playing: props.playing,
+        shuffleAvailable: props.shuffleAvailable, shuffled: props.shuffled, onShuffle: props.onShuffle,
         onPrevious: props.onPrevious, onNext: props.onNext, onTogglePlay: props.onTogglePlay }),
       // Figma: `native player` slot — the browser's own audio controls (seek, time, volume)
       h('div', { className: 'hm-player__native' },

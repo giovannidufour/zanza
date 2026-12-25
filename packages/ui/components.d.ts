@@ -212,6 +212,12 @@ export interface PlayerProps extends HTMLAttributes<HTMLElement> {
   onNext?: () => void;
   /** Play / pause. */
   onTogglePlay?: () => void;
+  /** Shows the shuffle button after Next (decision 0273): the site turns it on for a "Play all" queue only. Icon TEMPORARY until drawn in Figma. */
+  shuffleAvailable?: boolean;
+  /** Shuffle on: `aria-pressed="true"`, drawn with the pressed tint. */
+  shuffled?: boolean;
+  /** Shuffle button. */
+  onShuffle?: () => void;
   /** Close button (top right): the site stops playback and hides the player. */
   onClose?: () => void;
   /** Ref to the native audio element. */
