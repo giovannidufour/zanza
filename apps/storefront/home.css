@@ -65,5 +65,8 @@
 .shelves-tree__list .shelves-tree__list { padding: var(--small) 0 0 var(--medium-small); }
 .shelves-tree__link[aria-current="page"] { outline: 1px solid var(--border-divider-strong); }
 .shelves-tree__count { color: var(--text-moderate); }
+/* a shelf that is a tag (decision 0274) is on surface/support-2, in the tree and as the open chip (decision 0276);
+   genres and containers keep the tags' surface/support-1 */
+.shelves-tree__link[data-kind="tag"], .shelves-active .plp-chip[data-kind="tag"] { background: var(--surface-support-2); }
 .shelves-title { color: inherit; text-decoration: none; }
 .shelves-title:hover, .shelves-title:focus-visible { text-decoration: underline; }
