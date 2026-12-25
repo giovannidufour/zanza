@@ -4417,7 +4417,7 @@
      sub-shelves on the three rows, and at the bottom all the records of the shelf that are in none. A record row
      is then { shelf, sub }. Moving a record to another shelf takes it out of its sub-shelf.
      The logic is packages/taxonomy/shelves.js. */
-  var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves', VIEWS_ROW = 'shelf_views';
+  var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves', VIEWS_ROW = 'shelf_views', TREE_KEY = 'highmuzik-shelves-layout';
   function PlayShelves(props) {
     var parent = props.parent || null;   // a shelf id: its page, where its records go into sub-shelves (decision 0258)
     var st = useState(null), data = st[0], setData = st[1];   // { records: { id: record }, ids, store, placed, measures }
@@ -4425,6 +4425,7 @@
     var ts = useState([]), tray = ts[0], setTray = ts[1];   // record ids drawn from the crate
     var os = useState(null), open = os[0], setOpen = os[1];   // the Drawer: { record: id } | { shelf: id }
     var nm = useState(''), name = nm[0], setName = nm[1];   // the shelf name being typed in its Drawer
+    var tr = useState(function () { try { return localStorage.getItem(TREE_KEY) === 'tree'; } catch (e) { return false; } }), tree = tr[0], setTree = tr[1];   // the board as a tree (decision 0261)
     var it = useState(''), into = it[0], setInto = it[1];   // where the whole shelf would go, in its Drawer: 'nest:<id>' | 'pour:<id>' (decision 0259)
     var dg = useState(null), drag = dg[0], setDrag = dg[1];   // what is being dragged: { type: 'record' | 'shelf', id, label, image }
     var ov = useState(null), over = ov[0], setOver = ov[1];   // where it would land: { key, shelf } | { key, tray } | { key, row, index }
@@ -4628,17 +4629,28 @@
         h(Z.Thumbnail, { src: photo(r, 200) || undefined }));
     }
     function shelfBox(s) {
-      var recs = recordsOf(s), subs = sc ? 0 : SH.children(data.store, s.id).length;
-      return h('section', { key: s.id, className: 'admin-shelves__shelf', 'aria-label': s.name, 'data-drop': 'shelf', 'data-id': s.id,
+      var kids = sc ? [] : SH.children(data.store, s.id), subs = kids.length, branched = tree && subs > 0;
+      // as a tree (decision 0261) the shelf keeps the records that are in no sub-shelf, and its sub-shelves hang under it
+      var all = recordsOf(s), recs = branched ? SH.looseIn(data.store, data.placed, s.id, data.ids) : all;
+      var box = h('section', { key: s.id, className: 'admin-shelves__shelf', 'aria-label': s.name, 'data-drop': 'shelf', 'data-id': s.id,
         'data-over': over && over.shelf === s.id ? '' : undefined, 'data-dragged': drag && drag.type === 'shelf' && drag.id === s.id ? '' : undefined },
         h('div', { className: 'admin-shelves__head', onPointerDown: function (e) { startDrag(e, { type: 'shelf', id: s.id, label: s.name }); } },
           h('h2', { className: 'label-small' }, s.name),
-          h('span', { className: 'body-small admin-play__moderate' }, recs.length + (subs ? ' · ' + plural(subs, 'sub-shelf', 'sub-shelves') : '')),
+          h('span', { className: 'body-small admin-play__moderate' }, all.length + (subs ? ' · ' + plural(subs, 'sub-shelf', 'sub-shelves') : '')),
           sc ? null : h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/shelf/' + s.id, 'aria-label': 'Open shelf ' + s.name, onPointerDown: hold }, 'Open'),
           h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-label': 'Edit ' + word + ' ' + s.name, onPointerDown: hold,
             onClick: function () { setInto(''); setName(s.name); setOpen({ shelf: s.id }); } }, 'Edit')),
         recs.length ? h('div', { className: 'admin-shelves__records' }, recs.map(function (id) { return thumb(data.records[id]); }))
-          : h('p', { className: 'body-small admin-play__moderate' }, 'Empty.'));
+          : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'));
+      if (!branched) return box;
+      return h('div', { key: s.id, className: 'admin-shelves__node', style: { '--branches': subs } }, box,
+        h('div', { className: 'admin-shelves__tree', role: 'group', 'aria-label': 'Sub-shelves of ' + s.name }, kids.map(function (k) {
+          var inside = SH.inSub(data.store, data.placed, k.id, data.ids);
+          return h('section', { key: k.id, className: 'admin-shelves__branch', 'aria-label': k.name },
+            h('div', { className: 'admin-shelves__head' }, h('h3', { className: 'label-small' }, k.name), h('span', { className: 'body-small admin-play__moderate' }, inside.length)),
+            inside.length ? h('div', { className: 'admin-shelves__records' }, inside.map(function (id) { return thumb(data.records[id]); }))
+              : h('p', { className: 'body-small admin-play__moderate' }, 'Empty.'));
+        })));
     }
     function card(r) {
       var clip = r.samples[0];
@@ -4721,7 +4733,9 @@
       sc ? null : h('div', { className: 'admin-play__add admin-shelves__views' },
         h(Z.Input, { variant: 'select', id: 'shelf-view', label: 'View', value: data.view, onChange: function (e) { showView(e.target.value); } },
           data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); })),
-        h(Z.Button, { hierarchy: 'secondary', onClick: function () { setName(SH.viewOf(data.views, data.view).name); setOpen({ views: true }); } }, 'Edit views')),
+        h(Z.Button, { hierarchy: 'secondary', onClick: function () { setName(SH.viewOf(data.views, data.view).name); setOpen({ views: true }); } }, 'Edit views'),
+        h(Z.SideSwitch, { sides: [['default', 'Default'], ['tree', 'Tree']], value: tree ? 'tree' : 'default', 'aria-label': 'Layout',
+          onChange: function (v) { setTree(v === 'tree'); try { localStorage.setItem(TREE_KEY, v); } catch (e) {} } })),
       boxes.length ? null : h('p', { className: 'body-medium' }, sc ? (mine.length ? 'No sub-shelf yet. Add one, give it a name, then drag the records of this shelf into it.' : 'No record on this shelf yet. Put some on it from the board first.')
         : 'No shelf yet. Add the first one, give it a name, then drag records onto it.'),
       h('div', { className: 'admin-shelves__board' }, board.map(function (list, i) {

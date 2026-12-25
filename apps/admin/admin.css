@@ -382,7 +382,8 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__shelf[data-over], .admin-shelves__tray[data-over] { background: var(--surface-hover); }
 .admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged] { opacity: 0.4; }
 .admin-shelves__head { display: flex; align-items: center; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
-.admin-shelves__head > h2 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.admin-shelves__head > h2, .admin-shelves__head > h3 { margin: 0; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.admin-shelves__branch > .admin-shelves__head { cursor: default; }
 .admin-shelves__shelf > p { margin: 0; }
 .admin-shelves__records { display: flex; flex-wrap: wrap; gap: 4px; }
 .admin-shelves__thumb { padding: 0; border: 0; background: none; cursor: grab; touch-action: manipulation; }
@@ -396,6 +397,16 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__tray-head > span { flex: 1 1 auto; }
 .admin-shelves__tray > p { margin: 0; }
 .admin-shelves__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+/* the board as a tree (0261): a shelf with sub-shelves becomes a node, the sub-shelves hang under it, joined by 1px lines */
+.admin-shelves__node { flex: 1 1 0; min-width: max(176px, calc(var(--branches) * 104px)); display: flex; flex-direction: column; }
+.admin-shelves__node > .admin-shelves__shelf { flex: 0 0 auto; }
+.admin-shelves__tree { position: relative; display: flex; align-items: flex-start; gap: 8px; padding-top: 16px; }
+.admin-shelves__tree::before { content: ""; position: absolute; top: 0; left: 50%; height: 8px; border-left: 1px solid var(--border-divider-strong); }
+.admin-shelves__tree::after { content: ""; position: absolute; top: 8px; border-top: 1px solid var(--border-divider-strong);
+  left: calc((100% - (var(--branches) - 1) * 8px) / (2 * var(--branches))); right: calc((100% - (var(--branches) - 1) * 8px) / (2 * var(--branches))); }
+.admin-shelves__branch { position: relative; flex: 1 1 0; min-width: 96px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border-divider-strong); }
+.admin-shelves__branch::before { content: ""; position: absolute; top: -9px; left: 50%; height: 8px; border-left: 1px solid var(--border-divider-strong); }
+.admin-shelves__branch > p { margin: 0; }
 /* the view on show and the door to the others (0260): the select keeps the width of a form field */
 .admin-shelves__views { max-width: 480px; }
 /* a shelf's page (0258) shows all its loose records: one row that scrolls sideways, cards at the width they have on the board at 1024 */
