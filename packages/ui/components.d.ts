@@ -1507,6 +1507,10 @@ export interface DrawerProps extends Omit<HTMLAttributes<HTMLDialogElement>, "ti
   onClose: () => void;
   /** Accessible name of the close button. @default "Close" */
   closeLabel?: string;
+  /** Stand beside the page instead of over it (decision 0264): not modal, no backdrop, the page is pushed left by
+   *  the panel's width and stays usable. Desktop only: on mobile the panel is the whole screen, keep it modal.
+   *  Read once, at mount. @default false */
+  docked?: boolean;
 }
 export declare function Drawer(props: DrawerProps): JSX.Element;
 
