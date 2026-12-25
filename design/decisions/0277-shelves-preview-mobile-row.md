@@ -6,7 +6,7 @@
 
 **Rule.** Below the mobile breakpoint, on `/shelves/` and `/shelves/<id>/`:
 - the tree is not on the page. In its place **one row of tags that scrolls sideways** (same tags, counts and kind colours as the tree, [0276](0276-shelves-preview-tag-colour.md)), bleeding into the page margins, no scrollbar. It shows one level: the start page the first level; an open shelf its sub-shelves; an open shelf without sub-shelves the shelves next to it, itself marked and scrolled into view.
-- going back up is the chip of the open shelf (close = all shelves); the whole tree stays in the menu (Browse shelves, [0271](0271-menu-shelf-levels.md)).
+- going back up is the chip of the open shelf (close = all shelves); the whole tree stays in the menu (Browse shelves, [0271](0271-menu-nested-shelves.md)).
 - with one shelf open, its title (name + count) is hidden: the chip names the shelf. Play all stays, on the right.
 - on the start page every shelf keeps its title row: there it is the only thing that says where a shelf starts.
 - desktop is unchanged.
