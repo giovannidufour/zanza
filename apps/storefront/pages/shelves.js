@@ -51,13 +51,26 @@ function Tree({ view, products, url, current }) {
     if (!list.length) return null;
     return h('ul', { className: 'shelves-tree__list' }, list.map((s) =>
       h('li', { key: s.id },
-        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', 'data-kind': SH.kindOf(s), 'aria-current': s.id === current ? 'page' : undefined },
+        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', kind: SH.kindOf(s) === 'tag' ? 'tag' : undefined, 'aria-current': s.id === current ? 'page' : undefined },
           s.name, ' ', h('span', { className: 'shelves-tree__count' }, recordsIn(view, products, s.id).length)),
         branch(s.id))));
   };
   return h('nav', { className: 'shelves-tree', 'aria-label': 'Shelves' },
     branch(null),
     h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', href: hrefOf(url), 'aria-current': current ? undefined : 'page' }, 'All'));
+}
+
+// Mobile (decision 0277): one level of the tree as a row of tags that scrolls sideways. The start page shows the
+// first level; an open shelf shows its sub-shelves, or, when it has none, the shelves next to it with itself marked.
+function Row({ view, products, url, open }) {
+  const below = open ? level(view.store, open.id) : [];
+  const list = !open ? level(view.store, null) : below.length ? below : level(view.store, open.parent || null);
+  if (!list.length) return null;
+  return h('nav', { className: 'shelves-row', 'aria-label': open && below.length ? `Inside ${open.name}` : 'Shelves', 'data-shelves-row': '' },
+    h('ul', { className: 'shelves-row__list' }, list.map((s) =>
+      h('li', { key: s.id },
+        h(Z.Tag, { size: 'large', href: hrefOf(url, s.id), className: 'shelves-tree__link', kind: SH.kindOf(s) === 'tag' ? 'tag' : undefined, 'aria-current': open && s.id === open.id ? 'page' : undefined },
+          s.name, ' ', h('span', { className: 'shelves-tree__count' }, recordsIn(view, products, s.id).length))))));
 }
 
 // the records of one shelf as a home shelf: head (title, count, Play all, grid | list), tiles and cards
@@ -81,6 +94,7 @@ function Records({ id, title, items, url, href, divider }) {
 function Shelves({ view, products, site, url, current, collections = [] }) {
   const open = current ? SH.find(view.store, current) : null;
   const path = open ? SH.label(view.store, open.id) : '';
+  const openItems = open ? recordsIn(view, products, open.id) : [];
   return h('div', { className: 'hm-page' },
     h(SiteHeader, { site, url, section: 'shelves' }),
     h('main', { className: 'home-content shelves-content', 'data-view': 'grid' },
@@ -91,10 +105,12 @@ function Shelves({ view, products, site, url, current, collections = [] }) {
         h(Z.ActiveFilter, { 'aria-label': 'Open shelf' }, [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
           h(Z.EntityChip, { key: size, label: path, size: size === 'large' ? 'large' : undefined, className: `plp-chip ${cls}`, 'data-kind': SH.kindOf(SH.find(view.store, current)),
             removeHref: hrefOf(url), removeLabel: `Close ${path}, show all shelves` })))) : null,
+      // Mobile (decision 0277): the tree is not on the page; a row of tags that scrolls sideways shows one level
+      h(Row, { view, products, url, open }),
       h('div', { className: 'home-side' }, h(Tree, { view, products, url, current: open ? open.id : null })),
-      h('div', { className: 'home-main', id: 'home-main' },
+      h('div', { className: 'home-main', id: 'home-main', 'data-open': open ? '' : undefined },
         open
-          ? h(Records, { id: 'shelf-records', title: open.name, items: recordsIn(view, products, open.id), url, divider: false })
+          ? h(Records, { id: 'shelf-records', title: open.name, items: openItems, url, divider: false })
           : level(view.store, null).map((s) => h(Records, { key: s.id, id: `shelf-${s.id}`, title: s.name, href: hrefOf(url, s.id), items: recordsIn(view, products, s.id), url })))));
 }
 

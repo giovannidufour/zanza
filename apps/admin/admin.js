@@ -618,7 +618,11 @@
     return c === null || c === undefined || isNaN(c) ? null : (c % 100 === 0 ? c / 100 : (c / 100).toFixed(2)) + '€';
   }
   // PDP: one tag group, genres then tags
-  function previewTags(f) { return (f.genres || []).concat(f.tags || []).map(function (t) { return t.name; }); }
+  // genres first, then the shop's tags, each with its kind (the tag's colour, decision 0278)
+  function previewTags(f) {
+    return (f.genres || []).map(function (t) { return { name: t.name, kind: 'genre' }; })
+      .concat((f.tags || []).map(function (t) { return { name: t.name, kind: 'tag' }; }));
+  }
 
   // ── Create / edit listing ─────────────────────────────────────────────────
   // Create / Edit listing sections, in form order: [id, heading] (Gio 2026-11-17)
@@ -1830,7 +1834,7 @@
             title: title,
             price: previewPrice(f),
             releaseInfo: previewReleaseInfo(f) || null,
-            tags: tags.length ? h(Z.TagGroup, null, tags.map(function (n, i) { return h(Z.Tag, { key: i, size: 'large' }, n); })) : null,
+            tags: tags.length ? h(Z.TagGroup, null, tags.map(function (t, i) { return h(Z.Tag, { key: i, size: 'large', kind: t.kind }, t.name); })) : null,
             description: f.notes.trim() || null,
             // same lines as the shop (gradingProps in apps/storefront/pages/shell.js, decision 0042)
             grading: f.condition && f.condition !== UNSET ? 'Record: ' + [f.condition, f.conditionB].filter(Boolean).join(' / ') + (previewNote && !previewCover ? ' ' + previewNote : '') : null,

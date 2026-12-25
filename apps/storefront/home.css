@@ -67,6 +67,22 @@
 .shelves-tree__count { color: var(--text-moderate); }
 /* a shelf that is a tag (decision 0274) is on surface/support-2, in the tree and as the open chip (decision 0276);
    genres and containers keep the tags' surface/support-1 */
-.shelves-tree__link[data-kind="tag"], .shelves-active .plp-chip[data-kind="tag"] { background: var(--surface-support-2); }
+.shelves-active .plp-chip[data-kind="tag"] { background: var(--surface-support-2); }   /* the tree's tags: Tag kind=tag (0278) */
 .shelves-title { color: inherit; text-decoration: none; }
 .shelves-title:hover, .shelves-title:focus-visible { text-decoration: underline; }
+
+/* Mobile (decision 0277): the tree leaves the page; one level of it is a row of tags that scrolls sideways and
+   bleeds into the page margins. With one shelf open its title goes (the chip above names it), Play all stays. */
+.shelves-row { display: none; grid-column: 1 / -1; }
+@media (--mobile) {
+  .shelves-content .home-side { display: none; }
+  .shelves-row {
+    display: block; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    margin: 0 calc(-1 * var(--page-margin-mobile)); padding: var(--small) var(--page-margin-mobile);
+  }
+  .shelves-row::-webkit-scrollbar { display: none; }
+  .shelves-row__list { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--small); width: max-content; }
+  .shelves-row .shelves-tree__link { white-space: nowrap; }
+  .shelves-content .home-main[data-open] .hm-section-head__title { display: none; }
+  .shelves-content .home-main[data-open] .hm-section-head__row { justify-content: flex-end; }
+}

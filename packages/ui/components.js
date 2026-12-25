@@ -296,8 +296,10 @@
     // href: the tag is a link (shop: the PLP filtered by it). Interaction states not designed yet (Gio 2026-11-10: ignore for now).
     return h(props.href ? 'a' : 'span', Object.assign({
       className: cx('hm-tag', props.className),
-      'data-size': size
-    }, omit(props, ['size', 'children', 'className', '_typeClass'])),
+      'data-size': size,
+      // kind (decision 0278): a shop tag is on surface/support-2, a genre (default) on surface/support-1
+      'data-kind': props.kind === 'tag' ? 'tag' : undefined
+    }, omit(props, ['size', 'kind', 'children', 'className', '_typeClass'])),
       h('span', { className: cx('hm-tag__label', props._typeClass || TAG_TYPE[size]) }, props.children));
   }
 
@@ -491,7 +493,7 @@
         tags.length ? h(TagGroup, { className: 'hm-product-card__tags' },
           tags.map(function (tag, i) {
             var o = typeof tag === 'string' ? { label: tag } : tag;
-            return h(Tag, { key: i, size: t.tag, _typeClass: t.tagType, href: o.href }, o.label);
+            return h(Tag, { key: i, size: t.tag, _typeClass: t.tagType, href: o.href, kind: o.kind }, o.label);
           })) : null,
         props.samples ? h('div', { className: 'hm-product-card__samples' }, props.samples) : null),
       h('div', { className: 'hm-product-card__purchase' },
@@ -2237,7 +2239,7 @@
     return h('nav', Object.assign({}, omit(props, ['genres', 'layout', 'allHref', 'allLabel', 'className', 'aria-label']),
       { className: cx('hm-genre-links', props.className), 'data-layout': props.layout || 'responsive', 'aria-label': props['aria-label'] || 'Genres' }),
       h('ul', { className: 'hm-genre-links__list' }, genres.map(function (g) {
-        return h('li', { key: g.href }, h(Tag, { size: 'large', href: g.href }, g.label));
+        return h('li', { key: g.href }, h(Tag, { size: 'large', href: g.href, kind: g.kind }, g.label));
       })),
       props.allHref ? h(Button, { hierarchy: 'secondary', size: 'extra-small', href: props.allHref, className: 'hm-genre-links__all' }, props.allLabel || 'All') : null);
   }

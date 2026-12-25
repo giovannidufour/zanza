@@ -30,7 +30,7 @@ const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 4 rows of 
 function genresOf(products, url, picked = []) {
   const has = (kind, name) => products.some((p) => ((kind === 'tag' ? p.release.tags : p.release.genres) || []).includes(name));
   if (picked.length) {
-    return picked.filter((x) => has(x.kind, x.name)).map((x) => ({ label: x.name, href: plpHref(url, x.kind, x.name) }));
+    return picked.filter((x) => has(x.kind, x.name)).map((x) => ({ label: x.name, href: plpHref(url, x.kind, x.name), kind: x.kind }));
   }
   const names = new Set();
   products.forEach((p) => (p.release.genres || []).forEach((g) => names.add(g)));

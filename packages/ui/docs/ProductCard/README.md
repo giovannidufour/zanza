@@ -27,7 +27,7 @@ One markup for both variants; CSS grid places the blocks ([0016](../../../../des
 | `grading` | `ReactNode` |  | Figma `grading`: the record's grade, already formatted ("Record: VG+ / VG"). |
 | `cover` | `ReactNode` |  | Figma `cover` (boolean + text): the cover/sleeve grade below the record's, already formatted ("Cover: NM"). Omit when not graded. |
 | `conditions` | `ReactNode` |  |  |
-| `tags` | `Array<string \| { label: string; href?: string }>` |  | Tag labels, or `{ label, href }` for a tag that links somewhere. Rendered as a TagGroup: size large on desktop, small on mobile. |
+| `tags` | `Array<string \| { label: string; href?: string }>` |  | Tag labels, or `{ label, href, kind }` for a tag that links somewhere (kind tag = surface-support-2). Rendered as a TagGroup: size large on desktop, small on mobile. |
 | `samples` | `ReactNode` |  | &lt;PlayerButton>s, in a row (gap 8). |
 | `onAdd` | `() => void` |  | Click on the add button. |
 | `addHref` | `string` |  | Makes the add button a link (trade listings: the offer page, label "Make an offer" / "Offer"). |
