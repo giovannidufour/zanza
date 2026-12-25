@@ -187,5 +187,26 @@ assert.deepStrictEqual(drawn, ['r2', 'r3', 'r4']);
 assert.strictEqual(S.draw(rids, 9, []).length, 5);
 assert.deepStrictEqual(S.clean({ n: 4, list: [{ id: 'a', name: '', row: 7 }, { id: 'a', name: 'twice' }, null] }), { n: 4, list: [{ id: 'a', name: 'Shelf', row: 0 }] });
 assert.deepStrictEqual(S.clean(null), S.empty());
+// sub-shelves (decision 0258)
+let ss = S.empty(); const pA = S.add(ss, 'Digi', 0); ss = pA.store; const pB = S.add(ss, 'Roots', 1); ss = pB.store;
+const u1 = S.add(ss, 'Slow', 0, pA.id); ss = u1.store; const u2 = S.add(ss, '', 0, pA.id); ss = u2.store; const u3 = S.add(ss, 'Heavy', 2, pB.id); ss = u3.store;
+assert.strictEqual(S.find(ss, u2.id).name, 'Sub-shelf 2');
+assert.deepStrictEqual(S.rows(ss).map((r) => r.map((x) => x.name)), [['Digi'], ['Roots'], []]);   // the board shows shelves only
+assert.deepStrictEqual(S.rows(ss, pA.id).map((r) => r.map((x) => x.name)), [['Slow', 'Sub-shelf 2'], [], []]);
+assert.strictEqual(S.add(ss, 'deeper', 0, u1.id).id, null);   // one level only
+ss = S.step(ss, u2.id, -1); assert.deepStrictEqual(S.rows(ss, pA.id)[0].map((x) => x.name), ['Sub-shelf 2', 'Slow']);
+assert.strictEqual(S.find(ss, u2.id).parent, pA.id);
+ss = S.move(ss, pB.id, 0, 0); assert.deepStrictEqual(S.rows(ss)[0].map((x) => x.name), ['Roots', 'Digi']);
+assert.strictEqual(S.rows(ss, pB.id)[2][0].name, 'Heavy');   // moving a shelf leaves the sub-shelves alone
+const sp = { r1: { shelf: pA.id, sub: u1.id }, r2: { shelf: pA.id }, r3: { shelf: pA.id, sub: u3.id }, r4: { shelf: u1.id } };
+assert.strictEqual(S.subOf(ss, sp, 'r1'), u1.id);
+assert.strictEqual(S.subOf(ss, sp, 'r3'), null);   // a sub-shelf of another shelf
+assert.strictEqual(S.shelfOf(ss, sp, 'r4'), null);   // a sub-shelf is not a shelf
+assert.deepStrictEqual(S.on(ss, sp, pA.id, ['r1', 'r2', 'r3', 'r4']), ['r1', 'r2', 'r3']);
+assert.deepStrictEqual(S.inSub(ss, sp, u1.id, ['r1', 'r2', 'r3']), ['r1']);
+assert.deepStrictEqual(S.looseIn(ss, sp, pA.id, ['r1', 'r2', 'r3', 'r4']), ['r2', 'r3']);
+assert.deepStrictEqual(S.children(ss, pA.id).map((x) => x.id).sort(), [u1.id, u2.id].sort());
+assert.deepStrictEqual(S.remove(ss, pA.id).list.map((x) => x.name).sort(), ['Heavy', 'Roots']);   // a shelf goes with its sub-shelves
+assert.strictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'b', name: 'B', row: 0, parent: 'a' }, { id: 'c', name: 'C', row: 0, parent: 'b' }, { id: 'd', name: 'D', row: 0, parent: 'gone' }] }).list.length, 2);
 
 console.log('taxonomy: ok');

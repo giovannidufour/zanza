@@ -1,10 +1,13 @@
 /* packages/taxonomy/shelves.js — the shelves of admin → Play → Which shelf (decision 0256).
    Gio files records the way he does at home: shelves he names himself, laid out on up to three rows, and records
    he puts on them. Nothing here is a list to pick from and nothing changes the shop.
-   · the shelves (play_answers, game 'quiz_def', subject 'shelves'): { n, list: [{ id, name, row }] }
+   · the shelves (play_answers, game 'quiz_def', subject 'shelves'): { n, list: [{ id, name, row, parent? }] }
      row = 0, 1 or 2; the order inside a row is the order in the list.
-   · a record on a shelf (play_answers, game 'shelf', subject = release id): { shelf: <shelf id> }
-     One shelf per record, as with the real thing. A row that names no shelf of the list counts as not placed.
+     A sub-shelf (decision 0258) is a shelf with `parent` = the id of the shelf it is in: the same thing one level
+     down, with its own three rows. A sub-shelf has no sub-shelves.
+   · a record on a shelf (play_answers, game 'shelf', subject = release id): { shelf: <shelf id>, sub?: <sub-shelf id> }
+     One shelf per record, as with the real thing, and inside it at most one sub-shelf. A row that names no shelf
+     of the list counts as not placed; a `sub` that is not a sub-shelf of that shelf counts as none.
    No DOM. CommonJS (tests), classic script (window.HighmuzikShelves). */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -23,41 +26,58 @@
     var seen = {}, list = [];
     store.list.forEach(function (s) {
       if (!s || !s.id || seen[s.id]) return;
-      seen[s.id] = true; list.push({ id: String(s.id), name: String(s.name || '').trim() || 'Shelf', row: row(s.row) });
+      seen[s.id] = true;
+      var item = { id: String(s.id), name: String(s.name || '').trim() || 'Shelf', row: row(s.row) };
+      if (s.parent) item.parent = String(s.parent);
+      list.push(item);
     });
+    // a sub-shelf whose shelf is gone, or that hangs from another sub-shelf, goes
+    list = list.filter(function (s) { return !s.parent || list.some(function (p) { return p.id === s.parent && !p.parent; }); });
     return { n: Math.max(Number(store.n) || 1, 1), list: list };
   }
   function find(store, id) { return store.list.filter(function (s) { return s.id === id; })[0] || null; }
-  // the board: one list of shelves per row, in order
-  function rows(store) {
+  function same(s, parent) { return (s.parent || null) === (parent || null); }
+  function item(s, r) { var x = { id: s.id, name: s.name, row: row(r) }; if (s.parent) x.parent = s.parent; return x; }
+  // the board: one list of shelves per row, in order. parent = a shelf id for its sub-shelves, nothing for the shelves
+  function rows(store, parent) {
     var out = []; for (var i = 0; i < ROWS; i++) out.push([]);
-    store.list.forEach(function (s) { out[row(s.row)].push(s); });
+    store.list.forEach(function (s) { if (same(s, parent)) out[row(s.row)].push(s); });
     return out;
   }
   function flat(board) { return board.reduce(function (all, r) { return all.concat(r); }, []); }
-  function add(store, name, r) {
-    var id = 's' + store.n, text = String(name || '').trim() || 'Shelf ' + (store.list.length + 1);
-    var board = rows(store); board[row(r)].push({ id: id, name: text, row: row(r) });
-    return { store: { n: store.n + 1, list: flat(board) }, id: id };
+  // the list with the board of one parent put back in board order (the others keep their place before it)
+  function withBoard(store, parent, board) { return store.list.filter(function (s) { return !same(s, parent); }).concat(flat(board)); }
+  function children(store, id) { return store.list.filter(function (s) { return s.parent === id; }); }
+  function add(store, name, r, parent) {
+    var up = parent ? find(store, parent) : null;
+    if (parent && (!up || up.parent)) return { store: store, id: null };   // one level only
+    var id = 's' + store.n, board = rows(store, parent);
+    var text = String(name || '').trim() || (parent ? 'Sub-shelf ' : 'Shelf ') + (flat(board).length + 1);
+    var made = { id: id, name: text, row: row(r) }; if (parent) made.parent = parent;
+    board[row(r)].push(made);
+    return { store: { n: store.n + 1, list: withBoard(store, parent, board) }, id: id };
   }
   function rename(store, id, name) {
     var text = String(name || '').trim();
     if (!text) return store;
-    return { n: store.n, list: store.list.map(function (s) { return s.id === id ? { id: s.id, name: text, row: s.row } : s; }) };
+    return { n: store.n, list: store.list.map(function (s) { return s.id === id ? Object.assign({}, s, { name: text }) : s; }) };
   }
-  function remove(store, id) { return { n: store.n, list: store.list.filter(function (s) { return s.id !== id; }) }; }
+  // a shelf goes with its sub-shelves
+  function remove(store, id) { return { n: store.n, list: store.list.filter(function (s) { return s.id !== id && s.parent !== id; }) }; }
   // put a shelf on a row at a place among the others of that row (index counted without the shelf itself)
   function move(store, id, r, index) {
     var s = find(store, id);
     if (!s) return store;
-    var board = rows(remove(store, id)), to = board[row(r)];
+    var board = rows(store, s.parent).map(function (list) { return list.filter(function (x) { return x.id !== id; }); }), to = board[row(r)];
     var at = index === undefined || index === null ? to.length : Math.max(0, Math.min(to.length, index));
-    to.splice(at, 0, { id: s.id, name: s.name, row: row(r) });
-    return { n: store.n, list: flat(board) };
+    to.splice(at, 0, item(s, r));
+    return { n: store.n, list: withBoard(store, s.parent, board) };
   }
-  // where a shelf is: { row, index, count } (count = shelves on its row)
+  // where a shelf is among its own: { row, index, count } (count = shelves on its row)
   function place(store, id) {
-    var board = rows(store);
+    var s = find(store, id);
+    if (!s) return null;
+    var board = rows(store, s.parent);
     for (var r = 0; r < board.length; r++) for (var i = 0; i < board[r].length; i++) if (board[r][i].id === id) return { row: r, index: i, count: board[r].length };
     return null;
   }
@@ -72,8 +92,17 @@
   // the shelf a record is on (null: still in the crate)
   function shelfOf(store, placed, recordId) {
     var a = placed && placed[recordId];
-    return a && a.shelf && find(store, a.shelf) ? a.shelf : null;
+    var s = a && a.shelf ? find(store, a.shelf) : null;
+    return s && !s.parent ? s.id : null;
   }
+  // the sub-shelf a record is in, inside its shelf (null: on the shelf, in no sub-shelf)
+  function subOf(store, placed, recordId) {
+    var shelf = shelfOf(store, placed, recordId), a = placed && placed[recordId], s = shelf && a.sub ? find(store, a.sub) : null;
+    return s && s.parent === shelf ? s.id : null;
+  }
+  // the records in a sub-shelf, and those of a shelf that are in none
+  function inSub(store, placed, subId, ids) { return ids.filter(function (id) { return subOf(store, placed, id) === subId; }); }
+  function looseIn(store, placed, shelfId, ids) { return ids.filter(function (id) { return shelfOf(store, placed, id) === shelfId && !subOf(store, placed, id); }); }
   // the records on a shelf, in the order of `ids`
   function on(store, placed, shelfId, ids) { return ids.filter(function (id) { return shelfOf(store, placed, id) === shelfId; }); }
   // the records on no shelf
@@ -89,5 +118,5 @@
   }
 
   return { ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
-    move: move, place: place, step: step, shelfOf: shelfOf, on: on, loose: loose, draw: draw };
+    move: move, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw };
 });

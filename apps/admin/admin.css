@@ -396,6 +396,8 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__tray-head > span { flex: 1 1 auto; }
 .admin-shelves__tray > p { margin: 0; }
 .admin-shelves__cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+/* a shelf's page (0258) shows all its loose records: one row that scrolls sideways, cards at the width they have on the board at 1024 */
+.admin-shelves__cards--all { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 133px; overflow-x: auto; }
 .admin-shelves__card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; cursor: grab; user-select: none; -webkit-user-select: none; }
 .admin-shelves__card > p { margin: 0; }
 .admin-shelves__cover { width: 100%; aspect-ratio: 1; background: var(--surface-media); }
