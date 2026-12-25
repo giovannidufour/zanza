@@ -403,23 +403,11 @@
     });
   }
 
-  // Shelves pages on mobile (TEMPORARY with 0269, decision 0277): "Filter" opens the tree of shelves in a layer,
-  // as the PLP's filters; a shelf is a link, so choosing one closes the layer and opens its page.
-  function initShelvesLayer() {
-    var btn = document.querySelector('[data-shelves-open]');
-    var layer = document.querySelector('[data-shelves-layer]');
-    if (!btn || !layer || !layer.showModal) return;
-    btn.addEventListener('click', function () {
-      layer.showModal();
-      layer.focus();
-      var here = layer.querySelector('[aria-current="page"]');
-      if (here && here.scrollIntoView) here.scrollIntoView({ block: 'center' });
-    });
-    layer.addEventListener('close', function () { if (document.contains(btn)) btn.focus(); });
-    layer.addEventListener('click', function (e) {
-      if (!e.target.closest) return;
-      if (e.target.closest('[data-menu-close]') || e.target.closest('a[href]')) layer.close();
-    });
+  // Shelves pages on mobile (TEMPORARY with 0269, decision 0277): the row of tags starts with the open shelf in view
+  function initShelvesRow() {
+    var row = document.querySelector('[data-shelves-row]');
+    var here = row && row.querySelector('[aria-current="page"]');
+    if (here) row.scrollLeft = Math.max(0, here.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft || 0));
   }
 
   /* ---------------------------------------------------------------- 3. soft navigation */
@@ -2597,7 +2585,7 @@
       initOfferPay();
       initContact();
       initHome();
-      initShelvesLayer();
+      initShelvesRow();
       if (window.HighmuzikAccount) window.HighmuzikAccount.init();   // customer account (scripts/account.js, decision 0101)
       if (player && audio) render();
       // screen readers and keyboard: start from the new page's main heading, like a full load would
@@ -2732,7 +2720,7 @@
   initOfferPay();
   initContact();
   initHome();
-  initShelvesLayer();
+  initShelvesRow();
   if (window.HighmuzikAccount) window.HighmuzikAccount.init();
   initSelectFocus();
 })();

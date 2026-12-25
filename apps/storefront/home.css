@@ -71,18 +71,18 @@
 .shelves-title { color: inherit; text-decoration: none; }
 .shelves-title:hover, .shelves-title:focus-visible { text-decoration: underline; }
 
-/* Mobile (decision 0277): the tree leaves the page and opens from "Filter" in a full-screen layer, as the PLP's
-   filters; with one shelf open its head goes too (the chip above names it, Play all moves to the bar). */
-.shelves-bar { display: none; grid-column: 1 / -1; }
-.shelves-layer {
-  position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none;
-  margin: 0; padding: 0; border: 0; background: var(--surface-accent); color: var(--text-strong);
-}
-.shelves-layer:not([open]) { display: none; }
-.shelves-layer::backdrop { background: var(--surface-accent); }
+/* Mobile (decision 0277): the tree leaves the page; one level of it is a row of tags that scrolls sideways and
+   bleeds into the page margins. With one shelf open its title goes (the chip above names it), Play all stays. */
+.shelves-row { display: none; grid-column: 1 / -1; }
 @media (--mobile) {
-  .shelves-bar { display: flex; }
-  .shelves-bar:not([data-open]) .hm-plp-header__rule { display: none; }   /* the first shelf's own divider follows */
   .shelves-content .home-side { display: none; }
-  .shelves-content .home-main[data-open] .hm-section-head { display: none; }
+  .shelves-row {
+    display: block; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    margin: 0 calc(-1 * var(--page-margin-mobile)); padding: var(--small) var(--page-margin-mobile);
+  }
+  .shelves-row::-webkit-scrollbar { display: none; }
+  .shelves-row__list { list-style: none; margin: 0; padding: 0; display: flex; gap: var(--small); width: max-content; }
+  .shelves-row .shelves-tree__link { white-space: nowrap; }
+  .shelves-content .home-main[data-open] .hm-section-head__title { display: none; }
+  .shelves-content .home-main[data-open] .hm-section-head__row { justify-content: flex-end; }
 }

@@ -297,4 +297,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0274](0274-shelf-kind.md) | Which shelf: every shelf is a container, a genre (default) or a tag; chips in the admin (support-1 / support-2), the shop tree keeps them all nested | 2026-12-25 |
 | [0275](0275-settings-shelves-view.md) | TEMPORARY: Settings → Shelves in the shop, a select (None + the views of Which shelf) that chooses the view the shop shows, applied at once | 2026-12-25 |
 | [0276](0276-shelves-preview-tag-colour.md) | TEMPORARY: in the shop's shelves preview a tag shelf is on surface/support-2 (tree entry and open chip) | 2026-12-25 |
-| [0277](0277-shelves-preview-mobile-filter.md) | TEMPORARY: on mobile the shelves preview has no tree on the page; "Filter" (the PLP header) opens it in a full-screen layer; with one shelf open its title row goes, Play all moves to the bar | 2026-12-25 |
+| [0277](0277-shelves-preview-mobile-row.md) | TEMPORARY: on mobile the shelves preview has no tree on the page; one level of it is a row of tags that scrolls sideways (first level, then the open shelf's sub-shelves); the open shelf's title is hidden | 2026-12-25 |
