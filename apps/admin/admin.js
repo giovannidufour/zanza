@@ -4417,7 +4417,7 @@
      sub-shelves on the three rows, and at the bottom all the records of the shelf that are in none. A record row
      is then { shelf, sub }. Moving a record to another shelf takes it out of its sub-shelf.
      The logic is packages/taxonomy/shelves.js. */
-  var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves';
+  var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves', VIEWS_ROW = 'shelf_views';
   function PlayShelves(props) {
     var parent = props.parent || null;   // a shelf id: its page, where its records go into sub-shelves (decision 0258)
     var st = useState(null), data = st[0], setData = st[1];   // { records: { id: record }, ids, store, placed, measures }
@@ -4441,8 +4441,10 @@
         var answers = {}, records = {}, ids = [];
         res[1].data.forEach(function (a) { (answers[a.game] = answers[a.game] || {})[a.subject] = a.answer; });
         playRecords(res[0].data).forEach(function (r) { records[r.id] = r; ids.push(r.id); });
-        var store = SH.clean((answers[QUIZ_DEF] || {})[SHELVES_ROW]), placed = answers.shelf || {};
-        set({ records: records, ids: ids, store: store, placed: placed, answers: answers });
+        // the view on show (decision 0260): the first one is the rows that were there before views, any other is one row
+        var def = answers[QUIZ_DEF] || {}, views = SH.views(def[VIEWS_ROW]), view = views.current, own = def[SH.viewRow(view)];
+        var store = SH.clean(own), placed = view === SH.FIRST ? answers.shelf || {} : (own && own.placed) || {};
+        set({ records: records, ids: ids, store: store, placed: placed, answers: answers, views: views, view: view });
         if (!keepTray) setTray(SH.draw(SH.loose(store, placed, ids), SH.TRAY));
       });
     }
@@ -4455,9 +4457,48 @@
       setError('Not saved: ' + bad.error.message); load(true);
       return true;
     }
-    function saveStore(next) {
-      set({ store: next });
-      return sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: next, updated_at: stamp() }).then(failed);
+    // save the view on show: its shelves, and the records that changed (`changed`) or left every shelf (`removed`).
+    // Resolves to true when it failed.
+    function persist(store, placed, changed, removed) {
+      var view = dataRef.current.view, q = function () { return sb.from('play_answers'); };
+      if (view !== SH.FIRST) return q().upsert({ game: QUIZ_DEF, subject: SH.viewRow(view), answer: { n: store.n, list: store.list, placed: placed }, updated_at: stamp() }).then(failed);
+      return Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: store, updated_at: stamp() }),
+        changed && changed.length ? q().upsert(changed.map(function (x) { return { game: 'shelf', subject: x, answer: placed[x], updated_at: stamp() }; })) : null,
+        removed && removed.length ? q().delete().eq('game', 'shelf').in('subject', removed) : null]).then(failed);
+    }
+    function saveStore(next) { set({ store: next }); return persist(next, dataRef.current.placed); }
+    // ── views (decision 0260) ──
+    function saveViews(next) { return sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: VIEWS_ROW, answer: next, updated_at: stamp() }); }
+    function showView(id) {
+      var next = SH.showView(dataRef.current.views, id);
+      setOpen(null); saveViews(next).then(function (res) { if (!failed(res)) load(false); });
+    }
+    // a new view: empty, or (copy) with the shelves and the records of the one on show
+    function addView(copy) {
+      var d = dataRef.current, made = SH.addView(d.views, copy ? SH.viewOf(d.views, d.view).name + ' copy' : '');
+      var row = copy ? { n: d.store.n, list: d.store.list, placed: SH.copyPlaced(d.store, d.placed, d.ids) } : { n: 1, list: [], placed: {} };
+      sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: SH.viewRow(made.id), answer: row, updated_at: stamp() }).then(function (res) {
+        if (failed(res)) return;
+        saveViews(made.views).then(function (out) {
+          if (failed(out)) return;
+          setName(SH.viewOf(made.views, made.id).name); load(false);
+          toast(copy ? 'Copied. You are on “' + SH.viewOf(made.views, made.id).name + '”.' : 'New view “' + SH.viewOf(made.views, made.id).name + '”.');
+        });
+      });
+    }
+    function renameView() { var d = dataRef.current, next = SH.renameView(d.views, d.view, name); set({ views: next }); saveViews(next).then(failed); }
+    function removeView() {
+      var d = dataRef.current, id = d.view, was = SH.viewOf(d.views, id), next = SH.removeView(d.views, id);
+      if (next === d.views) return;
+      var kept = { n: d.store.n, list: d.store.list, placed: d.placed }, q = function () { return sb.from('play_answers'); };
+      setOpen(null);
+      Promise.all([saveViews(next), q().delete().eq('game', QUIZ_DEF).eq('subject', SH.viewRow(id))]).then(function (res) {
+        if (failed(res)) return;
+        load(false);
+        toast('View “' + was.name + '” deleted.', function () {
+          Promise.all([q().upsert({ game: QUIZ_DEF, subject: SH.viewRow(id), answer: kept, updated_at: stamp() }), saveViews(d.views)]).then(function (out) { if (!failed(out)) load(false); });
+        });
+      });
     }
     // put a record on a shelf, or (no shelf) back in the crate
     function put(recordId, shelfId) {
@@ -4467,7 +4508,7 @@
         var inside = Object.assign({}, d.placed);
         inside[recordId] = shelfId ? { shelf: sc.id, sub: shelfId } : { shelf: sc.id };
         set({ placed: inside }); setError(null);
-        sb.from('play_answers').upsert({ game: 'shelf', subject: recordId, answer: inside[recordId], updated_at: stamp() }).then(failed);
+        persist(d.store, inside, [recordId]);
         return;
       }
       if (SH.shelfOf(d.store, d.placed, recordId) === (shelfId || null)) return;
@@ -4482,9 +4523,7 @@
         if (more) next[at] = more; else next.splice(at, 1);
         return next;
       });
-      var q = sb.from('play_answers');
-      (shelfId ? q.upsert({ game: 'shelf', subject: recordId, answer: { shelf: shelfId }, updated_at: stamp() })
-        : q.delete().eq('game', 'shelf').eq('subject', recordId)).then(failed);
+      persist(d.store, placed, shelfId ? [recordId] : [], shelfId ? [] : [recordId]);
     }
     function addShelf(row) {
       var sc = scope(), made = SH.add(dataRef.current.store, '', row, sc ? sc.id : null);
@@ -4498,15 +4537,10 @@
       ids.forEach(function (x) { if (sub) placed[x] = { shelf: shelf.parent }; else delete placed[x]; });
       var next = SH.remove(d.store, id);
       setOpen(null); set({ store: next, placed: placed });
-      var q = function () { return sb.from('play_answers'); };
-      var rowsOf = function (from) { return ids.map(function (x) { return { game: 'shelf', subject: x, answer: from[x], updated_at: stamp() }; }); };
-      Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: next, updated_at: stamp() }),
-        !ids.length ? null : sub ? q().upsert(rowsOf(placed)) : q().delete().eq('game', 'shelf').in('subject', ids)]).then(function (res) {
-        if (failed(res)) return;
+      persist(next, placed, sub ? ids : [], sub ? [] : ids).then(function (bad) {
+        if (bad) return;
         toast((sub ? 'Sub-shelf “' : 'Shelf “') + shelf.name + '” deleted.' + (ids.length ? ' ' + plural(ids.length, 'record') + (sub ? ' back on the shelf.' : ' back in the crate.') : ''), function () {
-          set(before);
-          Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: before.store, updated_at: stamp() }),
-            ids.length ? q().upsert(rowsOf(before.placed)) : null]).then(failed);
+          set(before); persist(before.store, before.placed, ids);
         });
       });
     }
@@ -4518,13 +4552,10 @@
       var ids = Object.keys(res.changed), before = { store: d.store, placed: d.placed }, placed = Object.assign({}, d.placed, res.changed);
       var where = (target.parent ? SH.find(d.store, target.parent).name + ' › ' : '') + target.name;
       setOpen(null); setInto(''); set({ store: res.store, placed: placed });
-      var q = function () { return sb.from('play_answers'); };
-      var rowsOf = function (from) { return ids.map(function (x) { return { game: 'shelf', subject: x, answer: from[x], updated_at: stamp() }; }); };
-      Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: res.store, updated_at: stamp() }), ids.length ? q().upsert(rowsOf(placed)) : null]).then(function (out) {
-        if (failed(out)) return;
+      persist(res.store, placed, ids).then(function (bad) {
+        if (bad) return;
         toast(kind === 'nest' ? '“' + shelf.name + '” is now a sub-shelf of “' + where + '”.' : plural(ids.length, 'record') + ' of “' + shelf.name + '” moved to “' + where + '”.', function () {
-          set(before);
-          Promise.all([q().upsert({ game: QUIZ_DEF, subject: SHELVES_ROW, answer: before.store, updated_at: stamp() }), ids.length ? q().upsert(rowsOf(before.placed)) : null]).then(failed);
+          set(before); persist(before.store, before.placed, ids);
         });
       });
     }
@@ -4636,6 +4667,19 @@
           measured ? h('p', { className: 'body-small admin-play__moderate' }, measured) : null,
           h(Z.Input, { variant: 'select', id: 'shelf-of-record', label: sc ? 'Sub-shelf' : 'Shelf', value: cur || '', onChange: function (e) { put(rec.id, e.target.value || null); } },
             [h('option', { key: '', value: '' }, sc ? 'In no sub-shelf' : 'Not on a shelf')].concat(boxes.map(function (s) { return h('option', { key: s.id, value: s.id }, s.name); })))));
+    } else if (open && open.views) {
+      var vw = SH.viewOf(data.views, data.view), first = data.view === SH.FIRST;
+      drawer = h(Z.Drawer, { title: 'Views', onClose: function () { setOpen(null); } },
+        h('div', { className: 'admin-shelves__detail' },
+          h('p', { className: 'body-small admin-play__moderate' }, 'A view is one way of arranging the same records: its own shelves, sub-shelves and places. Changing one view leaves the others as they are.'),
+          h('form', { className: 'admin-play__add', onSubmit: function (e) { e.preventDefault(); if (name.trim() && name.trim() !== vw.name) renameView(); } },
+            h(Z.Input, { id: 'view-name', label: 'Name of this view', value: name, onChange: function (e) { setName(e.target.value); } }),
+            h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: !name.trim() || name.trim() === vw.name }, 'Save')),
+          h('div', { className: 'admin-play__tools' },
+            h(Z.Button, { hierarchy: 'secondary', onClick: function () { addView(true); } }, 'Duplicate this view'),
+            h(Z.Button, { hierarchy: 'secondary', onClick: function () { addView(false); } }, 'New empty view')),
+          h(Z.Button, { hierarchy: 'secondary', disabled: first, onClick: removeView }, 'Delete this view'),
+          first ? h('p', { className: 'body-small admin-play__moderate' }, 'The first view stays: it is the one the other Play pages read.') : null));
     } else if (open && open.shelf && SH.find(data.store, open.shelf)) {
       var sh = SH.find(data.store, open.shelf), at = SH.place(data.store, sh.id), inside = recordsOf(sh);
       var goes = SH.targets(data.store, sh.id), pick = into.split(':'), lost = pick[0] === 'nest' && !sh.parent ? SH.children(data.store, sh.id).length : 0;
@@ -4671,9 +4715,13 @@
     var playingRecord = dock.openId ? data.ids.map(function (id) { return data.records[id]; }).filter(function (r) { return r.samples.some(function (s) { return s.id === dock.openId; }); })[0] : null;
     return h('div', { className: 'admin-section admin-play admin-shelves' },
       h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: sc ? '#play/shelf' : '#play' }, sc ? 'All shelves' : 'Back'),
-        h('p', { className: 'label-small admin-play__step' }, 'Which shelf · ' + (mine.length - looseIds.length) + ' of ' + plural(mine.length, 'record') + (sc ? ' in a sub-shelf' : ' on a shelf'))),
+        h('p', { className: 'label-small admin-play__step' }, 'Which shelf · ' + (data.views.list.length > 1 ? SH.viewOf(data.views, data.view).name + ' · ' : '') + (mine.length - looseIds.length) + ' of ' + plural(mine.length, 'record') + (sc ? ' in a sub-shelf' : ' on a shelf'))),
       error ? h(Z.Alert, null, error) : null,
       h('h1', { className: 'label-extra-large' }, sc ? sc.name : 'Your shelves'),
+      sc ? null : h('div', { className: 'admin-play__add admin-shelves__views' },
+        h(Z.Input, { variant: 'select', id: 'shelf-view', label: 'View', value: data.view, onChange: function (e) { showView(e.target.value); } },
+          data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); })),
+        h(Z.Button, { hierarchy: 'secondary', onClick: function () { setName(SH.viewOf(data.views, data.view).name); setOpen({ views: true }); } }, 'Edit views')),
       boxes.length ? null : h('p', { className: 'body-medium' }, sc ? (mine.length ? 'No sub-shelf yet. Add one, give it a name, then drag the records of this shelf into it.' : 'No record on this shelf yet. Put some on it from the board first.')
         : 'No shelf yet. Add the first one, give it a name, then drag records onto it.'),
       h('div', { className: 'admin-shelves__board' }, board.map(function (list, i) {

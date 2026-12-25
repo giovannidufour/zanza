@@ -142,6 +142,47 @@
     held(store, placed, id, ids).forEach(function (r) { changed[r] = t.parent ? { shelf: t.parent, sub: t.id } : { shelf: t.id }; });
     return { store: remove(store, id), changed: changed };
   }
+  // ── views (decision 0260): several arrangements of the same records, each with its own shelves and placements ──
+  // play_answers quiz_def / 'shelf_views': { n, current, list: [{ id, name }] }. The first view, FIRST, is the one
+  // that was there before views: its shelves are the row 'shelves' and its records the rows of game 'shelf'.
+  // Any other view is one row, quiz_def / 'shelves:<view id>': { n, list, placed: { <record id>: { shelf, sub? } } }.
+  var FIRST = 'v1';
+  function views(v) {
+    var seen = {}, list = [];
+    ((v && Array.isArray(v.list)) ? v.list : []).forEach(function (x) {
+      if (!x || !x.id || seen[x.id]) return;
+      seen[x.id] = true; list.push({ id: String(x.id), name: String(x.name || '').trim() || 'View' });
+    });
+    if (!seen[FIRST]) list.unshift({ id: FIRST, name: 'View 1' });
+    var current = v && seen[v.current] ? String(v.current) : FIRST;
+    return { n: Math.max(Number(v && v.n) || 2, 2), current: current, list: list };
+  }
+  function viewRow(id) { return id === FIRST ? 'shelves' : 'shelves:' + id; }
+  function viewOf(v, id) { return v.list.filter(function (x) { return x.id === id; })[0] || null; }
+  function addView(v, name) {
+    var id = 'v' + v.n, text = String(name || '').trim() || 'View ' + (v.list.length + 1);
+    return { views: { n: v.n + 1, current: id, list: v.list.concat([{ id: id, name: text }]) }, id: id };
+  }
+  function renameView(v, id, name) {
+    var text = String(name || '').trim();
+    if (!text) return v;
+    return { n: v.n, current: v.current, list: v.list.map(function (x) { return x.id === id ? { id: x.id, name: text } : x; }) };
+  }
+  function showView(v, id) { return viewOf(v, id) ? { n: v.n, current: id, list: v.list } : v; }
+  // the first view stays; removing the current one goes back to it
+  function removeView(v, id) {
+    if (id === FIRST || !viewOf(v, id)) return v;
+    return { n: v.n, current: v.current === id ? FIRST : v.current, list: v.list.filter(function (x) { return x.id !== id; }) };
+  }
+  // the placements of a view worth keeping in a copy: records on a shelf that exists
+  function copyPlaced(store, placed, ids) {
+    var out = {};
+    ids.forEach(function (id) {
+      var shelf = shelfOf(store, placed, id), sub = shelf && subOf(store, placed, id);
+      if (shelf) out[id] = sub ? { shelf: shelf, sub: sub } : { shelf: shelf };
+    });
+    return out;
+  }
   // n records at random from `pool`, none of `not`; rnd() is Math.random unless given
   function draw(pool, n, not, rnd) {
     var skip = {}, rest;
@@ -154,5 +195,6 @@
 
   return { ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
-    held: held, targets: targets, nest: nest, pour: pour };
+    held: held, targets: targets, nest: nest, pour: pour,
+    FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
 });
