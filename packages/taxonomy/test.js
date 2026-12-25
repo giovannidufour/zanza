@@ -235,4 +235,22 @@ assert.strictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { id: 
   assert.strictEqual(S.pour(st, pl, 'a', 'a1', all), null);                            // not into its own sub-shelf
 }
 
+// views of the shelves (decision 0260)
+{
+  let v = S.views(null);
+  assert.deepStrictEqual(v, { n: 2, current: 'v1', list: [{ id: 'v1', name: 'View 1' }] });
+  assert.strictEqual(S.viewRow('v1'), 'shelves'); assert.strictEqual(S.viewRow('v2'), 'shelves:v2');
+  const made = S.addView(v, ''); v = made.views;
+  assert.strictEqual(made.id, 'v2'); assert.strictEqual(v.current, 'v2'); assert.strictEqual(v.list[1].name, 'View 2');
+  v = S.renameView(v, 'v2', ' By rhythm '); assert.strictEqual(S.viewOf(v, 'v2').name, 'By rhythm');
+  assert.strictEqual(S.showView(v, 'v1').current, 'v1'); assert.strictEqual(S.showView(v, 'nope').current, 'v2');
+  assert.strictEqual(S.removeView(v, 'v1'), v);                       // the first view stays
+  const gone = S.removeView(v, 'v2'); assert.strictEqual(gone.current, 'v1'); assert.strictEqual(gone.list.length, 1);
+  assert.strictEqual(S.addView(gone, '').id, 'v3');                    // ids are not used twice
+  assert.strictEqual(S.views({ n: 5, current: 'gone', list: [{ id: 'v4', name: 'X' }] }).current, 'v1');
+  const st = { n: 3, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'a1', name: 'A1', row: 0, parent: 'a' }] };
+  assert.deepStrictEqual(S.copyPlaced(st, { r1: { shelf: 'a', sub: 'a1' }, r2: { shelf: 'a', sub: 'zz' }, r3: { shelf: 'gone' } }, ['r1', 'r2', 'r3', 'r4']),
+    { r1: { shelf: 'a', sub: 'a1' }, r2: { shelf: 'a' } });
+}
+
 console.log('taxonomy: ok');

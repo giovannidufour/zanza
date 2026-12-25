@@ -280,3 +280,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0257](0257-admin-pages-full-width.md) | Admin: no page max-width (was 1024 with exceptions); forms and text columns keep their own width | accepted |
 | [0258](0258-play-sub-shelves.md) | Play → Which shelf: a shelf opens to its own page with sub-shelves (one level), same board; its loose records at the bottom | accepted |
 | [0259](0259-play-move-a-whole-shelf.md) | Play → Which shelf: "Move into" in the shelf Drawer: make a shelf a sub-shelf of another, or pour its records into a shelf / sub-shelf; Undo | accepted |
+| [0260](0260-play-shelf-views.md) | Play → Which shelf: several views (arrangements) of the same records; select View + Drawer to rename, duplicate, add, delete | accepted |
