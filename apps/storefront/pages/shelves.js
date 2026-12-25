@@ -5,7 +5,8 @@
    - /shelves/<shelf id>/: the "alternative PLP" of one shelf or sub-shelf. The same tree, the open one marked; above
      the records the open shelf as a removable chip (remove = back to /shelves/); the records under it, sub-shelves
      included.
-   Grid | list as on the home (the same toggle and classes, scripts/site.js). No link in the shop points here.
+   Both pages start with the site's collection cards, as the home. Grid | list as on the home (the same toggle and
+   classes, scripts/site.js). The header has a tab "Shelves" next to Bargain crate while a view is sent.
    Data: site_texts `preview.shelves` = { name, at, list: [{ id, name, row, parent? }], placed: { <release id>: { shelf,
    sub? } } }, written by admin → Play → Which shelf → Edit views → "Show this view in the shop". Nothing saved = no page.
    A pure function: products in, React tree out. */
@@ -70,13 +71,15 @@ function Records({ id, title, items, url, href, divider }) {
 }
 
 // current = a shelf id (its page) or nothing (the start page)
-function Shelves({ view, products, site, url, current }) {
+function Shelves({ view, products, site, url, current, collections = [] }) {
   const open = current ? SH.find(view.store, current) : null;
   const path = open ? SH.label(view.store, open.id) : '';
   return h('div', { className: 'hm-page' },
-    h(SiteHeader, { site, url }),
+    h(SiteHeader, { site, url, section: 'shelves' }),
     h('main', { className: 'home-content shelves-content', 'data-view': 'grid' },
       h('h1', { className: 'hm-visually-hidden' }, open ? `${path} (${recordsIn(view, products, open.id).length})` : `Shelves: ${view.name}`),
+      // the site's collections, as on the home (decision 0174): the cards set to "Show on the home"
+      collections.length ? h(Z.HomeCollections, { className: 'home-collections shelves-collections', collections }) : null,
       open ? h('div', { className: 'shelves-active' },
         h(Z.ActiveFilter, { 'aria-label': 'Open shelf' }, [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
           h(Z.EntityChip, { key: size, label: path, size: size === 'large' ? 'large' : undefined, className: `plp-chip ${cls}`,

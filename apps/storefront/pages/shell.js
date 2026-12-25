@@ -235,7 +235,9 @@ function SiteHeader({ site, url, section, current }) {
         h(Z.Tab, { value: 'sale', href: url('/sale/') }, 'For sale'),
         tradeOn(site) ? h(Z.Tab, { value: 'trade', href: url('/trade/') }, 'For trade') : null,
         // Bargain crate (Gio 2026-11-27, decision 0201): a third tab for now, Gio will move it later
-        h(Z.Tab, { value: 'bargain', href: url('/bargain-crate/') }, 'Bargain crate')),
+        h(Z.Tab, { value: 'bargain', href: url('/bargain-crate/') }, 'Bargain crate'),
+        // TEMPORARY (decision 0269): Gio's shelves as categories, while a view is sent from the admin
+        site.shelvesPreview ? h(Z.Tab, { value: 'shelves', href: url('/shelves/') }, 'Shelves') : null),
       actions: h(React.Fragment, null,
         // Account (decision 0101): the customer's orders; state active on /account/ pages, as Bag on /bag/ (0045)
         h(Z.Button, { hierarchy: 'secondary', className: 'hm-header__account', href: url('/account/'),
@@ -272,6 +274,7 @@ function SiteMenu({ site, url, current }) {
       h(SearchForm, { url, id: 'site-search-menu', className: 'site-menu__search' }),
       h(Z.MenuGroup, null, item('sale', 'For sale', '/sale/'), trade ? item('trade', 'For trade', '/trade/') : null,
         item('bargain', 'Bargain crate', '/bargain-crate/'),
+        site.shelvesPreview ? item('shelves', 'Shelves', '/shelves/') : null,   // TEMPORARY (decision 0269)
         wantlistOn(site) ? item('wantlist', 'Check your wantlist', '/wantlist/') : null),
       // the detail becomes the signed-in email (scripts/account.js, [data-account-email]); decision 0101
       h(Z.MenuGroup, null, item('account', 'Account', '/account/', h('span', { 'data-account-email': '' }, 'Sign in to see your orders'))),

@@ -252,6 +252,13 @@ const collections = await loadCollections({ source });
 console.log(`collections: ${collections.length} (${collections.filter(c => c.on_home).length} on the home)`);
 // the home's side column (admin → Collections → Genres and tags on the home, decision 0266): [] = automatic
 const homeLinks = await loadHomeLinks({ source, texts: textRows });
+// TEMPORARY (decision 0269): the Which shelf view sent to the shop. Read here because the header of every page links
+// to /shelves/ while there is one (site.shelvesPreview).
+// The local JSON build reads the example in content/shelves-preview.json, where a record is named by its listing slug.
+const shelfRow = source === 'supabase' ? textRows.find(r => r.key === Shelves.KEY)
+  : { value: JSON.parse(fs.readFileSync(path.join(APP, 'content/shelves-preview.json'), 'utf8')) };
+const shelfView = Shelves.read(shelfRow && shelfRow.value);
+site.shelvesPreview = !!shelfView;
 console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'automatic'}`);
 
 // only now that the data is here: a failed fetch must not leave an empty dist/
@@ -385,13 +392,9 @@ const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.
 
 // TEMPORARY (decision 0269): /shelves/ and a page per shelf, from the view Gio sent from admin → Play → Which shelf
 // (site_texts `preview.shelves`). Nothing sent: no page. Every public record, sold last.
-// The local JSON build reads the example in content/shelves-preview.json, where a record is named by its listing slug.
-const shelfRow = source === 'supabase' ? textRows.find(r => r.key === Shelves.KEY)
-  : { value: JSON.parse(fs.readFileSync(path.join(APP, 'content/shelves-preview.json'), 'utf8')) };
-const shelfView = Shelves.read(shelfRow && shelfRow.value);
 if (shelfView) {
   const shown = Plp.soldLast(products.filter(p => !p.listing.bargain));
-  const shelfPage = (id) => page({ template: 'shelves_preview', title: Shelves.title(shelfView, id), body: renderToStaticMarkup(React.createElement(Shelves.Shelves, { view: shelfView, products: shown, site, url, current: id })) });
+  const shelfPage = (id) => page({ template: 'shelves_preview', title: Shelves.title(shelfView, id), body: renderToStaticMarkup(React.createElement(Shelves.Shelves, { view: shelfView, products: shown, site, url, current: id, collections: homeCollections })) });
   write('shelves/index.html', shelfPage(null));
   shelfView.store.list.forEach(s => write(`shelves/${s.id}/index.html`, shelfPage(s.id)));
   console.log(`shelves preview: "${shelfView.name}", ${shelfView.store.list.length} shelves`);
