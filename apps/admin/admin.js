@@ -5933,12 +5933,14 @@
     return sb.from('playlists').select(PLAYLIST_COLUMNS).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
   // sample id → { sample, record }: every clip the admin can put in a playlist
-  function trackIndex(rows) {
+  // genres: the genres table (id, name, parent_id); a search for a family genre also finds the genres inside it (0282)
+  function trackIndex(rows, genres) {
     var by = {};
     playRecords(rows).forEach(function (rec) {
+      var family = CR.withParents(rec.genres, genres || []);
       rec.samples.forEach(function (s, i) {
         by[s.id] = { sample: s, record: rec, title: s.title || 'Side ' + (s.track_position || i + 1),
-          search: fold([rec.name, rec.meta, s.title, s.track_position].join(' ')) };
+          search: fold([rec.name, rec.meta, s.title, s.track_position].concat(family, rec.tags).join(' ')) };   // genres and tags too (Gio 2026-12-26)
       });
     });
     return by;
@@ -6022,7 +6024,6 @@
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''));
   }
 
-  var PLAYLIST_RESULTS = 30;   // Add tracks: how many matches show at once
   function PlaylistDetail(props) {
     var mobile = useIsMobile();
     var st = useState(null), data = st[0], setData = st[1];   // { row, index }
@@ -6040,11 +6041,12 @@
       if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
     } });
     useEffect(function () {
-      Promise.all([sb.from('playlists').select(PLAYLIST_COLUMNS).eq('id', props.id).maybeSingle(), loadPlayListings()]).then(function (res) {
-        var bad = res[0].error || res[1].error;
+      Promise.all([sb.from('playlists').select(PLAYLIST_COLUMNS).eq('id', props.id).maybeSingle(), loadPlayListings(),
+        sb.from('genres').select('id,name,parent_id')]).then(function (res) {
+        var bad = res[0].error || res[1].error || res[2].error;
         if (bad) { setError(bad.message); return; }
         if (!res[0].data) { setError('This playlist does not exist (deleted?).'); return; }
-        setData({ row: res[0].data, index: trackIndex(res[1].data) });
+        setData({ row: res[0].data, index: trackIndex(res[1].data, res[2].data) });
         setName(res[0].data.name);
         setTracks((res[0].data.sample_ids || []).map(function (id) { return { key: nextId(), id: id }; }));
       });
@@ -6068,6 +6070,11 @@
     function remove(t) {
       if (dock.openId === t.key) dock.close();
       saveTracks(tracksRef.current.filter(function (x) { return x.key !== t.key; }), 'Removed ' + labelOf(t.id) + '.');
+    }
+    function removeAll(id) {   // unticked in Add tracks: every copy of that clip leaves the playlist
+      var gone = tracksRef.current.filter(function (x) { return x.id === id; });
+      if (gone.some(function (x) { return dock.openId === x.key; })) dock.close();
+      saveTracks(tracksRef.current.filter(function (x) { return x.id !== id; }), 'Removed ' + labelOf(id) + '.');
     }
     function add(id) { saveTracks(tracksRef.current.concat([{ key: nextId(), id: id }]), 'Added ' + labelOf(id) + '.'); }
     function rename() {
@@ -6140,22 +6147,23 @@
     // Add tracks: every word of the search in the record (artist, title, label, year, format) or the clip's title
     var words = fold(query).split(/\s+/).filter(Boolean);
     var all = Object.keys(index).map(function (id) { return index[id]; });
-    var found = words.length ? all.filter(function (x) { return words.every(function (w) { return x.search.indexOf(w) >= 0; }); }) : [];
+    var found = words.length ? all.filter(function (x) { return words.every(function (w) { return x.search.indexOf(w) >= 0; }); }) : all;   // nothing typed: every clip (Gio 2026-12-26)
     var inList = {}; tracks.forEach(function (t) { inList[t.id] = (inList[t.id] || 0) + 1; });
     var results = h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlist body-small' },
       h('thead', { className: 'hm-visually-hidden' }, h('tr', null,
-        mobile ? null : h('th', null, 'Photo'), h('th', null, 'Clip'), h('th', null, 'Record'), h('th', null, 'Add'))),
-      h('tbody', null, found.slice(0, PLAYLIST_RESULTS).map(function (x) {
+        h('th', null, 'In this playlist'), mobile ? null : h('th', null, 'Photo'), h('th', null, 'Clip'), h('th', null, 'Record'))),
+      h('tbody', null, found.map(function (x) {
         var preview = Object.assign({}, x.sample, { title: x.title, record: x.record });
+        // ticked = in the playlist (Gio 2026-12-26): tick adds it at the end, untick takes it out
         return h('tr', { key: x.sample.id },
+          h('td', { className: 'select' }, h(Z.Checkbox, { id: 'add-' + x.sample.id, hideLabel: true, label: 'In this playlist: ' + x.record.name + ', ' + x.title,
+            checked: !!inList[x.sample.id], onChange: function (e) { e.target.checked ? add(x.sample.id) : removeAll(x.sample.id); } })),
           mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 80) } : {})),
           h('td', { className: 'admin-playlist__play' }, mediaUrl(x.sample.audio_key)
             ? h(Z.PlayerButton, { playing: dock.playing === x.sample.id, onClick: function () { dock.toggle(preview); } }, x.title)
             : h('span', { className: 'body-small' }, x.title)),
           h('td', { className: 'admin-playlist__record' }, x.record.name,
-            h('span', { className: 'admin-playlist__meta body-extra-small' }, [x.record.meta, inList[x.sample.id] ? 'In this playlist' + (inList[x.sample.id] > 1 ? ' ×' + inList[x.sample.id] : '') : null].filter(Boolean).join(' · '))),
-          h('td', { className: 'admin-playlist__remove' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { add(x.sample.id); },
-            'aria-label': 'Add ' + x.record.name + ', ' + x.title }, 'Add')));
+            h('span', { className: 'admin-playlist__meta body-extra-small' }, [x.record.meta, x.record.genres.concat(x.record.tags).join(', '), inList[x.sample.id] > 1 ? 'In this playlist ×' + inList[x.sample.id] : null].filter(Boolean).join(' · '))));
       }))));
 
     // the player: the playlist's queue, or the one clip heard from the search
@@ -6179,10 +6187,10 @@
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''),
       h('section', { className: 'admin-section', 'aria-labelledby': 'add-tracks-title' },
         h(Z.FormSectionHead, { id: 'add-tracks-title' }, 'Add tracks'),
-        h(Z.Input, { id: 'playlist-search', variant: 'search', label: 'Search clips', value: query, placeholder: 'Artist, title, label, year…',
-          supportText: words.length ? (found.length > PLAYLIST_RESULTS ? 'First ' + PLAYLIST_RESULTS + ' of ' + found.length + ' clips' : plural(found.length, 'clip')) : plural(all.length, 'clip') + ' in your records',
+        h(Z.Input, { id: 'playlist-search', variant: 'search', label: 'Search clips', value: query, placeholder: 'Artist, title, label, year, genre, tag…',
+          supportText: words.length ? plural(found.length, 'clip') + ' of ' + all.length : plural(all.length, 'clip') + ' in your records',
           onChange: function (e) { setQuery(e.target.value); } }),
-        words.length ? results : null),
+        results),
       h(Z.Dialog, { open: confirmDelete, busy: busy, title: 'Delete ' + data.row.name + '?', confirmLabel: 'Delete playlist',
         onCancel: function () { setConfirmDelete(false); }, onConfirm: destroy },
         h('p', null, 'The playlist goes, with its order. The clips stay on their records.')),
