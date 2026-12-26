@@ -5928,7 +5928,7 @@
      a search over every clip of every record (shop, Bargain crate, Personal collection; not archived).
      A track = a sample (public.samples); the same clip can be added more than once. Every change is saved at once.
      The player is the shop's Player, as on Play: previous / next through the playlist, and it goes on by itself. */
-  var PLAYLIST_COLUMNS = 'id,name,sample_ids,marker_seconds,sort_order,created_at,updated_at';
+  var PLAYLIST_COLUMNS = 'id,name,sample_ids,marker_seconds,placeholders,sort_order,created_at,updated_at';
   function loadPlaylists() {
     return sb.from('playlists').select(PLAYLIST_COLUMNS).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
@@ -5951,16 +5951,19 @@
     function two(n) { return (n < 10 ? '0' : '') + n; }
     return hh ? hh + ':' + two(mm) + ':' + two(ss) : mm + ':' + two(ss);
   }
-  function trackCount(ids, index) {
-    var n = (ids || []).length, missing = index ? (ids || []).filter(function (id) { return !index[id]; }).length : 0;
-    return plural(n - missing, 'track') + (missing ? ' (' + missing + ' no longer found)' : '');
+  // placeholders (decision 0287): ids in sample_ids that name a placeholder, not a clip
+  function trackCount(ids, index, placeholders) {
+    ids = ids || []; placeholders = placeholders || {};
+    var slots = ids.filter(function (id) { return placeholders[id]; }).length;
+    var missing = index ? ids.filter(function (id) { return !index[id] && !placeholders[id]; }).length : 0;
+    return plural(ids.length - slots - missing, 'track') + (slots ? ' · ' + plural(slots, 'placeholder') : '') + (missing ? ' (' + missing + ' no longer found)' : '');
   }
-  function newPlaylist(name, ids, markers) {
+  function newPlaylist(name, ids, markers, placeholders) {
     // first in the list: one less than the smallest sort_order
     return sb.from('playlists').select('sort_order').order('sort_order', { ascending: true }).limit(1).then(function (res) {
       if (res.error) throw res.error;
       var first = res.data && res.data[0] ? res.data[0].sort_order - 1 : 0;
-      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], marker_seconds: markers || [], sort_order: first }).select(PLAYLIST_COLUMNS).single();
+      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], marker_seconds: markers || [], placeholders: placeholders || {}, sort_order: first }).select(PLAYLIST_COLUMNS).single();
     }).then(function (res) { if (res.error) throw res.error; return res.data; });
   }
 
@@ -6007,7 +6010,7 @@
     var list = mobile
       ? h('ul', Object.assign({ className: 'admin-rows admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
           return h(Z.ListingRow, Object.assign({ key: r.id, href: '#playlists/' + r.id, title: r.name, handle: handle(r, i),
-            meta: trackCount(r.sample_ids, data.index) + ' · ' + whenText(r.updated_at) }, d.rowProps(i)));
+            meta: trackCount(r.sample_ids, data.index, r.placeholders) + ' · ' + whenText(r.updated_at) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
       : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlists body-small' },
           h('thead', null, h('tr', null,
@@ -6017,7 +6020,7 @@
             return h('tr', d.rowProps(i),
               h('td', { className: 'handle' }, handle(r, i)),
               h('td', { className: 'name' }, h('a', { href: '#playlists/' + r.id, draggable: false }, r.name)),
-              h('td', null, trackCount(r.sample_ids, data.index)),
+              h('td', null, trackCount(r.sample_ids, data.index, r.placeholders)),
               h('td', null, whenText(r.updated_at)));
           }) : h('tr', null, h('td', { colSpan: 4 }, empty)))));
     return h('div', { className: 'admin-section admin-listings' },
@@ -6044,7 +6047,9 @@
     var queueRef = useRef([]);
     var du = useState({}), durations = du[0], setDurations = du[1];
     var mk = useState([]), markers = mk[0], setMarkers = mk[1];   // seconds in the running time (decision 0286)
-    var mi = useState(''), markerInput = mi[0], setMarkerInput = mi[1];   // sample id → seconds, read from the files (Gio 2026-12-26)
+    var mi = useState(''), markerInput = mi[0], setMarkerInput = mi[1];
+    var ps = useState({}), slots = ps[0], setSlots = ps[1];   // placeholders (decision 0287): id → { title, seconds }
+    var slotsRef = useRef(slots); slotsRef.current = slots;   // sample id → seconds, read from the files (Gio 2026-12-26)
     var dock = usePlayDock({ onEnded: function (key) {   // the playlist goes on by itself
       var q = queueRef.current, at = q.map(function (x) { return x.id; }).indexOf(key);
       if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
@@ -6058,20 +6063,36 @@
         setData({ row: res[0].data, index: trackIndex(res[1].data, res[2].data) });
         setName(res[0].data.name);
         setMarkers(res[0].data.marker_seconds || []);
+        setSlots(res[0].data.placeholders || {});
         setTracks((res[0].data.sample_ids || []).map(function (id) { return { key: nextId(), id: id }; }));
       });
     }, []);
 
     function saved(text) { setMessage({ error: false, text: text }); }
     function failed(text, err) { setMessage({ error: true, text: text + ': ' + err.message }); }
-    function saveTracks(next, text) {
-      var before = tracksRef.current;
-      setTracks(next); tracksRef.current = next;   // at once on screen
-      sb.from('playlists').update({ sample_ids: next.map(function (t) { return t.id; }), updated_at: new Date().toISOString() }).eq('id', props.id)
+    // nextSlots: the placeholders after the change (default: as they are); the ones no longer in the list are dropped
+    function saveTracks(next, text, nextSlots) {
+      var before = tracksRef.current, beforeSlots = slotsRef.current, keep = {};
+      next.forEach(function (t) { var p = (nextSlots || slotsRef.current)[t.id]; if (p) keep[t.id] = p; });
+      setTracks(next); tracksRef.current = next; setSlots(keep); slotsRef.current = keep;   // at once on screen
+      sb.from('playlists').update({ sample_ids: next.map(function (t) { return t.id; }), placeholders: keep, updated_at: new Date().toISOString() }).eq('id', props.id)
         .then(function (res) {
-          if (res.error) { setTracks(before); tracksRef.current = before; failed('Not saved', res.error); }
+          if (res.error) { setTracks(before); tracksRef.current = before; setSlots(beforeSlots); slotsRef.current = beforeSlots; failed('Not saved', res.error); }
           else saved(text);
         });
+    }
+    function newId() { return window.crypto && crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, function () { return (Math.random() * 16 | 0).toString(16); }); }
+    function addPlaceholder() {
+      var id = newId(), next = Object.assign({}, slotsRef.current); next[id] = { title: '', seconds: null };
+      saveTracks(tracksRef.current.concat([{ key: nextId(), id: id }]), 'Placeholder added at the end. Name it, give it a length, drag it where it goes.', next);
+    }
+    // a placeholder's name or length, saved when the field is left (length typed in minutes, as the markers)
+    function editPlaceholder(id, patch) {
+      var cur = slotsRef.current[id]; if (!cur) return;
+      var p = Object.assign({}, cur, patch);
+      if (p.title === cur.title && p.seconds === cur.seconds) return;
+      var next = Object.assign({}, slotsRef.current); next[id] = p;
+      saveTracks(tracksRef.current, 'Placeholder saved.', next);
     }
     function move(from, to) {
       var next = tracksRef.current.slice(); var it = next.splice(from, 1)[0]; next.splice(to, 0, it);
@@ -6118,7 +6139,7 @@
     function duplicate() {
       if (busy) return;
       setBusy(true);
-      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; }), markers).then(function (row) {
+      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; }), markers, slots).then(function (row) {
         toast('Duplicated as ' + row.name + '.');
         location.hash = '#playlists/' + row.id;
       }, function (err) { setBusy(false); failed('Not duplicated', err); });
@@ -6170,7 +6191,7 @@
     if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
 
     var index = data.index;
-    function labelOf(id) { var t = index[id]; return t ? t.record.name + ', ' + t.title : 'a track'; }
+    function labelOf(id) { var t = index[id]; return t ? t.record.name + ', ' + t.title : slots[id] ? 'placeholder ' + (slots[id].title || '(no name)') : 'a track'; }
     // the player's queue: one entry per playable track, its id = the track's key (a clip can be in twice)
     var queue = tracks.filter(function (t) { return index[t.id] && mediaUrl(index[t.id].sample.audio_key); }).map(function (t) {
       var x = index[t.id];
@@ -6180,10 +6201,13 @@
     function entryOf(t) { return queue.filter(function (q) { return q.id === t.key; })[0]; }
     function playAll() { if (queue.length) dock.toggle(queue[0]); }
     // total length of the playable tracks; while some are still being read, or cannot be read, "at least"
+    // the rows that take time: playable clips and placeholders (a placeholder with no length counts 0)
+    var timed = tracks.filter(function (t) { return slots[t.id] || entryOf(t); });
+    function rowLength(t) { return slots[t.id] ? slots[t.id].seconds || 0 : lengthOf(t.id); }
     function totalText() {
-      if (!queue.length) return null;
+      if (!timed.length) return null;
       var sum = 0, unknown = 0;
-      queue.forEach(function (q) { var l = lengthOf(tracks.filter(function (t) { return t.key === q.id; })[0].id); if (l) sum += l; else unknown++; });
+      timed.forEach(function (t) { var l = rowLength(t); if (l) sum += l; else if (!slots[t.id]) unknown++; });
       if (!sum) return unknown ? 'Total length: reading…' : null;
       return 'Total ' + (unknown ? 'at least ' : '') + clockText(sum);
     }
@@ -6191,33 +6215,47 @@
     /* the running time (decision 0286): where each playable track starts, and which markers fall inside it. A track whose
        length is not known yet stops the count: the times after it stay empty until it is read. */
     var startAt = {}, markersIn = {}, clock = 0, counting = true;
-    queue.forEach(function (q) {
-      var len = lengthOf(tracks.filter(function (t) { return t.key === q.id; })[0].id);
+    timed.forEach(function (t) {
+      var len = rowLength(t);
       if (!counting) return;
-      startAt[q.id] = clock;
-      if (!len) { counting = false; return; }
-      markersIn[q.id] = markers.filter(function (m) { return m >= clock && m < clock + len; }).map(function (m) { return { at: m, into: m - clock }; });
+      startAt[t.key] = clock;
+      if (!len) { if (!slots[t.id]) counting = false; return; }
+      markersIn[t.key] = markers.filter(function (m) { return m >= clock && m < clock + len; }).map(function (m) { return { at: m, into: m - clock }; });
       clock += len;
     });
     var notReached = counting ? markers.filter(function (m) { return m >= clock; }) : [];
 
     function handle(t, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: tracks.length, onMove: d.keyboardMove, name: labelOf(t.id) }); }
     function trackRow(t, i) {
-      var x = index[t.id], q = entryOf(t);
-      return h('tr', Object.assign({}, d.rowProps(i)),
+      var x = index[t.id], q = entryOf(t), slot = slots[t.id];
+      return h('tr', Object.assign({}, d.rowProps(i), slot ? { className: 'admin-playlist__slot' } : null),
         h('td', { className: 'handle' }, handle(t, i)),
         h('td', { className: 'admin-playlist__time num' },
-          q && t.key in startAt ? h('span', { className: 'admin-playlist__start body-extra-small' }, clockText(startAt[t.key])) : null,
+          (q || slot) && t.key in startAt ? h('span', { className: 'admin-playlist__start body-extra-small' }, clockText(startAt[t.key])) : null,
           (markersIn[t.key] || []).map(function (m) {
             return h('span', { key: m.at, className: 'admin-playlist__marker' },
               h(Z.Tag, { kind: 'tag', size: 'small' }, clockText(m.at)),
               m.into ? h('span', { className: 'body-extra-small' }, clockText(m.into) + ' in') : null);
           })),
         mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x && x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 160) } : {})),
-        h('td', { className: 'admin-playlist__play' }, q
+        slot ? h('td', { className: 'admin-playlist__play' }, h('span', { className: 'body-small' }, 'Placeholder')) : null,
+        slot ? h('td', { className: 'admin-playlist__record' }, h('div', { className: 'admin-playlist__slot-fields' },
+          h(Z.Input, { key: 'n' + t.id, id: 'slot-name-' + t.key, label: 'Name', size: 'compact', defaultValue: slot.title, placeholder: 'e.g. a steppers tune',
+            onBlur: function (e) { editPlaceholder(t.id, { title: e.target.value.trim() }); },
+            onKeyDown: function (e) { if (e.key === 'Enter') e.target.blur(); } }),
+          h(Z.Input, { key: 'l' + t.id, id: 'slot-length-' + t.key, label: 'Length', size: 'compact', suffix: 'min', inputMode: 'decimal',
+            defaultValue: slot.seconds ? clockText(slot.seconds) : '', placeholder: '4:00',
+            onBlur: function (e) {
+              var v = e.target.value.trim().replace(',', '.'), m = v.match(/^(\d+)(?::([0-5]\d))?$/), sec = null;
+              if (m) sec = Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0); else if (/^\d+(\.\d+)?$/.test(v)) sec = Math.round(Number(v) * 60);
+              if (v && !(sec > 0)) { setMessage({ error: true, text: 'Type the length in minutes, e.g. 4 or 4:30.' }); return; }
+              editPlaceholder(t.id, { seconds: sec || null });
+            },
+            onKeyDown: function (e) { if (e.key === 'Enter') e.target.blur(); } }))) : null,
+        slot ? null : h('td', { className: 'admin-playlist__play' }, q
           ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { dock.toggle(q); } }, x.title)
           : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
-        h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
+        slot ? null : h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
           x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) : null, x.record.meta].filter(Boolean).join(' · ')) : null),
         h('td', { className: 'admin-playlist__remove' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { remove(t); },
           'aria-label': 'Remove ' + labelOf(t.id) }, 'Remove')));
@@ -6265,11 +6303,12 @@
           h(Z.Button, { hierarchy: 'primary', disabled: !queue.length, onClick: playAll }, 'Play all'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: duplicate }, 'Duplicate'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: function () { setConfirmDelete(true); } }, 'Delete'))),
-      h('p', { className: 'body-small' }, [trackCount(tracks.map(function (t) { return t.id; }), index), totalText(), tracks.length > 1 ? 'drag to reorder' : null].filter(Boolean).join(' · ')),
+      h('p', { className: 'body-small' }, [trackCount(tracks.map(function (t) { return t.id; }), index, slots), totalText(), tracks.length > 1 ? 'drag to reorder' : null].filter(Boolean).join(' · ')),
       h('div', { className: 'admin-playlist__markers' },
         h(Z.Input, { id: 'playlist-marker', label: 'Add marker', suffix: 'min', inputMode: 'decimal', value: markerInput, placeholder: '30',
           onChange: function (e) { setMarkerInput(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addMarker(); } } }),
         h(Z.Button, { hierarchy: 'secondary', disabled: !markerInput.trim(), onClick: addMarker }, 'Add marker'),
+        h(Z.Button, { hierarchy: 'secondary', onClick: addPlaceholder }, 'Add placeholder'),
         markers.length ? h('div', { className: 'admin-playlist__marker-chips' }, markers.map(function (m) {
           return h(Z.EntityChip, { key: m, label: clockText(m), removeLabel: 'Remove marker at ' + clockText(m), onRemove: function () { removeMarker(m); } });
         })) : null),
