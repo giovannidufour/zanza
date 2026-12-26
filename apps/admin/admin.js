@@ -4419,7 +4419,7 @@
   function loadPlayListings() {
     return sb.from('listings').select('id,sku,slug,status,section,custom_title,photo_keys,original_keys,sort_order,created_at,release_id,' +
         'release:releases(year,year_precision,format,country,genres,discogs_release_id,label_entity:labels(name),tag_rows:release_tags(tag:tags(name)),' +
-        'lines:release_lines(position,artist,title),samples(id,title,track_position,audio_key,sort))')
+        'lines:release_lines(position,artist,title),samples(id,title,track_position,audio_key,sort,duration_s))')
         .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
   // one record per release: the copy with photos (a shop copy before a personal one) stands for it
@@ -5945,6 +5945,12 @@
     });
     return by;
   }
+  // 1:02:34 or 3:05
+  function clockText(sec) {
+    sec = Math.round(sec); var hh = Math.floor(sec / 3600), mm = Math.floor(sec % 3600 / 60), ss = sec % 60;
+    function two(n) { return (n < 10 ? '0' : '') + n; }
+    return hh ? hh + ':' + two(mm) + ':' + two(ss) : mm + ':' + two(ss);
+  }
   function trackCount(ids, index) {
     var n = (ids || []).length, missing = index ? (ids || []).filter(function (id) { return !index[id]; }).length : 0;
     return plural(n - missing, 'track') + (missing ? ' (' + missing + ' no longer found)' : '');
@@ -6036,6 +6042,7 @@
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
     var tracksRef = useRef(tracks); tracksRef.current = tracks;
     var queueRef = useRef([]);
+    var du = useState({}), durations = du[0], setDurations = du[1];   // sample id → seconds, read from the files (Gio 2026-12-26)
     var dock = usePlayDock({ onEnded: function (key) {   // the playlist goes on by itself
       var q = queueRef.current, at = q.map(function (x) { return x.id; }).indexOf(key);
       if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
@@ -6106,6 +6113,34 @@
       });
     }
 
+    /* the length of each track: samples.duration_s when set, otherwise read from the file's metadata, three at a time;
+       one that cannot be read stays unknown (the total then says "at least") */
+    useEffect(function () {
+      if (!data) return;
+      var todo = tracks.map(function (t) { return t.id; }).filter(function (id, i, a) {
+        var x = data.index[id]; return a.indexOf(id) === i && x && !(id in durations) && !(x.sample.duration_s > 0) && mediaUrl(x.sample.audio_key);
+      });
+      if (!todo.length) return;
+      var alive = true, found = {}, next = 0;
+      function one() {
+        if (!alive || next >= todo.length) return Promise.resolve();
+        var id = todo[next++];
+        return new Promise(function (done) {
+          var a = new Audio(); a.preload = 'metadata';
+          a.onloadedmetadata = function () { found[id] = isFinite(a.duration) ? a.duration : null; done(); };
+          a.onerror = function () { found[id] = null; done(); };
+          a.src = mediaUrl(data.index[id].sample.audio_key);
+        }).then(one);
+      }
+      Promise.all([one(), one(), one()]).then(function () { if (alive) setDurations(function (cur) { return Object.assign({}, cur, found); }); });
+      return function () { alive = false; };
+    }, [data, tracks.map(function (t) { return t.id; }).join(',')]);
+    function lengthOf(id) {
+      var x = data && data.index[id];
+      if (x && x.sample.duration_s > 0) return x.sample.duration_s;
+      return durations[id] > 0 ? durations[id] : null;
+    }
+
     var d = Z.useDragOrder({ count: tracks.length, onMove: move,
       keyOf: function (i) { return tracks[i].key; }, nameOf: function (i) { return labelOf(tracks[i].id); } });
     if (error) return h('div', { className: 'admin-section' },
@@ -6123,6 +6158,14 @@
     queueRef.current = queue;
     function entryOf(t) { return queue.filter(function (q) { return q.id === t.key; })[0]; }
     function playAll() { if (queue.length) dock.toggle(queue[0]); }
+    // total length of the playable tracks; while some are still being read, or cannot be read, "at least"
+    function totalText() {
+      if (!queue.length) return null;
+      var sum = 0, unknown = 0;
+      queue.forEach(function (q) { var l = lengthOf(tracks.filter(function (t) { return t.key === q.id; })[0].id); if (l) sum += l; else unknown++; });
+      if (!sum) return unknown ? 'Total length: reading…' : null;
+      return 'Total ' + (unknown ? 'at least ' : '') + clockText(sum);
+    }
 
     function handle(t, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: tracks.length, onMove: d.keyboardMove, name: labelOf(t.id) }); }
     function trackRow(t, i) {
@@ -6134,7 +6177,7 @@
           ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { dock.toggle(q); } }, x.title)
           : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
         h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
-          x && x.record.meta ? h('span', { className: 'admin-playlist__meta body-extra-small' }, x.record.meta) : null),
+          x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) : null, x.record.meta].filter(Boolean).join(' · ')) : null),
         h('td', { className: 'admin-playlist__remove' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { remove(t); },
           'aria-label': 'Remove ' + labelOf(t.id) }, 'Remove')));
     }
@@ -6181,7 +6224,7 @@
           h(Z.Button, { hierarchy: 'primary', disabled: !queue.length, onClick: playAll }, 'Play all'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: duplicate }, 'Duplicate'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: function () { setConfirmDelete(true); } }, 'Delete'))),
-      h('p', { className: 'body-small' }, trackCount(tracks.map(function (t) { return t.id; }), index) + (tracks.length > 1 ? ' · drag to reorder' : '')),
+      h('p', { className: 'body-small' }, [trackCount(tracks.map(function (t) { return t.id; }), index), totalText(), tracks.length > 1 ? 'drag to reorder' : null].filter(Boolean).join(' · ')),
       list,
       h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''),
