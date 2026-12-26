@@ -5928,7 +5928,7 @@
      a search over every clip of every record (shop, Bargain crate, Personal collection; not archived).
      A track = a sample (public.samples); the same clip can be added more than once. Every change is saved at once.
      The player is the shop's Player, as on Play: previous / next through the playlist, and it goes on by itself. */
-  var PLAYLIST_COLUMNS = 'id,name,sample_ids,sort_order,created_at,updated_at';
+  var PLAYLIST_COLUMNS = 'id,name,sample_ids,marker_seconds,sort_order,created_at,updated_at';
   function loadPlaylists() {
     return sb.from('playlists').select(PLAYLIST_COLUMNS).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
@@ -5955,12 +5955,12 @@
     var n = (ids || []).length, missing = index ? (ids || []).filter(function (id) { return !index[id]; }).length : 0;
     return plural(n - missing, 'track') + (missing ? ' (' + missing + ' no longer found)' : '');
   }
-  function newPlaylist(name, ids) {
+  function newPlaylist(name, ids, markers) {
     // first in the list: one less than the smallest sort_order
     return sb.from('playlists').select('sort_order').order('sort_order', { ascending: true }).limit(1).then(function (res) {
       if (res.error) throw res.error;
       var first = res.data && res.data[0] ? res.data[0].sort_order - 1 : 0;
-      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], sort_order: first }).select(PLAYLIST_COLUMNS).single();
+      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], marker_seconds: markers || [], sort_order: first }).select(PLAYLIST_COLUMNS).single();
     }).then(function (res) { if (res.error) throw res.error; return res.data; });
   }
 
@@ -6042,7 +6042,9 @@
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
     var tracksRef = useRef(tracks); tracksRef.current = tracks;
     var queueRef = useRef([]);
-    var du = useState({}), durations = du[0], setDurations = du[1];   // sample id → seconds, read from the files (Gio 2026-12-26)
+    var du = useState({}), durations = du[0], setDurations = du[1];
+    var mk = useState([]), markers = mk[0], setMarkers = mk[1];   // seconds in the running time (decision 0286)
+    var mi = useState(''), markerInput = mi[0], setMarkerInput = mi[1];   // sample id → seconds, read from the files (Gio 2026-12-26)
     var dock = usePlayDock({ onEnded: function (key) {   // the playlist goes on by itself
       var q = queueRef.current, at = q.map(function (x) { return x.id; }).indexOf(key);
       if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
@@ -6055,6 +6057,7 @@
         if (!res[0].data) { setError('This playlist does not exist (deleted?).'); return; }
         setData({ row: res[0].data, index: trackIndex(res[1].data, res[2].data) });
         setName(res[0].data.name);
+        setMarkers(res[0].data.marker_seconds || []);
         setTracks((res[0].data.sample_ids || []).map(function (id) { return { key: nextId(), id: id }; }));
       });
     }, []);
@@ -6084,6 +6087,24 @@
       saveTracks(tracksRef.current.filter(function (x) { return x.id !== id; }), 'Removed ' + labelOf(id) + '.');
     }
     function add(id) { saveTracks(tracksRef.current.concat([{ key: nextId(), id: id }]), 'Added ' + labelOf(id) + '.'); }
+    // markers (decision 0286): typed in minutes ("30", "45.5" or "30:30"), saved as seconds, sorted
+    function saveMarkers(next, text) {
+      var before = markers;
+      setMarkers(next);
+      sb.from('playlists').update({ marker_seconds: next, updated_at: new Date().toISOString() }).eq('id', props.id).then(function (res) {
+        if (res.error) { setMarkers(before); failed('Markers not saved', res.error); } else saved(text);
+      });
+    }
+    function addMarker() {
+      var v = markerInput.trim().replace(',', '.'), m = v.match(/^(\d+)(?::([0-5]\d))?$/), sec;
+      if (m) sec = Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
+      else if (/^\d+(\.\d+)?$/.test(v)) sec = Math.round(Number(v) * 60);
+      if (!(sec > 0)) { setMessage({ error: true, text: 'Type the marker in minutes, e.g. 30 or 30:30.' }); return; }
+      setMarkerInput('');
+      if (markers.indexOf(sec) >= 0) return;
+      saveMarkers(markers.concat([sec]).sort(function (a, b) { return a - b; }), 'Marker at ' + clockText(sec) + ' added.');
+    }
+    function removeMarker(sec) { saveMarkers(markers.filter(function (x) { return x !== sec; }), 'Marker at ' + clockText(sec) + ' removed.'); }
     function rename() {
       var v = name.trim();
       if (!v) { setName(data.row.name); setMessage({ error: true, text: 'A playlist needs a name.' }); return; }
@@ -6097,7 +6118,7 @@
     function duplicate() {
       if (busy) return;
       setBusy(true);
-      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; })).then(function (row) {
+      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; }), markers).then(function (row) {
         toast('Duplicated as ' + row.name + '.');
         location.hash = '#playlists/' + row.id;
       }, function (err) { setBusy(false); failed('Not duplicated', err); });
@@ -6167,11 +6188,31 @@
       return 'Total ' + (unknown ? 'at least ' : '') + clockText(sum);
     }
 
+    /* the running time (decision 0286): where each playable track starts, and which markers fall inside it. A track whose
+       length is not known yet stops the count: the times after it stay empty until it is read. */
+    var startAt = {}, markersIn = {}, clock = 0, counting = true;
+    queue.forEach(function (q) {
+      var len = lengthOf(tracks.filter(function (t) { return t.key === q.id; })[0].id);
+      if (!counting) return;
+      startAt[q.id] = clock;
+      if (!len) { counting = false; return; }
+      markersIn[q.id] = markers.filter(function (m) { return m >= clock && m < clock + len; }).map(function (m) { return { at: m, into: m - clock }; });
+      clock += len;
+    });
+    var notReached = counting ? markers.filter(function (m) { return m >= clock; }) : [];
+
     function handle(t, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: tracks.length, onMove: d.keyboardMove, name: labelOf(t.id) }); }
     function trackRow(t, i) {
       var x = index[t.id], q = entryOf(t);
       return h('tr', Object.assign({}, d.rowProps(i)),
         h('td', { className: 'handle' }, handle(t, i)),
+        h('td', { className: 'admin-playlist__time num' },
+          q && t.key in startAt ? h('span', { className: 'admin-playlist__start body-extra-small' }, clockText(startAt[t.key])) : null,
+          (markersIn[t.key] || []).map(function (m) {
+            return h('span', { key: m.at, className: 'admin-playlist__marker' },
+              h(Z.Tag, { kind: 'tag', size: 'small' }, clockText(m.at)),
+              m.into ? h('span', { className: 'body-extra-small' }, clockText(m.into) + ' in') : null);
+          })),
         mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x && x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 160) } : {})),
         h('td', { className: 'admin-playlist__play' }, q
           ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { dock.toggle(q); } }, x.title)
@@ -6183,9 +6224,9 @@
     }
     var list = h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlist body-small' },
       h('thead', { className: 'hm-visually-hidden' }, h('tr', null,
-        h('th', null, 'Order'), mobile ? null : h('th', null, 'Photo'), h('th', null, 'Clip'), h('th', null, 'Record'), h('th', null, 'Remove'))),
+        h('th', null, 'Order'), h('th', null, 'Starts at, markers'), mobile ? null : h('th', null, 'Photo'), h('th', null, 'Clip'), h('th', null, 'Record'), h('th', null, 'Remove'))),
       h('tbody', Object.assign({ className: 'admin-sortable' }, d.listProps), tracks.length ? tracks.map(function (t, i) { return trackRow(t, i); })
-        : h('tr', null, h('td', { colSpan: 5 }, 'No tracks yet. Add them below.')))));
+        : h('tr', null, h('td', { colSpan: 6 }, 'No tracks yet. Add them below.')))));
 
     // Add tracks: every word of the search in the record (artist, title, label, year, format) or the clip's title
     var words = fold(query).split(/\s+/).filter(Boolean);
@@ -6225,7 +6266,15 @@
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: duplicate }, 'Duplicate'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: function () { setConfirmDelete(true); } }, 'Delete'))),
       h('p', { className: 'body-small' }, [trackCount(tracks.map(function (t) { return t.id; }), index), totalText(), tracks.length > 1 ? 'drag to reorder' : null].filter(Boolean).join(' · ')),
+      h('div', { className: 'admin-playlist__markers' },
+        h(Z.Input, { id: 'playlist-marker', label: 'Add marker', suffix: 'min', inputMode: 'decimal', value: markerInput, placeholder: '30',
+          onChange: function (e) { setMarkerInput(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addMarker(); } } }),
+        h(Z.Button, { hierarchy: 'secondary', disabled: !markerInput.trim(), onClick: addMarker }, 'Add marker'),
+        markers.length ? h('div', { className: 'admin-playlist__marker-chips' }, markers.map(function (m) {
+          return h(Z.EntityChip, { key: m, label: clockText(m), removeLabel: 'Remove marker at ' + clockText(m), onRemove: function () { removeMarker(m); } });
+        })) : null),
       list,
+      notReached.length ? h('p', { className: 'body-small' }, 'Not reached yet: ' + notReached.map(clockText).join(', ') + ' (the playlist lasts ' + clockText(clock) + ').') : null,
       h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''),
       h('section', { className: 'admin-section', 'aria-labelledby': 'add-tracks-title' },
