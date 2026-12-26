@@ -47,7 +47,13 @@
 
   function hasRule(c) { return !!((c.years || []).length || (c.genres || []).length || (c.tags || []).length); }
 
+  // records added by hand (decision 0283, migration 0057): c.releases = release ids, record.id = its release id
+  function byHand(c, record) { return !!record.id && (c.releases || []).indexOf(record.id) !== -1; }
+  function hasAny(c) { return hasRule(c) || (c.releases || []).length > 0; }
+
+  // in the collection: added by hand, or matching every rule that is filled in
   function matches(c, record) {
+    if (byHand(c, record)) return true;
     if (!hasRule(c)) return false;
     if ((c.years || []).length && !yearMatches(record, c.years)) return false;
     if ((c.genres || []).length && !anyOf(record.genres, c.genres)) return false;
@@ -59,7 +65,8 @@
   function summary(c) {
     return [['Years', c.years], ['Genres', c.genres], ['Tags', c.tags]]
       .filter(function (r) { return (r[1] || []).length; })
-      .map(function (r) { return r[0] + ': ' + r[1].join(', '); }).join(' · ');
+      .map(function (r) { return r[0] + ': ' + r[1].join(', '); })
+      .concat((c.releases || []).length ? ['Added by hand: ' + c.releases.length] : []).join(' · ');
   }
 
   // years as typed in the admin → the stored values, sorted (decades before the years inside them); bad ones listed
@@ -81,8 +88,25 @@
         .filter(Boolean);
     }
     return { id: row.id, name: row.name, slug: row.slug, on_home: row.on_home !== false, sort_order: row.sort_order,
-      years: row.years || [], genres: names(row.genre_ids, genres), tags: names(row.tag_ids, tags) };
+      years: row.years || [], genres: names(row.genre_ids, genres), tags: names(row.tag_ids, tags),
+      releases: row.release_ids || [] };
   }
 
-  return { parseYear: parseYear, matches: matches, hasRule: hasRule, summary: summary, cleanYears: cleanYears, resolve: resolve };
+  // genre families (decision 0282, migration 0056): a genre can be inside another (genres.parent_id). A record of
+  // "Late Dancehall" is also a record of "Dancehall": names + the names of every genre above them, own names first.
+  // genres = [{ id, name, parent_id }]; without parents (or without the list) the names come back as they are.
+  function withParents(names, genres) {
+    var out = (names || []).slice(), byId = {}, byName = {};
+    (genres || []).forEach(function (g) { byId[g.id] = g; byName[g.name] = g; });
+    (names || []).forEach(function (n) {
+      var g = byName[n], hops = 0;
+      while (g && g.parent_id && byId[g.parent_id] && hops++ < 50) {
+        g = byId[g.parent_id];
+        if (out.indexOf(g.name) === -1) out.push(g.name);
+      }
+    });
+    return out;
+  }
+
+  return { withParents: withParents, byHand: byHand, hasAny: hasAny, parseYear: parseYear, matches: matches, hasRule: hasRule, summary: summary, cleanYears: cleanYears, resolve: resolve };
 });

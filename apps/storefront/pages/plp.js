@@ -16,7 +16,8 @@ const decadeOf = (year) => (year ? `${Math.floor(year / 10) * 10}s` : null);
 // facet → values of one product. Genre = Discogs styles (release.genres, 0048); Tags = the shop's own tags
 // (release.tags, migration 0011). `key` is the URL parameter. The macro genre (release.macro_genre) is not shown.
 const FACETS = [
-  { key: 'genre', label: 'Genre', values: (p) => p.release.genres || [], order: 'count' },
+  // a genre also counts the records of the genres inside it (genres_all, decision 0282)
+  { key: 'genre', label: 'Genre', values: (p) => p.release.genres_all || p.release.genres || [], order: 'count' },
   { key: 'format', label: 'Format', values: (p) => (p.release.format ? [p.release.format] : []), order: 'format' },
   { key: 'decade', label: 'Decade', values: (p) => [decadeOf(p.release.year)].filter(Boolean), order: 'name' },
   { key: 'tag', label: 'Tags', values: (p) => p.release.tags || [], order: 'count' }
@@ -70,7 +71,7 @@ function searchTextOf(p) {
   const tracks = (r.tracklist || []).map((t) => (typeof t === 'string' ? t : (t && t.title) || ''));
   const lines = (r.lines || []).flatMap((l) => [l.artist, l.title]);
   const parts = [r.name, r.artist, r.title, ...lines, ...artistRefs(r).map((a) => a.name), r.label,
-    (labelRef(r) || {}).name, r.cat_no, ...(r.genres || []), ...(r.tags || []), ...tracks, ...credits];
+    (labelRef(r) || {}).name, r.cat_no, ...(r.genres_all || r.genres || []), ...(r.tags || []), ...tracks, ...credits];
   return [...new Set(parts.map(searchWords).filter(Boolean))].join(' ');
 }
 // sold copies stay on the list (Gio 2026-11-12) behind "Show sold out", ticked by default

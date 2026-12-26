@@ -385,7 +385,7 @@ write('newsletter/confirm/index.html', page({ template: 'newsletter_confirm', ti
 // sale records that match its rules (packages/collections), sold at the end like every PLP. A collection with no
 // record still gets its page (zero results) and its card (Gio 2026-11-24). Sale only, as the home.
 const collectionPages = collections.map(c => ({ c, products: forSale.filter(p => CollectionRules.matches(c, {
-  year: p.release.year, year_precision: p.release.year_precision, genres: p.release.genres, tags: p.release.tags })) }));
+  id: p.release.id, year: p.release.year, year_precision: p.release.year_precision, genres: p.release.genres_all || p.release.genres, tags: p.release.tags })) }));
 for (const { c, products: inIt } of collectionPages) {
   write(`collections/${c.slug}/index.html`, page({ template: 'collection', title: c.name, body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: inIt, allProducts: products, site, url, collection: c })) }));
 }

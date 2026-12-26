@@ -28,12 +28,12 @@ const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 4 rows of 
 // · picked (decision 0266): Gio's list of admin → Collections, [{ kind: 'genre' | 'tag', name }], in his order
 // · none picked: automatic, every genre of the records for sale, A–Z (as before 0266)
 function genresOf(products, url, picked = []) {
-  const has = (kind, name) => products.some((p) => ((kind === 'tag' ? p.release.tags : p.release.genres) || []).includes(name));
+  const has = (kind, name) => products.some((p) => ((kind === 'tag' ? p.release.tags : p.release.genres_all || p.release.genres) || []).includes(name));
   if (picked.length) {
     return picked.filter((x) => has(x.kind, x.name)).map((x) => ({ label: x.name, href: plpHref(url, x.kind, x.name), kind: x.kind }));
   }
   const names = new Set();
-  products.forEach((p) => (p.release.genres || []).forEach((g) => names.add(g)));
+  products.forEach((p) => (p.release.genres_all || p.release.genres || []).forEach((g) => names.add(g)));
   return [...names].sort((a, b) => a.localeCompare(b)).map((g) => ({ label: g, href: plpHref(url, 'genre', g) }));
 }
 

@@ -299,4 +299,17 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
   assert.strictEqual(S.clean({ n: 2, list: [{ id: 'a', name: 'A', row: 0, kind: 'weird' }] }).list[0].kind, undefined);
 }
 
+// the shop genres and tags a shelf is linked to (decision 0282): a pointer, kept like the kind
+{
+  let st = { n: 4, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'b', name: 'B', row: 1 }] };
+  assert.deepStrictEqual(S.linksOf(S.find(st, 'a')), []);
+  st = S.setLinks(st, 'a', [{ kind: 'genre', id: 'g1' }, { kind: 'tag', id: 't1' }, { kind: 'genre', id: 'g1' }, { kind: 'x', id: 'q' }, null]);
+  assert.deepStrictEqual(S.linksOf(S.find(st, 'a')), [{ kind: 'genre', id: 'g1' }, { kind: 'tag', id: 't1' }]);
+  assert.strictEqual(S.linksOf(S.find(S.clean(st), 'a')).length, 2);                       // kept by clean,
+  assert.strictEqual(S.linksOf(S.find(S.move(st, 'a', 2), 'a')).length, 2);                // by a move,
+  assert.strictEqual(S.linksOf(S.find(S.rename(st, 'a', 'X'), 'a')).length, 2);            // by a rename
+  assert.strictEqual(S.linksOf(S.find(S.nest(st, {}, 'a', 'b', []).store, 'a')).length, 2);   // and when nested
+  assert.strictEqual('links' in S.find(S.setLinks(st, 'a', []), 'a'), false);              // none = not stored
+}
+
 console.log('taxonomy: ok');
