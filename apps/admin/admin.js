@@ -4413,12 +4413,14 @@
     ['picks', 'Your picks', 'Flag what you would point a friend to.']
   ];
   function loadPlay() {
-    return Promise.all([
-      sb.from('listings').select('id,sku,slug,status,section,custom_title,photo_keys,original_keys,sort_order,created_at,release_id,' +
+    return Promise.all([loadPlayListings(), sb.from('play_answers').select('game,subject,answer')]);
+  }
+  // every record with its clips (not archived; shop, Bargain crate and Personal collection): Play and Playlists (0285)
+  function loadPlayListings() {
+    return sb.from('listings').select('id,sku,slug,status,section,custom_title,photo_keys,original_keys,sort_order,created_at,release_id,' +
         'release:releases(year,year_precision,format,country,genres,discogs_release_id,label_entity:labels(name),tag_rows:release_tags(tag:tags(name)),' +
         'lines:release_lines(position,artist,title),samples(id,title,track_position,audio_key,sort))')
-        .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false }),
-      sb.from('play_answers').select('game,subject,answer')]);
+        .neq('status', 'archived').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
   // one record per release: the copy with photos (a shop copy before a personal one) stands for it
   function playRecords(rows) {
@@ -4499,16 +4501,18 @@
   /* the shop's Player docked at the bottom, as in Edit listing (decision 0242), for the pages of Play: it opens on
      the first play, its native audio element is the one that plays. toggle(sample) plays or pauses a clip,
      node(record) renders it for the record whose clip is open. */
-  function usePlayDock() {
+  function usePlayDock(options) {
     var pl = useState(null), playing = pl[0], setPlaying = pl[1];   // sample id
     var op = useState(null), openId = op[0], setOpenId = op[1];   // sample id in the player
-    var audioRef = useRef(null), openRef = useRef(null), playerRef = useRef(null);
-    openRef.current = openId;
+    var audioRef = useRef(null), openRef = useRef(null), playerRef = useRef(null), optRef = useRef(options);
+    openRef.current = openId; optRef.current = options;
     var bindAudio = useRef(function (el) {   // the clip buttons follow the audio element, also when it is paused from its own controls
       audioRef.current = el;
       if (!el) return;
       el.onplay = function () { setPlaying(openRef.current); };
-      el.onpause = el.onended = function () { setPlaying(null); };
+      el.onpause = function () { setPlaying(null); };
+      // options.onEnded(id): a queue that goes on by itself (Playlists, decision 0285)
+      el.onended = function () { setPlaying(null); var o = optRef.current; if (o && o.onEnded) o.onEnded(openRef.current); };
     }).current;
     useEffect(function () {   // while it is open, the page keeps clear of it
       var root = document.documentElement;
@@ -4537,11 +4541,13 @@
     }
     function node(record) {   // label photo, clip title, record, previous / next through the record's clips
       var queue = record ? record.samples : [], cur = openId ? queue.filter(function (x) { return x.id === openId; })[0] : null, at = cur ? queue.indexOf(cur) : -1;
+      // a queue of clips from many records (Playlists, decision 0285): each clip brings its own record
+      var from = cur && cur.record ? cur.record : record;
       return h('div', { className: 'admin-player', ref: playerRef, 'data-open': cur ? '' : undefined, 'aria-hidden': cur ? undefined : 'true' },
         h(Z.Player, {
-          image: record && record.photos[0] ? { src: IMG.smallest(record.photos[0], 96) } : undefined,
+          image: from && from.photos[0] ? { src: IMG.smallest(from.photos[0], 96) } : undefined,
           sampleTitle: cur ? cur.title || 'Side ' + (cur.track_position || at + 1) : '',
-          productName: record ? record.name : '',
+          productName: from ? from.name : '',
           index: Math.max(at + 1, 1), total: queue.length, playing: !!cur && playing === cur.id, audioRef: bindAudio,
           onPrevious: function () { toggle(queue[at - 1]); },
           onNext: function () { toggle(queue[at + 1]); },
@@ -5900,6 +5906,273 @@
         ]));
   }
 
+  /* ── Playlists (decision 0285, migration 0058) ──
+     #playlists: Gio's playlists, in his order (drag), New playlist. #playlists/<id>: one playlist: rename, Play all,
+     Duplicate, Delete; its tracks in order (drag or ↑ ↓ on the handle), each with play and Remove; under them Add tracks,
+     a search over every clip of every record (shop, Bargain crate, Personal collection; not archived).
+     A track = a sample (public.samples); the same clip can be added more than once. Every change is saved at once.
+     The player is the shop's Player, as on Play: previous / next through the playlist, and it goes on by itself. */
+  var PLAYLIST_COLUMNS = 'id,name,sample_ids,sort_order,created_at,updated_at';
+  function loadPlaylists() {
+    return sb.from('playlists').select(PLAYLIST_COLUMNS).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
+  }
+  // sample id → { sample, record }: every clip the admin can put in a playlist
+  function trackIndex(rows) {
+    var by = {};
+    playRecords(rows).forEach(function (rec) {
+      rec.samples.forEach(function (s, i) {
+        by[s.id] = { sample: s, record: rec, title: s.title || 'Side ' + (s.track_position || i + 1),
+          search: fold([rec.name, rec.meta, s.title, s.track_position].join(' ')) };
+      });
+    });
+    return by;
+  }
+  function trackCount(ids, index) {
+    var n = (ids || []).length, missing = index ? (ids || []).filter(function (id) { return !index[id]; }).length : 0;
+    return plural(n - missing, 'track') + (missing ? ' (' + missing + ' no longer found)' : '');
+  }
+  function newPlaylist(name, ids) {
+    // first in the list: one less than the smallest sort_order
+    return sb.from('playlists').select('sort_order').order('sort_order', { ascending: true }).limit(1).then(function (res) {
+      if (res.error) throw res.error;
+      var first = res.data && res.data[0] ? res.data[0].sort_order - 1 : 0;
+      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], sort_order: first }).select(PLAYLIST_COLUMNS).single();
+    }).then(function (res) { if (res.error) throw res.error; return res.data; });
+  }
+
+  function Playlists() {
+    var mobile = useIsMobile();
+    var st = useState(null), data = st[0], setData = st[1];   // { rows, index }
+    var er = useState(null), error = er[0], setError = er[1];
+    var ms = useState(null), message = ms[0], setMessage = ms[1];
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    function load() {
+      return Promise.all([loadPlaylists(), loadPlayListings()]).then(function (res) {
+        var bad = res[0].error || res[1].error;
+        if (bad) { setError(bad.message); return; }
+        setData({ rows: res[0].data, index: trackIndex(res[1].data) });
+      });
+    }
+    useEffect(function () { load(); }, []);
+    var rows = data ? data.rows : [];
+    function move(from, to) {
+      var next = rows.slice(); var it = next.splice(from, 1)[0]; next.splice(to, 0, it);
+      setData(Object.assign({}, data, { rows: next }));   // at once on screen
+      Promise.all(next.map(function (r, i) { return r.sort_order === i ? null : sb.from('playlists').update({ sort_order: i }).eq('id', r.id); }))
+        .then(function (res) {
+          var bad = res.filter(function (x) { return x && x.error; })[0];
+          if (bad) { setMessage({ error: true, text: 'Order not saved: ' + bad.error.message }); load(); }
+          else { next.forEach(function (r, i) { r.sort_order = i; }); setMessage({ error: false, text: 'Order saved.' }); }
+        });
+    }
+    function create() {
+      if (busy) return;
+      setBusy(true);
+      var taken = rows.map(function (r) { return r.name; }), n = 1, name = 'New playlist';
+      while (taken.indexOf(name) >= 0) name = 'New playlist ' + (++n);
+      newPlaylist(name).then(function (row) { location.hash = '#playlists/' + row.id; },
+        function (err) { setBusy(false); setMessage({ error: true, text: 'Not created: ' + err.message }); });
+    }
+    var d = Z.useDragOrder({ count: rows.length, onMove: move,
+      keyOf: function (i) { return rows[i].id; }, nameOf: function (i) { return rows[i].name; } });
+    if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not load the playlists: ' + error);
+    if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
+
+    function handle(r, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: rows.length, onMove: d.keyboardMove, name: r.name }); }
+    var empty = 'No playlists yet.';
+    var list = mobile
+      ? h('ul', Object.assign({ className: 'admin-rows admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
+          return h(Z.ListingRow, Object.assign({ key: r.id, href: '#playlists/' + r.id, title: r.name, handle: handle(r, i),
+            meta: trackCount(r.sample_ids, data.index) + ' · ' + whenText(r.updated_at) }, d.rowProps(i)));
+        }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
+      : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlists body-small' },
+          h('thead', null, h('tr', null,
+            h('th', { className: 'handle' }, h('span', { className: 'hm-visually-hidden' }, 'Order')),
+            h('th', { className: 'name' }, 'Name'), h('th', null, 'Tracks'), h('th', null, 'Changed'))),
+          h('tbody', Object.assign({ className: 'admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
+            return h('tr', d.rowProps(i),
+              h('td', { className: 'handle' }, handle(r, i)),
+              h('td', { className: 'name' }, h('a', { href: '#playlists/' + r.id, draggable: false }, r.name)),
+              h('td', null, trackCount(r.sample_ids, data.index)),
+              h('td', null, whenText(r.updated_at)));
+          }) : h('tr', null, h('td', { colSpan: 4 }, empty)))));
+    return h('div', { className: 'admin-section admin-listings' },
+      h('h1', { className: 'label-extra-large' }, 'Playlists'),
+      h('div', { className: 'admin-toolbar admin-toolbar--support' },
+        h('p', { className: 'body-small' }, 'Clips of your records, in the order you choose. Only you see them. Drag to reorder.'),
+        h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: create }, 'New playlist')),
+      list,
+      h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
+      h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''));
+  }
+
+  var PLAYLIST_RESULTS = 30;   // Add tracks: how many matches show at once
+  function PlaylistDetail(props) {
+    var mobile = useIsMobile();
+    var st = useState(null), data = st[0], setData = st[1];   // { row, index }
+    var tr = useState([]), tracks = tr[0], setTracks = tr[1];   // [{ key, id }]: key stays with the track while it moves
+    var er = useState(null), error = er[0], setError = er[1];
+    var ms = useState(null), message = ms[0], setMessage = ms[1];
+    var nm = useState(''), name = nm[0], setName = nm[1];
+    var qs = useState(''), query = qs[0], setQuery = qs[1];
+    var cf = useState(false), confirmDelete = cf[0], setConfirmDelete = cf[1];
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    var tracksRef = useRef(tracks); tracksRef.current = tracks;
+    var queueRef = useRef([]);
+    var dock = usePlayDock({ onEnded: function (key) {   // the playlist goes on by itself
+      var q = queueRef.current, at = q.map(function (x) { return x.id; }).indexOf(key);
+      if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
+    } });
+    useEffect(function () {
+      Promise.all([sb.from('playlists').select(PLAYLIST_COLUMNS).eq('id', props.id).maybeSingle(), loadPlayListings()]).then(function (res) {
+        var bad = res[0].error || res[1].error;
+        if (bad) { setError(bad.message); return; }
+        if (!res[0].data) { setError('This playlist does not exist (deleted?).'); return; }
+        setData({ row: res[0].data, index: trackIndex(res[1].data) });
+        setName(res[0].data.name);
+        setTracks((res[0].data.sample_ids || []).map(function (id) { return { key: nextId(), id: id }; }));
+      });
+    }, []);
+
+    function saved(text) { setMessage({ error: false, text: text }); }
+    function failed(text, err) { setMessage({ error: true, text: text + ': ' + err.message }); }
+    function saveTracks(next, text) {
+      var before = tracksRef.current;
+      setTracks(next); tracksRef.current = next;   // at once on screen
+      sb.from('playlists').update({ sample_ids: next.map(function (t) { return t.id; }), updated_at: new Date().toISOString() }).eq('id', props.id)
+        .then(function (res) {
+          if (res.error) { setTracks(before); tracksRef.current = before; failed('Not saved', res.error); }
+          else saved(text);
+        });
+    }
+    function move(from, to) {
+      var next = tracksRef.current.slice(); var it = next.splice(from, 1)[0]; next.splice(to, 0, it);
+      saveTracks(next, 'Order saved.');
+    }
+    function remove(t) {
+      if (dock.openId === t.key) dock.close();
+      saveTracks(tracksRef.current.filter(function (x) { return x.key !== t.key; }), 'Removed ' + labelOf(t.id) + '.');
+    }
+    function add(id) { saveTracks(tracksRef.current.concat([{ key: nextId(), id: id }]), 'Added ' + labelOf(id) + '.'); }
+    function rename() {
+      var v = name.trim();
+      if (!v) { setName(data.row.name); setMessage({ error: true, text: 'A playlist needs a name.' }); return; }
+      if (v === data.row.name) return;
+      sb.from('playlists').update({ name: v, updated_at: new Date().toISOString() }).eq('id', props.id).then(function (res) {
+        if (res.error) { failed('Name not saved', res.error); return; }
+        setData(Object.assign({}, data, { row: Object.assign({}, data.row, { name: v }) })); setName(v);
+        saved('Renamed.');
+      });
+    }
+    function duplicate() {
+      if (busy) return;
+      setBusy(true);
+      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; })).then(function (row) {
+        toast('Duplicated as ' + row.name + '.');
+        location.hash = '#playlists/' + row.id;
+      }, function (err) { setBusy(false); failed('Not duplicated', err); });
+    }
+    function destroy() {
+      setBusy(true);
+      sb.from('playlists').delete().eq('id', props.id).then(function (res) {
+        setBusy(false);
+        if (res.error) { setConfirmDelete(false); failed('Not deleted', res.error); return; }
+        dock.close();
+        toast('Playlist ' + data.row.name + ' deleted.');
+        location.hash = '#playlists';
+      });
+    }
+
+    var d = Z.useDragOrder({ count: tracks.length, onMove: move,
+      keyOf: function (i) { return tracks[i].key; }, nameOf: function (i) { return labelOf(tracks[i].id); } });
+    if (error) return h('div', { className: 'admin-section' },
+      h(Z.ListingNav, { back: { href: '#playlists', label: 'Playlists' } }),
+      h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not load the playlist: ' + error));
+    if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
+
+    var index = data.index;
+    function labelOf(id) { var t = index[id]; return t ? t.record.name + ', ' + t.title : 'a track'; }
+    // the player's queue: one entry per playable track, its id = the track's key (a clip can be in twice)
+    var queue = tracks.filter(function (t) { return index[t.id] && mediaUrl(index[t.id].sample.audio_key); }).map(function (t) {
+      var x = index[t.id];
+      return Object.assign({}, x.sample, { id: t.key, title: x.title, record: x.record });
+    });
+    queueRef.current = queue;
+    function entryOf(t) { return queue.filter(function (q) { return q.id === t.key; })[0]; }
+    function playAll() { if (queue.length) dock.toggle(queue[0]); }
+
+    function handle(t, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: tracks.length, onMove: d.keyboardMove, name: labelOf(t.id) }); }
+    function trackRow(t, i) {
+      var x = index[t.id], q = entryOf(t);
+      return h('tr', Object.assign({}, d.rowProps(i)),
+        h('td', { className: 'handle' }, handle(t, i)),
+        mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x && x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 80) } : {})),
+        h('td', { className: 'admin-playlist__play' }, q
+          ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { dock.toggle(q); } }, x.title)
+          : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
+        h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
+          x && x.record.meta ? h('span', { className: 'admin-playlist__meta body-extra-small' }, x.record.meta) : null),
+        h('td', { className: 'admin-playlist__remove' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { remove(t); },
+          'aria-label': 'Remove ' + labelOf(t.id) }, 'Remove')));
+    }
+    var list = h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlist body-small' },
+      h('thead', { className: 'hm-visually-hidden' }, h('tr', null,
+        h('th', null, 'Order'), mobile ? null : h('th', null, 'Photo'), h('th', null, 'Clip'), h('th', null, 'Record'), h('th', null, 'Remove'))),
+      h('tbody', Object.assign({ className: 'admin-sortable' }, d.listProps), tracks.length ? tracks.map(function (t, i) { return trackRow(t, i); })
+        : h('tr', null, h('td', { colSpan: 5 }, 'No tracks yet. Add them below.')))));
+
+    // Add tracks: every word of the search in the record (artist, title, label, year, format) or the clip's title
+    var words = fold(query).split(/\s+/).filter(Boolean);
+    var all = Object.keys(index).map(function (id) { return index[id]; });
+    var found = words.length ? all.filter(function (x) { return words.every(function (w) { return x.search.indexOf(w) >= 0; }); }) : [];
+    var inList = {}; tracks.forEach(function (t) { inList[t.id] = (inList[t.id] || 0) + 1; });
+    var results = h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlist body-small' },
+      h('thead', { className: 'hm-visually-hidden' }, h('tr', null,
+        mobile ? null : h('th', null, 'Photo'), h('th', null, 'Clip'), h('th', null, 'Record'), h('th', null, 'Add'))),
+      h('tbody', null, found.slice(0, PLAYLIST_RESULTS).map(function (x) {
+        var preview = Object.assign({}, x.sample, { title: x.title, record: x.record });
+        return h('tr', { key: x.sample.id },
+          mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 80) } : {})),
+          h('td', { className: 'admin-playlist__play' }, mediaUrl(x.sample.audio_key)
+            ? h(Z.PlayerButton, { playing: dock.playing === x.sample.id, onClick: function () { dock.toggle(preview); } }, x.title)
+            : h('span', { className: 'body-small' }, x.title)),
+          h('td', { className: 'admin-playlist__record' }, x.record.name,
+            h('span', { className: 'admin-playlist__meta body-extra-small' }, [x.record.meta, inList[x.sample.id] ? 'In this playlist' + (inList[x.sample.id] > 1 ? ' ×' + inList[x.sample.id] : '') : null].filter(Boolean).join(' · '))),
+          h('td', { className: 'admin-playlist__remove' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { add(x.sample.id); },
+            'aria-label': 'Add ' + x.record.name + ', ' + x.title }, 'Add')));
+      }))));
+
+    // the player: the playlist's queue, or the one clip heard from the search
+    var playingFromSearch = dock.openId && !queue.some(function (q) { return q.id === dock.openId; });
+    var heard = playingFromSearch ? all.filter(function (x) { return x.sample.id === dock.openId; })[0] : null;
+    var player = dock.node({ samples: heard ? [Object.assign({}, heard.sample, { title: heard.title, record: heard.record })] : queue, photos: [], name: '' });
+
+    return h('div', { className: 'admin-section admin-playlist-page' },
+      h(Z.ListingNav, { back: { href: '#playlists', label: 'Playlists' } }),
+      h('h1', { className: 'label-extra-large' }, data.row.name),
+      h('div', { className: 'admin-playlist__head' },
+        h(Z.Input, { id: 'playlist-name', label: 'Name', value: name, onChange: function (e) { setName(e.target.value); },
+          onBlur: rename, onKeyDown: function (e) { if (e.key === 'Enter') { e.preventDefault(); rename(); } } }),
+        h('div', { className: 'admin-playlist__actions' },
+          h(Z.Button, { hierarchy: 'primary', disabled: !queue.length, onClick: playAll }, 'Play all'),
+          h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: duplicate }, 'Duplicate'),
+          h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: function () { setConfirmDelete(true); } }, 'Delete'))),
+      h('p', { className: 'body-small' }, trackCount(tracks.map(function (t) { return t.id; }), index) + (tracks.length > 1 ? ' · drag to reorder' : '')),
+      list,
+      h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
+      h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''),
+      h('section', { className: 'admin-section', 'aria-labelledby': 'add-tracks-title' },
+        h(Z.FormSectionHead, { id: 'add-tracks-title' }, 'Add tracks'),
+        h(Z.Input, { id: 'playlist-search', variant: 'search', label: 'Search clips', value: query, placeholder: 'Artist, title, label, year…',
+          supportText: words.length ? (found.length > PLAYLIST_RESULTS ? 'First ' + PLAYLIST_RESULTS + ' of ' + found.length + ' clips' : plural(found.length, 'clip')) : plural(all.length, 'clip') + ' in your records',
+          onChange: function (e) { setQuery(e.target.value); } }),
+        words.length ? results : null),
+      h(Z.Dialog, { open: confirmDelete, busy: busy, title: 'Delete ' + data.row.name + '?', confirmLabel: 'Delete playlist',
+        onCancel: function () { setConfirmDelete(false); }, onConfirm: destroy },
+        h('p', null, 'The playlist goes, with its order. The clips stay on their records.')),
+      player);
+  }
+
   // ── App ───────────────────────────────────────────────────────────────────
   /* A tab inside a page goes into the URL (#listings/draft, #orders/shipped, #offers/all, #dashboard/year), so a refresh
      keeps it and Back / Forward step through the tabs; the default tab has no suffix. pushState fires no hashchange:
@@ -5953,6 +6226,8 @@
     else if (/^#play\/cascade(\/[\w-]+){0,2}$/.test(hash)) body = h(PlayCascade, { key: 'cascade' + route.visit, q: hash.split('/')[2] || null, o: hash.split('/')[3] || null });   // decision 0241
     else if (/^#play\/shelf(\/[\w-]+)?$/.test(hash)) body = h(PlayShelves, { key: hash + route.visit, parent: hash.split('/')[2] || null });   // decisions 0256, 0258
     else if (/^#play(\/[a-z]+)?$/.test(hash)) body = h(Play, { key: hash + route.visit, game: hash.split('/')[1] || null });   // decision 0240
+    else if (hash === '#playlists') body = h(Playlists, { key: 'playlists-' + route.visit });   // decision 0285
+    else if (/^#playlists\/[\w-]+$/.test(hash)) body = h(PlaylistDetail, { key: hash + route.visit, id: hash.split('/')[1] });
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
     else if (hash === '#content') body = h(Content, { key: 'content-' + route.visit });
@@ -5974,7 +6249,7 @@
   /* Admin navigation (Figma page `admin`, decision 0089): AdminBar (desktop buttons / mobile Menu · title)
      + the mobile menu, a full-screen native modal <dialog> with a MenuLayer, like the shop's (0060): Esc, × or
      following a link closes it, focus goes back to the Menu button. */
-  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['play', 'Play', '#play'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content'], ['personal', 'Personal collection', '#personal']];
+  var SECTIONS = [['dashboard', 'Dashboard', '#dashboard'], ['listings', 'Listings', '#listings'], ['orders', 'Orders', '#orders'], ['offers', 'Offers', '#offers'], ['attributes', 'Attributes', '#attributes'], ['collections', 'Collections', '#collections'], ['play', 'Play', '#play'], ['playlists', 'Playlists', '#playlists'], ['shipping', 'Shipping', '#shipping'], ['settings', 'Settings', '#settings'], ['content', 'Content', '#content'], ['personal', 'Personal collection', '#personal']];
   function sectionOf(hash) {
     if (!hash || hash === '#' || /^#dashboard/.test(hash)) return 'dashboard';
     if (hash === '#bargain' || hash === '#photos') return 'photos';   // Take photos (0203, 0220): an action, no section lit
@@ -5983,6 +6258,7 @@
     if (/^#offers/.test(hash)) return 'offers';
     if (/^#attributes/.test(hash)) return 'attributes';
     if (/^#collections/.test(hash)) return 'collections';
+    if (/^#playlists/.test(hash)) return 'playlists';
     if (/^#play/.test(hash)) return 'play';
     if (hash === '#shipping') return 'shipping';
     if (hash === '#settings') return 'settings';

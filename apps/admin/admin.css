@@ -457,3 +457,13 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 .admin-home-links { border-top: 1px solid var(--border-divider-strong); padding-top: 24px; }
 .admin-home-links h2, .admin-home-links p { margin: 0; }
 .admin-home-links .hm-entity-field { width: 400px; max-width: 100%; }
+
+/* Playlists (decision 0285; no Figma frame yet, design/open.md): the Collections list, and a playlist page built from
+   the same table rows, Input, Buttons and the shop's Player. Only layout here; spacing from the admin's 8 / 16 / 24. */
+.admin-playlist__head { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.admin-playlist__head > .hm-input { flex: 1 1 280px; }
+.admin-playlist__actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.admin-playlist .admin-playlist__play { white-space: nowrap; }
+.admin-playlist .admin-playlist__record { width: 100%; }
+.admin-playlist__meta { display: block; color: var(--text-moderate); }
+.admin-playlist .admin-playlist__remove { text-align: right; }
