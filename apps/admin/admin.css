@@ -470,3 +470,10 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 /* playlist page: photos twice the list thumbnail (80, Gio 2026-12-26) */
 .admin-playlist .thumb { width: 80px; }
 .admin-playlist .thumb .hm-thumbnail { width: 80px; height: 80px; }
+/* playlist markers (decision 0286): the column beside the tracks = where each starts + the markers inside it */
+.admin-playlist .admin-playlist__time { white-space: nowrap; }
+.admin-playlist__start { display: block; color: var(--text-moderate); }
+.admin-playlist__marker { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+.admin-playlist__markers { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.admin-playlist__markers > .hm-input { flex: 0 1 160px; }
+.admin-playlist__marker-chips { display: flex; gap: 4px; flex-wrap: wrap; align-self: center; }
