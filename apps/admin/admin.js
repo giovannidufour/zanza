@@ -4576,7 +4576,15 @@
       }, PREVIEW_WAIT_MS);
     }, [data && data.store, data && data.placed, data && data.views, data && data.view, preview]);
     // leaving the page with a change still waiting: send it now
-    useEffect(function () { return function () { var now = dataRef.current, was = previewRef.current; if (previewTimer.current && now && was && was.view === now.view) sendPreview(previewOf(now)); }; }, []);
+    // (also when the tab is hidden or closed, or the phone locks, decision 0280: before, a change made less than a
+    // minute before closing the tab never reached the shop until this page was opened again)
+    useEffect(function () {
+      function flush() { var now = dataRef.current, was = previewRef.current; if (previewTimer.current && now && was && was.view === now.view) sendPreview(previewOf(now)); }
+      function onHide() { if (document.visibilityState === 'hidden') flush(); }
+      document.addEventListener('visibilitychange', onHide);
+      window.addEventListener('pagehide', flush);
+      return function () { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush); flush(); };
+    }, []);
 
     function stamp() { return new Date().toISOString(); }
     function failed(res) {
