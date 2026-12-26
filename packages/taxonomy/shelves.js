@@ -24,7 +24,31 @@
   var KINDS = ['container', 'genre', 'tag'];
   var KIND_DEFAULT = 'genre';
   function kindOf(s) { return s && KINDS.indexOf(s.kind) >= 0 ? s.kind : KIND_DEFAULT; }
-  function withKind(x, s) { if (kindOf(s) !== KIND_DEFAULT) x.kind = s.kind; return x; }
+  function withKind(x, s) {
+    if (kindOf(s) !== KIND_DEFAULT) x.kind = s.kind;
+    var links = linksOf(s);
+    if (links.length) x.links = links;
+    return x;
+  }
+  // the genres and tags of the shop a shelf is linked to (decision 0282): `links` = [{ kind: 'genre' | 'tag', id }],
+  // ids of the genres / tags tables. A link is only a pointer: it changes no record. Stored only when there is one.
+  function linksOf(s) {
+    var seen = {};
+    return (s && Array.isArray(s.links) ? s.links : []).filter(function (l) {
+      if (!l || (l.kind !== 'genre' && l.kind !== 'tag') || !l.id || seen[l.kind + ':' + l.id]) return false;
+      seen[l.kind + ':' + l.id] = true;
+      return true;
+    }).map(function (l) { return { kind: l.kind, id: String(l.id) }; });
+  }
+  function setLinks(store, id, links) {
+    return { n: store.n, list: store.list.map(function (s) {
+      if (s.id !== id) return s;
+      var x = Object.assign({}, s), clean = linksOf({ links: links });
+      delete x.links;
+      if (clean.length) x.links = clean;
+      return x;
+    }) };
+  }
   function setKind(store, id, kind) {
     if (KINDS.indexOf(kind) < 0) return store;
     return { n: store.n, list: store.list.map(function (s) {
@@ -259,7 +283,7 @@
     return out;
   }
 
-  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };

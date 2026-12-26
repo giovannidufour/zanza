@@ -71,7 +71,7 @@ function titleLinksOf(row, artists) {
   });
 }
 
-function toProduct(row, mediaUrl, artists = [], families = {}) {
+function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = []) {
   const r = row.release;
   const lines = (r.lines || []).slice().sort((a, b) => a.position - b.position);
   const photos = row.photo_keys.map(mediaUrl);
@@ -116,6 +116,8 @@ function toProduct(row, mediaUrl, artists = [], families = {}) {
       format: r.format,
       macro_genre: r.macro_genre,   // Discogs genre (Reggae), not shown as a filter (0048)
       genres: r.genres,             // genres (Discogs styles), in order
+      // + the genres that contain them (decision 0282): what filters, collections and the search match; not printed
+      genres_all: Collections.withParents(r.genres || [], genreRows),
       tags: (r.tag_rows || []).slice().sort((a, b) => a.position - b.position).map((t) => t.tag.name),   // the shop's own tags
       tracklist: r.tracklist,
       // Discogs credits (decision 0148): every role, in Discogs order; not shown, the search uses the producers
@@ -181,7 +183,19 @@ async function fromSupabase(env, site, fetchImpl = fetch) {
     artists = await ar.json();
   }
   const families = await labelFamilies(env, fetchImpl);
-  return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists, families));
+  const genreRows = await genreParents(env, fetchImpl);
+  return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists, families, genreRows));
+}
+
+// genre families (migration 0056, decision 0282): [{ id, name, parent_id }]. A database before 0056 has no parent_id
+// (PostgREST answers 400): no families, every genre stands alone.
+async function genreParents(env, fetchImpl = fetch) {
+  const res = await fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/genres?select=id,name,parent_id`, {
+    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' }
+  });
+  if (res.status === 400) return [];
+  if (!res.ok) throw new Error(`Supabase genres: ${res.status} ${await res.text()}`);
+  return res.json();
 }
 
 // label families (migration 0053, decision 0238): slug → the other labels of its family [{ slug, name }], i.e. every

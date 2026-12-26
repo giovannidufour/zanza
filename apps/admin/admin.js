@@ -2791,7 +2791,7 @@
     return names.length > 1 ? names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1] : names[0];
   }
   // a database error "field: message" → { field, text }
-  function fieldError(msg) { var m = /^(name|slug|discogs_id|parent_id): (.*)$/.exec(msg || ''); return m ? { field: m[1], text: cap(m[2]) + '.' } : null; }
+  function fieldError(msg) { var m = /^(name|slug|discogs_id|parent_id|contains): (.*)$/.exec(msg || ''); return m ? { field: m[1], text: cap(m[2]) + '.' } : null; }
   // Merge: pre-selected = the one with a Discogs ID, then the most records (Figma notes)
   function bestToKeep(rows) {
     return rows.slice().sort(function (a, b) { return (b.discogs_id ? 1 : 0) - (a.discogs_id ? 1 : 0) || b.records - a.records; })[0];
@@ -2898,7 +2898,11 @@
           ', then ' + (others === 1 ? 'it is' : 'they are') + ' deleted.'));
     } else dialog = h(Z.Dialog, { open: false, title: '', confirmLabel: '', onCancel: function () {}, onConfirm: function () {} }, '');
 
-    var cols = kind.aliases ? ['Name', 'Also written as', 'Discogs', 'Records'] : ['Name', 'Records'];
+    // genre families (decision 0282): the genre each genre is inside
+    var nameById = {};
+    rows.forEach(function (r) { nameById[r.id] = r.name; });
+    var insideOf = function (r) { return kind.key === 'genre' && r.parent_id ? nameById[r.parent_id] || null : null; };
+    var cols = kind.aliases ? ['Name', 'Also written as', 'Discogs', 'Records'] : kind.key === 'genre' ? ['Name', 'Inside', 'Records'] : ['Name', 'Records'];
     return h('div', { className: 'admin-section admin-listings' },
       h('h1', { className: 'label-extra-large' }, 'Attributes'),
       h(Z.Tabs, { value: kind.key, onValueChange: pickTab, 'aria-label': 'Attribute type' },
@@ -2909,7 +2913,7 @@
         h(Z.Button, { hierarchy: 'secondary', href: '#attributes/' + kind.key + '/new' }, 'New ' + kind.one)),
       mobile ? h('ul', { id: 'attributes-table', className: 'admin-rows' }, visible.length ? visible.map(function (r) {
         var meta = (kind.aliases ? [(r.aliases || []).length ? 'Also ' + r.aliases.join(', ') : null, r.discogs_id ? 'Discogs ' + r.discogs_id : null] : [])
-          .concat([plural(r.records, 'record')]).filter(Boolean).join(' · ');
+          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record')]).filter(Boolean).join(' · ');
         return h(Z.ListingRow, { key: r.id, href: '#attributes/' + kind.key + '/' + r.id, title: r.name, meta: meta,
           select: h(Z.Checkbox, { id: 'select-' + r.id, hideLabel: true, label: 'Select ' + r.name,
             checked: selected.indexOf(r.id) >= 0, onChange: function (e) { toggle(r.id, e.target.checked); } }) });
@@ -2926,6 +2930,7 @@
               h('td', null, h('a', { href: '#attributes/' + kind.key + '/' + r.id }, r.name)),
               kind.aliases ? h('td', null, (r.aliases || []).join(', ') || '—') : null,
               kind.aliases ? h('td', { className: 'num' }, r.discogs_id || '—') : null,
+              kind.key === 'genre' ? h('td', null, insideOf(r) || '—') : null,
               h('td', { className: 'num price' }, r.records));
           }) : h('tr', null, h('td', { colSpan: cols.length + 1 }, q ? 'Nothing matches “' + query.trim() + '”.' : 'No ' + kind.list + ' yet.'))))),
       dialog);
@@ -3030,13 +3035,14 @@
 
     useEffect(function () {
       sb.rpc('admin_attributes').then(function (res) { if (!res.error) setLists(res.data); });
-      if (isNew) { setF({ name: '', slug: '', discogs: '', aliases: [], parent: [], sublabels: [] }); return; }
+      if (isNew) { setF({ name: '', slug: '', discogs: '', aliases: [], parent: [], sublabels: [], contains: [] }); return; }
       sb.rpc('admin_entity', { p_kind: kind.key, p_id: props.id }).then(function (res) {
         if (res.error) { setError(res.error.message); return; }
         var e = res.data;
         setF({ name: e.name, slug: e.slug, discogs: e.discogs_id ? String(e.discogs_id) : '',
                aliases: (e.aliases || []).map(function (a) { return { id: null, name: a }; }),
-               parent: e.parent ? [{ id: e.parent.id, name: e.parent.name }] : [], sublabels: e.sublabels || [] });
+               parent: e.parent ? [{ id: e.parent.id, name: e.parent.name }] : [], sublabels: e.sublabels || [],
+               contains: (e.contains || []).map(function (x) { return { id: x.id, name: x.name }; }) });
         if (kind.links) return;   // genres and tags: RecordChecklist loads the catalog and reports the count
         setCount(e.listing_ids.length);
         if (e.listing_ids.length) {
@@ -3063,7 +3069,9 @@
       setSaving(true); setMessage(null);
       var res = await sb.rpc('admin_save_entity', { p_kind: kind.key, p_id: isNew ? null : props.id,
         p: Object.assign({ name: f.name, slug: f.slug, discogs_id: f.discogs.trim(), aliases: f.aliases.map(function (a) { return a.name; }) },
-          kind.key === 'label' ? { parent_id: f.parent.length ? f.parent[0].id : null } : {}) });
+          kind.key === 'label' ? { parent_id: f.parent.length ? f.parent[0].id : null } : {},
+          // genre families (decision 0282): the genre it is inside and the genres inside it
+          kind.key === 'genre' ? { parent_id: f.parent.length ? f.parent[0].id : null, contains: f.contains.map(function (c) { return c.id; }) } : {}) });
       setSaving(false);
       if (res.error) {
         var fe2 = fieldError(res.error.message);
@@ -3113,6 +3121,24 @@
       parentOptions = all.filter(function (x) { return !below[x.id]; })
         .map(function (x) { return { id: x.id, name: x.name, aliases: x.aliases || [] }; });
     }
+    // genre families (decision 0282): a genre can be inside one genre and contain others. Not offered: itself, as
+    // parent the genres below it, as contained the genres above it (no loops); a pick in one field leaves the other
+    var insideOptions = null, containsOptions = null;
+    if (kind.key === 'genre' && lists) {
+      var gs = lists.genres || [], under = {}, above = {}, byId = {};
+      gs.forEach(function (x) { byId[x.id] = x; });
+      under[props.id] = true;
+      for (var more = true; more;) {
+        more = false;
+        gs.forEach(function (x) { if (x.parent_id && under[x.parent_id] && !under[x.id]) { under[x.id] = true; more = true; } });
+      }
+      f.contains.forEach(function (c) { under[c.id] = true; });
+      var up = f.parent.length ? f.parent[0].id : null;
+      for (var hops = 0; up && !above[up] && hops < 50; hops++) { above[up] = true; up = (byId[up] || {}).parent_id; }
+      var opt = function (x) { return { id: x.id, name: x.name, aliases: [] }; };
+      insideOptions = gs.filter(function (x) { return !under[x.id]; }).map(opt);
+      containsOptions = gs.filter(function (x) { return x.id !== props.id && !above[x.id]; }).map(opt);
+    }
 
     var main = h('div', { className: 'admin-main' },
       h('h1', { className: 'label-extra-large' }, title),
@@ -3135,6 +3161,16 @@
             placeholder: 'Search labels', options: parentOptions, value: f.parent, error: errors.parent_id,
             onChange: function (chips) { set({ parent: chips.filter(function (c) { return c.id; }) }); },
             supportText: 'As on Discogs. In the shop, a label link also shows its parent and the other sublabels.' })) : null,
+        kind.key === 'genre' ? h('div', { className: 'admin-row' },
+          h(Z.EntityField, { className: 'span-8', id: 'contains', label: 'Contains', optional: true, allowCreate: false,
+            placeholder: 'Search genres', options: containsOptions, value: f.contains, error: errors.contains,
+            onChange: function (chips) { set({ contains: chips.filter(function (c) { return c.id; }) }); },
+            supportText: 'Genres inside this one. Each stays a genre of its own; in the shop this genre also shows their records. A genre is inside one genre at a time.' })) : null,
+        kind.key === 'genre' ? h('div', { className: 'admin-row' },
+          h(Z.EntityField, { className: 'span-8', id: 'parent', label: 'Inside', optional: true, multiple: false, allowCreate: false,
+            placeholder: 'Search genres', options: insideOptions, value: f.parent, error: errors.parent_id,
+            onChange: function (chips) { set({ parent: chips.filter(function (c) { return c.id; }) }); },
+            supportText: 'The genre that contains this one, if any.' })) : null,
         kind.key === 'label' && f.sublabels.length ? h('div', { className: 'admin-row' },
           h('div', { className: 'span-8' },
             h('h2', { id: 'sublabels-title', className: 'label-medium' }, 'Sublabels ' + f.sublabels.length),
@@ -3207,17 +3243,18 @@
   var SHOP_STATES = ['available', 'reserved', 'sold'];
   function loadCatalogForCollections() {
     return sb.from('listings').select('id,sku,slug,status,reserved_until,section,custom_title,photo_keys,sort_order,created_at,' +
-      'release:releases(year,year_precision,genres,lines:release_lines(position,artist,title),tag_rows:release_tags(tag:tags(name)))')
+      'release:releases(id,year,year_precision,genres,lines:release_lines(position,artist,title),tag_rows:release_tags(tag:tags(name)))')
       .neq('status', 'archived').neq('section', 'personal').order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
-  function recordOf(row) {
+  // genres = the genres table with parent_id: a record also counts for the genres that contain its own (decision 0282)
+  function recordOf(row, genres) {
     var r = row.release || {};
-    return { year: r.year, year_precision: r.year_precision, genres: r.genres || [],
+    return { id: r.id, year: r.year, year_precision: r.year_precision, genres: CR.withParents(r.genres || [], genres),
       tags: (r.tag_rows || []).map(function (t) { return t.tag && t.tag.name; }).filter(Boolean) };
   }
   function inShop(row) { return row.section === 'sale' && SHOP_STATES.indexOf(effectiveStatus(row)) >= 0; }
   function loadNames() {
-    return Promise.all([sb.from('genres').select('id,name').order('name'), sb.from('tags').select('id,name').order('name')]);
+    return Promise.all([sb.from('genres').select('id,name,parent_id').order('name'), sb.from('tags').select('id,name').order('name')]);
   }
 
   function Collections() {
@@ -3236,7 +3273,7 @@
     useEffect(function () { load(); }, []);
     var rows = data ? data.rows : [];
     var resolved = data ? rows.map(function (r) { return CR.resolve(r, data.genres, data.tags); }) : [];
-    function countOf(c) { return data.catalog.filter(function (x) { return CR.matches(c, recordOf(x)); }).length; }
+    function countOf(c) { return data.catalog.filter(function (x) { return CR.matches(c, recordOf(x, data.genres)); }).length; }
     function move(from, to) {
       var next = rows.slice(); var it = next.splice(from, 1)[0]; next.splice(to, 0, it);
       setData(Object.assign({}, data, { rows: next }));   // at once on screen
@@ -3349,8 +3386,9 @@
             return (ids || []).map(function (id) { var x = list.filter(function (t) { return t.id === id; })[0]; return x ? { id: x.id, name: x.name } : null; }).filter(Boolean);
           }
           setF(row ? { name: row.name, slug: row.slug, years: (row.years || []).map(function (y) { return { id: null, name: y }; }),
-                       genres: chips(row.genre_ids, genres), tags: chips(row.tag_ids, tags), onHome: row.on_home !== false }
-                   : { name: '', slug: '', years: [], genres: [], tags: [], onHome: true });
+                       genres: chips(row.genre_ids, genres), tags: chips(row.tag_ids, tags), onHome: row.on_home !== false,
+                       records: (row.release_ids || []).map(function (id) { return { id: id, name: '' }; }) }
+                   : { name: '', slug: '', years: [], genres: [], tags: [], onHome: true, records: [] });
         });
     }, []);
     if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not open this collection: ' + error);
@@ -3362,8 +3400,21 @@
       set(slugTouched.current ? { name: v } : { name: v, slug: v.toLowerCase().replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') });
     }
     var years = CR.cleanYears(f.years.map(function (y) { return y.name; }));
-    var rules = { years: years.years, genres: f.genres.map(function (g) { return g.name; }), tags: f.tags.map(function (t) { return t.name; }) };
-    var matching = CR.hasRule(rules) ? catalog.filter(function (x) { return CR.matches(rules, recordOf(x)); }) : [];
+    // records added by hand (decision 0283): one option per release in the shop, "SKU · name"; the chips are release ids
+    var recordOptions = [], seenRelease = {};
+    catalog.forEach(function (x) {
+      var id = (x.release || {}).id;
+      if (!id || seenRelease[id]) return;
+      seenRelease[id] = true;
+      recordOptions.push({ id: id, name: x.sku + ' · ' + nameOf(x), aliases: [] });
+    });
+    var recordChips = f.records.map(function (c) {
+      var o = recordOptions.filter(function (x) { return x.id === c.id; })[0];
+      return o ? { id: o.id, name: o.name } : null;   // a record no longer in the shop drops out on save
+    }).filter(Boolean);
+    var rules = { years: years.years, genres: f.genres.map(function (g) { return g.name; }), tags: f.tags.map(function (t) { return t.name; }),
+      releases: recordChips.map(function (c) { return c.id; }) };
+    var matching = CR.hasAny(rules) ? catalog.filter(function (x) { return CR.matches(rules, recordOf(x, names.genres)); }) : [];
     var soldRow = function (x) { return effectiveStatus(x) === 'sold'; };
     matching = matching.filter(function (x) { return !soldRow(x); }).concat(matching.filter(soldRow));   // as the shop page (0174)
 
@@ -3372,12 +3423,12 @@
       if (!f.name.trim()) e.name = 'Enter a name.';
       if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(f.slug)) e.slug = 'Lowercase letters, numbers and hyphens, e.g. riddim-pick.';
       if (years.bad.length) e.years = 'Not a year or a decade: ' + years.bad.join(', ') + '. Use 1983 or 1980s.';
-      if (!CR.hasRule(rules)) e.rules = 'Fill in at least one rule.';
+      if (!CR.hasAny(rules)) e.rules = 'Fill in at least one rule or add a record.';
       setErrors(e);
       if (Object.keys(e).length) { setMessage({ error: true, text: e.rules || 'Check the highlighted fields.' }); return; }
       setSaving(true); setMessage(null);
       var row = { name: f.name.trim(), slug: f.slug, years: years.years, on_home: f.onHome,
-        genre_ids: f.genres.map(function (g) { return g.id; }), tag_ids: f.tags.map(function (t) { return t.id; }) };
+        genre_ids: f.genres.map(function (g) { return g.id; }), tag_ids: f.tags.map(function (t) { return t.id; }), release_ids: rules.releases };
       var res = isNew ? await sb.from('collections').insert(row).select('id').single() : await sb.from('collections').update(row).eq('id', props.id);
       setSaving(false);
       if (res.error) {
@@ -3426,6 +3477,11 @@
         h('div', { className: 'admin-row' },
           h(Z.EntityField, { className: 'span-8', id: 'tags', label: 'Tags', placeholder: 'Type a tag', options: tagOptions, allowCreate: false,
             value: f.tags, onChange: function (chips) { set({ tags: chips }); }, supportText: f.tags.length ? undefined : 'Any tag' })),
+        h('div', { className: 'admin-row' },
+          h(Z.EntityField, { className: 'span-8', id: 'records', label: 'Records added by hand', optional: true, placeholder: 'Search by name or SKU',
+            options: recordOptions, allowCreate: false, value: recordChips,
+            onChange: function (chips) { set({ records: chips.filter(function (c) { return c.id; }) }); },
+            supportText: 'These are in the collection whatever the rules say.' })),
         h(Z.Checkbox, { id: 'on-home', label: 'Show on the home', checked: f.onHome, onChange: function (e) { set({ onHome: e.target.checked }); } })));
 
     var saveBtn = h(Z.Button, { key: 'save', hierarchy: 'primary', disabled: saving, onClick: save }, isNew ? 'Create' : 'Save');
@@ -3441,13 +3497,14 @@
     var visible = q ? matching.filter(function (r) { return nameOf(r).toLowerCase().indexOf(q) >= 0 || String(r.sku).indexOf(q) >= 0; }) : matching;
     var records = h('div', { className: 'admin-records' }, h('section', { className: 'admin-section', 'aria-labelledby': 'records-title' },
       h('h2', { id: 'records-title', className: 'label-medium' }, 'Records ' + matching.length),
-      h('p', { className: 'body-small' }, 'Records for sale that match the rules now, sold ones too (at the end of the shop page). The shop updates in about 2 minutes after you save.'),
+      h('p', { className: 'body-small' }, 'Records for sale that match the rules now or were added by hand, sold ones too (at the end of the shop page). The shop updates in about 2 minutes after you save.'),
       h(Z.Input, { variant: 'search', 'aria-label': 'Search records', placeholder: 'Search records', value: query, onChange: function (e) { setQuery(e.target.value); } }),
       h('ul', { className: 'admin-rows', 'aria-label': 'Records in the collection' }, visible.length ? visible.map(function (r) {
         var rl = r.release || {};
         return h(Z.ListingRow, { key: r.id, href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r),
-          meta: [r.sku, yearText(rl.year, rl.year_precision) || null, STATUS_LABEL[effectiveStatus(r)] || r.status].filter(Boolean).join(' · ') });
-      }) : h('li', { className: 'body-small admin-rows__empty' }, q ? 'Nothing matches “' + query.trim() + '”.' : CR.hasRule(rules) ? 'No record matches these rules yet.' : 'Fill in a rule to see the records.'))));
+          meta: [r.sku, yearText(rl.year, rl.year_precision) || null, STATUS_LABEL[effectiveStatus(r)] || r.status,
+            CR.byHand(rules, { id: rl.id }) ? 'Added by hand' : null].filter(Boolean).join(' · ') });
+      }) : h('li', { className: 'body-small admin-rows__empty' }, q ? 'Nothing matches “' + query.trim() + '”.' : CR.hasAny(rules) ? 'No record matches these rules yet.' : 'Fill in a rule or add a record to see the records.'))));
 
     var dialog = h(Z.Dialog, { open: !!confirm, busy: saving, title: 'Delete 1 collection?', confirmLabel: 'Delete 1 collection',
       onCancel: function () { setConfirm(false); }, onConfirm: doDelete },
@@ -4541,6 +4598,13 @@
       });
     }
     useEffect(function () { load(false); }, []);
+    // the shop's genres and tags, for the links of a shelf (decision 0282); a failed read only hides the field
+    var at0 = useState(null), attrs = at0[0], setAttrs = at0[1];
+    useEffect(function () {
+      Promise.all([sb.from('genres').select('id,name').order('name'), sb.from('tags').select('id,name').order('name')]).then(function (res) {
+        if (!res[0].error && !res[1].error) setAttrs({ genres: res[0].data || [], tags: res[1].data || [] });
+      });
+    }, []);
 
     // ── the shop preview (TEMPORARY, decision 0269): one view is shown in the shop at /shelves/. Its copy is the
     // site_texts row `preview.shelves` (admin_set_text, which rebuilds the shop). While that view is on show here,
@@ -4576,7 +4640,15 @@
       }, PREVIEW_WAIT_MS);
     }, [data && data.store, data && data.placed, data && data.views, data && data.view, preview]);
     // leaving the page with a change still waiting: send it now
-    useEffect(function () { return function () { var now = dataRef.current, was = previewRef.current; if (previewTimer.current && now && was && was.view === now.view) sendPreview(previewOf(now)); }; }, []);
+    // (also when the tab is hidden or closed, or the phone locks, decision 0280: before, a change made less than a
+    // minute before closing the tab never reached the shop until this page was opened again)
+    useEffect(function () {
+      function flush() { var now = dataRef.current, was = previewRef.current; if (previewTimer.current && now && was && was.view === now.view) sendPreview(previewOf(now)); }
+      function onHide() { if (document.visibilityState === 'hidden') flush(); }
+      document.addEventListener('visibilitychange', onHide);
+      window.addEventListener('pagehide', flush);
+      return function () { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush); flush(); };
+    }, []);
 
     function stamp() { return new Date().toISOString(); }
     function failed(res) {
@@ -4679,10 +4751,12 @@
       });
     }
     // a whole shelf into another (decision 0259): it becomes a sub-shelf there, or its records are poured in and it goes
-    function moveShelf(id, kind, to) {
+    // spot (decision 0281): { row, index } where it lands on the board of the shelf it goes into (dragged there)
+    function moveShelf(id, kind, to, spot) {
       var d = dataRef.current, shelf = SH.find(d.store, id);
       var res = kind === 'nest' ? SH.nest(d.store, d.placed, id, to, d.ids) : SH.pour(d.store, d.placed, id, to, d.ids);
       if (!res) return;
+      if (spot && kind === 'nest') res = { store: SH.move(res.store, id, spot.row, spot.index), changed: res.changed };
       var ids = Object.keys(res.changed), before = { store: d.store, placed: d.placed }, placed = Object.assign({}, d.placed, res.changed);
       var where = to ? SH.label(d.store, to) : '';
       setOpen(null); setInto(''); set({ store: res.store, placed: placed });
@@ -4702,6 +4776,16 @@
       var kind = t.getAttribute('data-drop'), id = t.getAttribute('data-id');
       // a record lands on a shelf, on a sub-shelf drawn in it or under it (decision 0267), or back on the crate
       if (what.type === 'record') return kind === 'shelf' || kind === 'sub' ? { key: 'shelf:' + id, shelf: id, sub: kind === 'sub' } : kind === 'tray' ? { key: 'tray', tray: true } : null;
+      // a shelf or sub-shelf dropped on another goes inside it, whole (decision 0281): on a sub-shelf anywhere, on a
+      // shelf of the board over its middle half (its sides are the places before and after it on the row)
+      if (kind === 'shelf' || kind === 'sub') {
+        var st = dataRef.current.store;
+        if (id === what.id || SH.below(st, what.id).some(function (b) { return b.id === id; })) return null;   // on itself
+        var can = SH.targets(st, what.id).nest.some(function (n) { return n.id === id; });
+        var box = t.getBoundingClientRect(), middle = x > box.left + box.width / 4 && x < box.right - box.width / 4;
+        if (can && (kind === 'sub' || middle)) return { key: 'into:' + id, shelf: id, into: id };
+        if (kind === 'sub' || (SH.path(st, what.id) || []).some(function (a) { return a.id === id && a.id !== what.id; })) return null;   // over the one it is in: stays
+      }
       var rowEl = kind === 'row' ? t : t.closest('[data-drop="row"]');
       if (!rowEl) return null;
       var index = 0;
@@ -4732,7 +4816,13 @@
           dragged.current = true; setTimeout(function () { dragged.current = false; }, 0);   // the click that follows a drop opens nothing
           var to = cancelled ? null : landing(ev.clientX, ev.clientY, what);
           if (to && what.type === 'record') put(what.id, to.tray ? null : to.shelf, to.sub || treeRef.current);
-          else if (to) { var next = SH.move(dataRef.current.store, what.id, to.row, to.index); if (JSON.stringify(next) !== JSON.stringify(dataRef.current.store)) saveStore(next); }
+          else if (to && to.into) moveShelf(what.id, 'nest', to.into);
+          else if (to) {
+            // onto a row of this page: a shelf of this board changes place; one from deeper comes out onto this board
+            var st = dataRef.current.store, me = SH.find(st, what.id), here = scope(), home = here ? here.id : '';
+            if (me && (me.parent || '') !== home) moveShelf(what.id, 'nest', home, { row: to.row, index: to.index });
+            else { var next = SH.move(st, what.id, to.row, to.index); if (JSON.stringify(next) !== JSON.stringify(st)) saveStore(next); }
+          }
         }
         setDrag(null); setOver(null);
       }
@@ -4773,6 +4863,11 @@
       var k = SH.kindOf(s);
       return h('span', { className: 'admin-shelves__kind label-micro', 'data-kind': k }, KIND_LABEL[k]);
     }
+    // a sub-shelf drawn on this page (row in a shelf, branch of the tree) opens the same Drawer as a shelf (decision 0281)
+    function editButton(k) {
+      return h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', 'aria-label': 'Edit sub-shelf ' + k.name, onPointerDown: hold,
+        onClick: function () { setInto(''); setName(k.name); setOpen({ shelf: k.id }); } }, 'Edit');
+    }
     function shelfBox(s) {
       var kids = SH.children(data.store, s.id), subs = kids.length, branched = tree && subs > 0;
       // as a tree (decision 0261) the shelf keeps the records that are in no sub-shelf, and its sub-shelves hang under it
@@ -4790,18 +4885,23 @@
           : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'),
         // on the default board its sub-shelves, at every depth, are places to drop a record (decision 0267)
         !branched && subs ? h('ul', { className: 'admin-shelves__subs', 'aria-label': 'Sub-shelves of ' + s.name }, SH.below(data.store, s.id).map(function (k) {
-          return h('li', { key: k.id, className: 'admin-shelves__sub', 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
+          return h('li', { key: k.id, className: 'admin-shelves__sub', 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined,
+            'data-dragged': drag && drag.type === 'shelf' && drag.id === k.id ? '' : undefined,
+            onPointerDown: function (e) { e.stopPropagation(); startDrag(e, { type: 'shelf', id: k.id, label: k.name }); } },
             h('span', { className: 'body-small admin-shelves__sub-name' }, nameLink(k.id, SH.label(data.store, k.id).slice(SH.label(data.store, s.id).length + 3))),
             kindChip(k),
-            h('span', { className: 'body-small admin-play__moderate' }, recordsOf(k).length));
+            h('span', { className: 'body-small admin-play__moderate' }, recordsOf(k).length),
+            editButton(k));
         })) : null);
       if (!branched) return box;
       // every sub-shelf under it, level after level; a sub-shelf shows the records that are in none of its own
       function branch(k) {
         var own = SH.children(data.store, k.id), inside = SH.looseIn(data.store, data.placed, k.id, data.ids), total = recordsOf(k).length;
         return h('div', { key: k.id, className: 'admin-shelves__limb' },
-          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name, 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
-            h('div', { className: 'admin-shelves__head' }, h('h3', { className: 'label-small' }, nameLink(k.id, k.name)), kindChip(k), h('span', { className: 'body-small admin-play__moderate' }, total)),
+          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name, 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined,
+            'data-dragged': drag && drag.type === 'shelf' && drag.id === k.id ? '' : undefined },
+            h('div', { className: 'admin-shelves__head', onPointerDown: function (e) { startDrag(e, { type: 'shelf', id: k.id, label: k.name }); } },
+              h('h3', { className: 'label-small' }, nameLink(k.id, k.name)), kindChip(k), h('span', { className: 'body-small admin-play__moderate' }, total), editButton(k)),
             inside.length ? h('div', { className: 'admin-shelves__records' }, inside.map(function (id) { return thumb(data.records[id]); }))
               : h('p', { className: 'body-small admin-play__moderate' }, own.length ? 'All in sub-shelves.' : 'Empty.')),
           own.length ? h('div', { className: 'admin-shelves__tree' }, own.map(branch)) : null);
@@ -4860,6 +4960,9 @@
     } else if (open && open.shelf && SH.find(data.store, open.shelf)) {
       var sh = SH.find(data.store, open.shelf), at = SH.place(data.store, sh.id), inside = recordsOf(sh);
       var goes = SH.targets(data.store, sh.id), pick = into.split(':'), under = SH.below(data.store, sh.id).length;
+      var onBoard = boxes.some(function (b) { return b.id === sh.id; });   // else a sub-shelf from deeper: no row here
+      var linkOptions = !attrs ? [] : attrs.genres.map(function (g) { return { id: 'genre:' + g.id, name: g.name, aliases: [] }; })
+        .concat(attrs.tags.map(function (t) { return { id: 'tag:' + t.id, name: t.name + ' (tag)', aliases: [] }; }));
       var rename = function (e) { e.preventDefault(); if (name.trim() && name.trim() !== sh.name) saveStore(SH.rename(dataRef.current.store, sh.id, name)); };
       drawer = h(Z.Drawer, { title: (open.fresh ? 'New ' : 'Edit ') + word, onClose: function () { setOpen(null); } },
         h('div', { className: 'admin-shelves__detail' },
@@ -4870,9 +4973,19 @@
             supportText: SH.kindOf(sh) === 'container' ? 'A container only groups what is under it.' : SH.kindOf(sh) === 'tag' ? 'A tag: a label next to the genre of a record.' : 'A genre: the label a record is filed under.',
             onChange: function (e) { saveStore(SH.setKind(dataRef.current.store, sh.id, e.target.value)); } },
             SH.KINDS.map(function (k) { return h('option', { key: k, value: k }, KIND_LABEL[k]); })),
-          h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
-            board.map(function (r, i) { return h('option', { key: i, value: String(i) }, 'Row ' + (i + 1)); })),
-          h('div', { className: 'admin-play__tools' },
+          // the shop genres and tags this shelf stands for (decision 0282): a pointer, no record changes
+          attrs ? h(Z.EntityField, { id: 'shelf-links', label: 'Shop genres and tags', optional: true, allowCreate: false,
+            placeholder: 'Search genres and tags', options: linkOptions,
+            value: SH.linksOf(sh).map(function (l) { return linkOptions.filter(function (o) { return o.id === l.kind + ':' + l.id; })[0]; }).filter(Boolean)
+              .map(function (o) { return { id: o.id, name: o.name }; }),
+            onChange: function (chips) {
+              saveStore(SH.setLinks(dataRef.current.store, sh.id, chips.filter(function (c) { return c.id; })
+                .map(function (c) { var i = c.id.indexOf(':'); return { kind: c.id.slice(0, i), id: c.id.slice(i + 1) }; })));
+            },
+            supportText: 'The genres and tags of Attributes this ' + word + ' stands for. It is a link only: no record changes.' }) : null,
+          onBoard ? h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
+            board.map(function (r, i) { return h('option', { key: i, value: String(i) }, 'Row ' + (i + 1)); })) : null,
+          !onBoard ? null : h('div', { className: 'admin-play__tools' },
             h(Z.Button, { hierarchy: 'secondary', disabled: at.index === 0, onClick: function () { saveStore(SH.step(dataRef.current.store, sh.id, -1)); } }, 'Move left'),
             h(Z.Button, { hierarchy: 'secondary', disabled: at.index === at.count - 1, onClick: function () { saveStore(SH.step(dataRef.current.store, sh.id, 1)); } }, 'Move right')),
           h('p', { className: 'body-small admin-play__moderate' }, inside.length ? plural(inside.length, 'record') + (sc ? ' in this sub-shelf.' : ' on this shelf.') : 'No record ' + (sc ? 'in this sub-shelf' : 'on this shelf') + ' yet.'),
@@ -4881,15 +4994,20 @@
             return h(Z.ListingRow, { key: id, title: r.name, meta: r.meta, image: photo(r, 80) ? { src: photo(r, 80) } : undefined,
               href: location.hash, onClick: function (e) { e.preventDefault(); setOpen({ record: id }); } });
           })) : null,
+          // two different things, kept apart (decision 0281; before, one select held both and "Move its records to"
+          // read like a move: it empties the shelf and removes it)
+          goes.nest.length ? h('div', { className: 'admin-play__add' },
+            h(Z.Input, { variant: 'select', id: 'shelf-into', label: 'Move into', value: pick[0] === 'nest' ? into : '',
+              supportText: 'It stays as it is, inside the one you choose: same name, same records' + (under ? ', its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' with it' : '') + '.',
+              onChange: function (e) { setInto(e.target.value); } },
+              [h('option', { key: '', value: '' }, 'Choose where')].concat(goes.nest.map(function (t) { return h('option', { key: t.id, value: 'nest:' + t.id }, t.name); }))),
+            h(Z.Button, { hierarchy: 'secondary', disabled: pick[0] !== 'nest', onClick: function () { moveShelf(sh.id, 'nest', pick[1]); } }, 'Move')) : null,
           goes.pour.length ? h('div', { className: 'admin-play__add' },
-            h(Z.Input, { variant: 'select', id: 'shelf-into', label: 'Move into', value: into, onChange: function (e) { setInto(e.target.value); } },
-              [h('option', { key: '', value: '' }, 'Choose where')].concat(
-                goes.nest.length ? [h('optgroup', { key: 'nest', label: 'Make it a sub-shelf of' }, goes.nest.map(function (t) { return h('option', { key: t.id, value: 'nest:' + t.id }, t.name); }))] : [],
-                [h('optgroup', { key: 'pour', label: 'Move its records to' }, goes.pour.map(function (t) { return h('option', { key: t.id, value: 'pour:' + t.id }, t.name); }))])),
-            h(Z.Button, { hierarchy: 'secondary', disabled: !into, onClick: function () { moveShelf(sh.id, pick[0], pick[1]); } }, 'Move')) : null,
-          into ? h('p', { className: 'body-small admin-play__moderate' }, pick[0] === 'nest'
-            ? 'It keeps its name and its records.' + (under ? ' Its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' ' + (under === 1 ? 'goes' : 'go') + ' with it.' : '')
-            : 'Its records go there and this ' + word + ' is removed.' + (under ? ' Its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' ' + (under === 1 ? 'is' : 'are') + ' removed too.' : '')) : null,
+            h(Z.Input, { variant: 'select', id: 'shelf-merge', label: 'Merge into', value: pick[0] === 'pour' ? into : '',
+              supportText: 'Its records go there and this ' + word + ' is removed' + (under ? ', with its ' + plural(under, 'sub-shelf', 'sub-shelves') : '') + '.',
+              onChange: function (e) { setInto(e.target.value); } },
+              [h('option', { key: '', value: '' }, 'Choose where')].concat(goes.pour.map(function (t) { return h('option', { key: t.id, value: 'pour:' + t.id }, t.name); }))),
+            h(Z.Button, { hierarchy: 'secondary', disabled: pick[0] !== 'pour', onClick: function () { moveShelf(sh.id, 'pour', pick[1]); } }, 'Merge')) : null,
           h(Z.Button, { hierarchy: 'secondary', onClick: function () { removeShelf(sh.id); } }, 'Delete ' + word)));
     }
 
