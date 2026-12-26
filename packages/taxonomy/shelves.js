@@ -302,6 +302,23 @@
     });
     return plan;
   }
+  // a shelf with no link stands for the shop genre or tag of its own name, by its kind (0274: genre or tag; a container
+  // stands for nothing). find(kind, name) → the id in the shop, or nothing: then the name is `missing` and the shelf
+  // gets a stand-in id ('new:<kind>:<name>') until it is created. Shelves with links keep them as they are.
+  function nameLinks(store, findId) {
+    var missing = [], seen = {};
+    var list = store.list.map(function (s) {
+      var kind = kindOf(s);
+      if (linksOf(s).length || kind === 'container') return s;
+      var id = findId(kind, s.name);
+      if (!id) {
+        id = 'new:' + kind + ':' + s.name.toLowerCase();
+        if (!seen[id]) { seen[id] = true; missing.push({ kind: kind, name: s.name, id: id }); }
+      }
+      return Object.assign({}, s, { links: [{ kind: kind, id: id }] });
+    });
+    return { store: { n: store.n, list: list }, missing: missing };
+  }
   // the plan against what the records have now ({ releaseId: [ids in order] }): genres are replaced when the plan has
   // some and they differ (same ids in the same order = nothing to do), tags are only added.
   function linkChanges(plan, haveGenres, haveTags) {
@@ -315,7 +332,7 @@
     return { genres: genres, tags: tags };
   }
 
-  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };

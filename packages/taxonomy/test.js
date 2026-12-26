@@ -322,6 +322,13 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
   assert.deepStrictEqual(plan, { r1: { genres: ['gA2', 'gA'], tags: ['tA', 't2'] }, r2: { genres: ['gA'], tags: ['tA'] }, r4: { genres: ['gA'], tags: ['tA'] } });
   const ch = S.linkChanges(plan, { r1: ['gA2', 'gA'], r2: ['old', 'gA'], r4: [] }, { r1: ['t2', 'other'], r2: ['tA'] });
   assert.deepStrictEqual(ch, { genres: { r2: ['gA'], r4: ['gA'] }, tags: { r1: ['tA'], r4: ['tA'] } });
+  // shelves with no link stand for the genre / tag of their name; a container for nothing; a name not in the shop is missing
+  let ns = { n: 5, list: [{ id: 'a', name: 'Digital', row: 0, kind: 'container' }, { id: 'a1', name: 'Late Dancehall', row: 0, parent: 'a' },
+    { id: 'a2', name: 'Riddim Pick', row: 0, parent: 'a1', kind: 'tag' }, { id: 'b', name: 'Brand New', row: 1 }, { id: 'c', name: 'Linked', row: 1, links: [{ kind: 'genre', id: 'gX' }] }] };
+  const nl = S.nameLinks(ns, (kind, name) => ({ 'genre:late dancehall': 'g3', 'tag:riddim pick': 't1' })[kind + ':' + name.toLowerCase()]);
+  assert.deepStrictEqual(nl.store.list.map((s) => S.linksOf(s).map((l) => l.id).join()), ['', 'g3', 't1', 'new:genre:brand new', 'gX']);
+  assert.deepStrictEqual(nl.missing, [{ kind: 'genre', name: 'Brand New', id: 'new:genre:brand new' }]);
+  assert.deepStrictEqual(S.linkPlan(nl.store, { r1: { shelf: 'a', sub: 'a2' } }, ['r1']), { r1: { genres: ['g3'], tags: ['t1'] } });
   // a line with tags only leaves the genres alone
   const only = S.linkChanges({ r9: { genres: [], tags: ['t'] } }, { r9: ['keep'] }, {});
   assert.deepStrictEqual(only, { genres: {}, tags: { r9: ['t'] } });
