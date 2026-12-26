@@ -473,7 +473,13 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 /* playlist markers (decision 0286): the column beside the tracks = where each starts + the markers inside it */
 .admin-playlist .admin-playlist__time { white-space: nowrap; }
 .admin-playlist__start { display: block; color: var(--text-moderate); }
-.admin-playlist__marker { display: flex; gap: 4px; align-items: center; margin-top: 4px; }
+/* markers placed at their share of the track's height (decision 0291): label in the time column, line across the row */
+.admin-playlist tbody tr { position: relative; }
+.admin-playlist .admin-playlist__time { position: relative; vertical-align: top; min-width: 232px; }
+.admin-playlist__marker.admin-playlist__marker--ghost { left: 112px; }   /* ghost labels beside the real ones: the two often fall a few seconds apart */
+.admin-playlist__marker { position: absolute; left: 0; z-index: 1; display: flex; gap: 4px; align-items: center; transform: translateY(-50%); }
+.admin-playlist__cut { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--border-divider-strong); pointer-events: none; }
+.admin-playlist__cut--ghost { border-top-style: dashed; }
 .admin-playlist__markers { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
 .admin-playlist__markers > .hm-input { flex: 0 1 160px; }
 .admin-playlist__marker-chips { display: flex; gap: 4px; flex-wrap: wrap; align-self: center; }

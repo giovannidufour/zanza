@@ -311,3 +311,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0288](0288-two-playlists-side-by-side.md) | Playlists: one playlist by default, or two side by side (`#playlists/<id>+<id>`), a select per column; one player for the page | 2026-12-26 |
 | [0289](0289-ghost-markers.md) | Playlists: each marker also shows a ghost on the mixed running time (20 s of mix per track), plus the mixed total; derived, not stored | 2026-12-26 |
 | [0290](0290-playlist-track-overrides.md) | Playlists: a "Plays for" override per clip (cassette mixtape), used for start times, total and markers; `playlists.play_seconds` | 2026-12-26 |
+| [0291](0291-markers-inside-the-track.md) | Playlists: markers and ghosts drawn as a line across the track row at the share of the track where they fire | 2026-12-26 |

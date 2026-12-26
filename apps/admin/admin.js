@@ -6241,7 +6241,7 @@
       if (!counting) return;
       startAt[t.key] = clock;
       if (!len) { if (!slots[t.id]) counting = false; return; }
-      markersIn[t.key] = markers.filter(function (m) { return m >= clock && m < clock + len; }).map(function (m) { return { at: m, into: m - clock }; });
+      markersIn[t.key] = markers.filter(function (m) { return m >= clock && m < clock + len; }).map(function (m) { return { at: m, into: m - clock, of: len }; });
       clock += len;
     });
     var notReached = counting ? markers.filter(function (m) { return m >= clock; }) : [];
@@ -6251,26 +6251,34 @@
     if (counting) withLength.forEach(function (t, i) {
       var len = rowLength(t), last = i === withLength.length - 1, span = last ? len : Math.max(len - MIX_OVERLAP, 0);
       ghostsIn[t.key] = markers.filter(function (m) { return m >= mixClock && (last ? m <= mixClock + span : m < mixClock + span); })
-        .map(function (m) { return { at: m, into: m - mixClock }; });
+        .map(function (m) { return { at: m, into: m - mixClock, of: len }; });
       mixClock += span;
     });
     var mixedTotal = counting && withLength.length ? mixClock : null;
 
     function handle(t, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: tracks.length, onMove: d.keyboardMove, name: labelOf(t.id) }); }
+    function share(m) { return (m.of ? Math.min(m.into / m.of, 1) * 100 : 0) + '%'; }
+    function cuts(list, ghost) {
+      return (list || []).map(function (m) {
+        return h('span', { key: (ghost ? 'g' : '') + m.at, 'aria-hidden': true, className: 'admin-playlist__cut' + (ghost ? ' admin-playlist__cut--ghost' : ''), style: { top: share(m) } });
+      });
+    }
     function trackRow(t, i) {
       var x = index[t.id], q = entryOf(t), slot = slots[t.id];
       return h('tr', Object.assign({}, d.rowProps(i), slot ? { className: 'admin-playlist__slot' } : null),
-        h('td', { className: 'handle' }, handle(t, i)),
+        h('td', { className: 'handle' }, handle(t, i),
+          // where each marker falls inside the track (decision 0291): a line across the row at that share of its height
+          cuts(markersIn[t.key], false), cuts(ghostsIn[t.key], true)),
         h('td', { className: 'admin-playlist__time num' },
           (q || slot) && t.key in startAt ? h('span', { className: 'admin-playlist__start body-extra-small' }, clockText(startAt[t.key])) : null,
           (markersIn[t.key] || []).map(function (m) {
-            return h('span', { key: m.at, className: 'admin-playlist__marker' },
+            return h('span', { key: m.at, className: 'admin-playlist__marker', style: { top: share(m) } },
               h(Z.Tag, { kind: 'tag', size: 'small' }, clockText(m.at)),
               m.into ? h('span', { className: 'body-extra-small' }, clockText(m.into) + ' in') : null);
           }),
           // ghost (0289): the genre-coloured Tag, "mix" in its text
           (ghostsIn[t.key] || []).map(function (m) {
-            return h('span', { key: 'g' + m.at, className: 'admin-playlist__marker', title: 'Marker ' + clockText(m.at) + ' with ' + MIX_OVERLAP + ' s of mix per track' },
+            return h('span', { key: 'g' + m.at, className: 'admin-playlist__marker admin-playlist__marker--ghost', style: { top: share(m) }, title: 'Marker ' + clockText(m.at) + ' with ' + MIX_OVERLAP + ' s of mix per track' },
               h(Z.Tag, { kind: 'genre', size: 'small' }, clockText(m.at) + ' mix'),
               m.into ? h('span', { className: 'body-extra-small' }, clockText(m.into) + ' in') : null);
           })),
