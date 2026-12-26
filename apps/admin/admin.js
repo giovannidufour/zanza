@@ -5929,7 +5929,7 @@
      A track = a sample (public.samples); the same clip can be added more than once. Every change is saved at once.
      The player is the shop's Player, as on Play: previous / next through the playlist, and it goes on by itself. */
   var MIX_OVERLAP = 20;   // seconds of transition per track for the ghost markers (Gio 2026-12-26, decision 0289)
-  var PLAYLIST_COLUMNS = 'id,name,sample_ids,marker_seconds,placeholders,sort_order,created_at,updated_at';
+  var PLAYLIST_COLUMNS = 'id,name,sample_ids,marker_seconds,placeholders,play_seconds,sort_order,created_at,updated_at';
   function loadPlaylists() {
     return sb.from('playlists').select(PLAYLIST_COLUMNS).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
   }
@@ -5959,12 +5959,12 @@
     var missing = index ? ids.filter(function (id) { return !index[id] && !placeholders[id]; }).length : 0;
     return plural(ids.length - slots - missing, 'track') + (slots ? ' · ' + plural(slots, 'placeholder') : '') + (missing ? ' (' + missing + ' no longer found)' : '');
   }
-  function newPlaylist(name, ids, markers, placeholders) {
+  function newPlaylist(name, ids, markers, placeholders, plays) {
     // first in the list: one less than the smallest sort_order
     return sb.from('playlists').select('sort_order').order('sort_order', { ascending: true }).limit(1).then(function (res) {
       if (res.error) throw res.error;
       var first = res.data && res.data[0] ? res.data[0].sort_order - 1 : 0;
-      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], marker_seconds: markers || [], placeholders: placeholders || {}, sort_order: first }).select(PLAYLIST_COLUMNS).single();
+      return sb.from('playlists').insert({ name: name, sample_ids: ids || [], marker_seconds: markers || [], placeholders: placeholders || {}, play_seconds: plays || {}, sort_order: first }).select(PLAYLIST_COLUMNS).single();
     }).then(function (res) { if (res.error) throw res.error; return res.data; });
   }
 
@@ -6049,7 +6049,9 @@
     var mk = useState([]), markers = mk[0], setMarkers = mk[1];   // seconds in the running time (decision 0286)
     var mi = useState(''), markerInput = mi[0], setMarkerInput = mi[1];
     var ps = useState({}), slots = ps[0], setSlots = ps[1];   // placeholders (decision 0287): id → { title, seconds }
-    var slotsRef = useRef(slots); slotsRef.current = slots;   // sample id → seconds, read from the files (Gio 2026-12-26)
+    var slotsRef = useRef(slots); slotsRef.current = slots;
+    var pl = useState({}), plays = pl[0], setPlays = pl[1];   // overrides (decision 0290): sample id → seconds it plays here
+    var playsRef = useRef(plays); playsRef.current = plays;   // sample id → seconds, read from the files (Gio 2026-12-26)
     // one player for the page (decision 0288): PlaylistsView owns it, a pane says what it plays
     var dock = props.dock, shared = props.shared, pane = props.pane;
     function play(entry, preview) { shared.current.active = { pane: pane, preview: preview ? entry : null }; dock.toggle(entry); }
@@ -6063,6 +6065,7 @@
         setName(res[0].data.name);
         setMarkers(res[0].data.marker_seconds || []);
         setSlots(res[0].data.placeholders || {});
+        setPlays(res[0].data.play_seconds || {});
         setTracks((res[0].data.sample_ids || []).map(function (id) { return { key: nextId(), id: id }; }));
       });
     }, []);
@@ -6071,10 +6074,11 @@
     function failed(text, err) { setMessage({ error: true, text: text + ': ' + err.message }); }
     // nextSlots: the placeholders after the change (default: as they are); the ones no longer in the list are dropped
     function saveTracks(next, text, nextSlots) {
-      var before = tracksRef.current, beforeSlots = slotsRef.current, keep = {};
-      next.forEach(function (t) { var p = (nextSlots || slotsRef.current)[t.id]; if (p) keep[t.id] = p; });
+      var before = tracksRef.current, beforeSlots = slotsRef.current, keep = {}, keepPlays = {};
+      next.forEach(function (t) { var p = (nextSlots || slotsRef.current)[t.id]; if (p) keep[t.id] = p; if (playsRef.current[t.id]) keepPlays[t.id] = playsRef.current[t.id]; });
+      setPlays(keepPlays); playsRef.current = keepPlays;
       setTracks(next); tracksRef.current = next; setSlots(keep); slotsRef.current = keep;   // at once on screen
-      sb.from('playlists').update({ sample_ids: next.map(function (t) { return t.id; }), placeholders: keep, updated_at: new Date().toISOString() }).eq('id', props.id)
+      sb.from('playlists').update({ sample_ids: next.map(function (t) { return t.id; }), placeholders: keep, play_seconds: keepPlays, updated_at: new Date().toISOString() }).eq('id', props.id)
         .then(function (res) {
           if (res.error) { setTracks(before); tracksRef.current = before; setSlots(beforeSlots); slotsRef.current = beforeSlots; failed('Not saved', res.error); }
           else saved(text);
@@ -6086,6 +6090,24 @@
       saveTracks(tracksRef.current.concat([{ key: nextId(), id: id }]), 'Placeholder added at the end. Name it, give it a length, drag it where it goes.', next);
     }
     // a placeholder's name or length, saved when the field is left (length typed in minutes, as the markers)
+    // how long a clip plays in this playlist (decision 0290); null = its whole length
+    function setPlay(id, sec) {
+      var before = playsRef.current, next = Object.assign({}, before);
+      if (sec) next[id] = sec; else delete next[id];
+      if ((before[id] || null) === (sec || null)) return;
+      setPlays(next); playsRef.current = next;
+      sb.from('playlists').update({ play_seconds: next, updated_at: new Date().toISOString() }).eq('id', props.id).then(function (res) {
+        if (res.error) { setPlays(before); playsRef.current = before; failed('Not saved', res.error); }
+        else saved(sec ? labelOf(id) + ' plays ' + clockText(sec) + '.' : labelOf(id) + ' plays whole.');
+      });
+    }
+    function minutesOf(v) {   // "4", "4.5" or "4:30" → seconds; '' → null; anything else → NaN
+      v = String(v || '').trim().replace(',', '.');
+      if (!v) return null;
+      var m = v.match(/^(\d+)(?::([0-5]\d))?$/);
+      if (m) return Number(m[1]) * 60 + (m[2] ? Number(m[2]) : 0);
+      return /^\d+(\.\d+)?$/.test(v) ? Math.round(Number(v) * 60) : NaN;
+    }
     function editPlaceholder(id, patch) {
       var cur = slotsRef.current[id]; if (!cur) return;
       var p = Object.assign({}, cur, patch);
@@ -6138,7 +6160,7 @@
     function duplicate() {
       if (busy) return;
       setBusy(true);
-      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; }), markers, slots).then(function (row) {
+      newPlaylist(data.row.name + ' copy', tracksRef.current.map(function (t) { return t.id; }), markers, slots, plays).then(function (row) {
         toast('Duplicated as ' + row.name + '.');
         location.hash = '#playlists/' + row.id;
       }, function (err) { setBusy(false); failed('Not duplicated', err); });
@@ -6202,7 +6224,7 @@
     // total length of the playable tracks; while some are still being read, or cannot be read, "at least"
     // the rows that take time: playable clips and placeholders (a placeholder with no length counts 0)
     var timed = tracks.filter(function (t) { return slots[t.id] || entryOf(t); });
-    function rowLength(t) { return slots[t.id] ? slots[t.id].seconds || 0 : lengthOf(t.id); }
+    function rowLength(t) { return slots[t.id] ? slots[t.id].seconds || 0 : plays[t.id] || lengthOf(t.id); }
     function totalText() {
       if (!timed.length) return null;
       var sum = 0, unknown = 0;
@@ -6271,7 +6293,16 @@
           ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { play(q); } }, x.title)
           : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
         slot ? null : h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
-          x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) : null, x.record.meta].filter(Boolean).join(' · ')) : null),
+          x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) + (plays[t.id] ? ' → plays ' + clockText(plays[t.id]) : '') : null, x.record.meta].filter(Boolean).join(' · ')) : null,
+          // override (decision 0290): empty = the whole clip
+          x ? h('div', { className: 'admin-playlist__plays' }, h(Z.Input, { key: 'p' + t.id + (plays[t.id] || ''), id: 'plays-' + t.key, label: 'Plays for', size: 'compact', suffix: 'min', inputMode: 'decimal',
+            defaultValue: plays[t.id] ? clockText(plays[t.id]) : '', placeholder: lengthOf(t.id) ? clockText(lengthOf(t.id)) : 'whole',
+            onBlur: function (e) {
+              var sec = minutesOf(e.target.value);
+              if (sec !== sec || sec === 0) { setMessage({ error: true, text: 'Type how long it plays in minutes, e.g. 3 or 3:30. Empty = the whole clip.' }); return; }
+              setPlay(t.id, sec);
+            },
+            onKeyDown: function (e) { if (e.key === 'Enter') e.target.blur(); } })) : null),
         h('td', { className: 'admin-playlist__remove' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () { remove(t); },
           'aria-label': 'Remove ' + labelOf(t.id) }, 'Remove')));
     }
