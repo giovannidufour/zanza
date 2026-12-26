@@ -391,14 +391,15 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__kind[data-kind="genre"] { background: var(--surface-support-1); border-color: var(--surface-support-1); }
 .admin-shelves__kind[data-kind="tag"] { background: var(--surface-support-2); border-color: var(--surface-support-2); }
 .admin-shelves__sub-name { flex: 1 1 auto; min-width: 0; }
-.admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged] { opacity: 0.4; }
+.admin-shelves__shelf[data-dragged], .admin-shelves__card[data-dragged], .admin-shelves__thumb[data-dragged], .admin-shelves__sub[data-dragged], .admin-shelves__branch[data-dragged] { opacity: 0.4; }
 .admin-shelves__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; cursor: grab; user-select: none; -webkit-user-select: none; }
 .admin-shelves__head > h2, .admin-shelves__head > h3 { margin: 0; flex: 1 1 4em; min-width: 4em; overflow-wrap: anywhere; }
 /* the name opens the shelf (0268): the text as it was, underlined on hover and focus */
 .admin-shelves__open { color: inherit; text-decoration: none; cursor: pointer; -webkit-user-drag: none; }
 .admin-shelves__open:hover, .admin-shelves__open:focus-visible { text-decoration: underline; }
 .admin-shelves__open:focus-visible { outline: auto; }
-.admin-shelves__branch > .admin-shelves__head { cursor: default; }
+/* a sub-shelf is dragged like a shelf (decision 0281) */
+.admin-shelves__sub { cursor: grab; user-select: none; -webkit-user-select: none; flex-wrap: wrap; align-items: center; }
 .admin-shelves__shelf > p { margin: 0; }
 .admin-shelves__records { display: flex; flex-wrap: wrap; gap: 4px; }
 .admin-shelves__thumb { padding: 0; border: 0; background: none; cursor: grab; touch-action: manipulation; }

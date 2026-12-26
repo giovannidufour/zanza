@@ -4687,10 +4687,12 @@
       });
     }
     // a whole shelf into another (decision 0259): it becomes a sub-shelf there, or its records are poured in and it goes
-    function moveShelf(id, kind, to) {
+    // spot (decision 0281): { row, index } where it lands on the board of the shelf it goes into (dragged there)
+    function moveShelf(id, kind, to, spot) {
       var d = dataRef.current, shelf = SH.find(d.store, id);
       var res = kind === 'nest' ? SH.nest(d.store, d.placed, id, to, d.ids) : SH.pour(d.store, d.placed, id, to, d.ids);
       if (!res) return;
+      if (spot && kind === 'nest') res = { store: SH.move(res.store, id, spot.row, spot.index), changed: res.changed };
       var ids = Object.keys(res.changed), before = { store: d.store, placed: d.placed }, placed = Object.assign({}, d.placed, res.changed);
       var where = to ? SH.label(d.store, to) : '';
       setOpen(null); setInto(''); set({ store: res.store, placed: placed });
@@ -4710,6 +4712,16 @@
       var kind = t.getAttribute('data-drop'), id = t.getAttribute('data-id');
       // a record lands on a shelf, on a sub-shelf drawn in it or under it (decision 0267), or back on the crate
       if (what.type === 'record') return kind === 'shelf' || kind === 'sub' ? { key: 'shelf:' + id, shelf: id, sub: kind === 'sub' } : kind === 'tray' ? { key: 'tray', tray: true } : null;
+      // a shelf or sub-shelf dropped on another goes inside it, whole (decision 0281): on a sub-shelf anywhere, on a
+      // shelf of the board over its middle half (its sides are the places before and after it on the row)
+      if (kind === 'shelf' || kind === 'sub') {
+        var st = dataRef.current.store;
+        if (id === what.id || SH.below(st, what.id).some(function (b) { return b.id === id; })) return null;   // on itself
+        var can = SH.targets(st, what.id).nest.some(function (n) { return n.id === id; });
+        var box = t.getBoundingClientRect(), middle = x > box.left + box.width / 4 && x < box.right - box.width / 4;
+        if (can && (kind === 'sub' || middle)) return { key: 'into:' + id, shelf: id, into: id };
+        if (kind === 'sub' || (SH.path(st, what.id) || []).some(function (a) { return a.id === id && a.id !== what.id; })) return null;   // over the one it is in: stays
+      }
       var rowEl = kind === 'row' ? t : t.closest('[data-drop="row"]');
       if (!rowEl) return null;
       var index = 0;
@@ -4740,7 +4752,13 @@
           dragged.current = true; setTimeout(function () { dragged.current = false; }, 0);   // the click that follows a drop opens nothing
           var to = cancelled ? null : landing(ev.clientX, ev.clientY, what);
           if (to && what.type === 'record') put(what.id, to.tray ? null : to.shelf, to.sub || treeRef.current);
-          else if (to) { var next = SH.move(dataRef.current.store, what.id, to.row, to.index); if (JSON.stringify(next) !== JSON.stringify(dataRef.current.store)) saveStore(next); }
+          else if (to && to.into) moveShelf(what.id, 'nest', to.into);
+          else if (to) {
+            // onto a row of this page: a shelf of this board changes place; one from deeper comes out onto this board
+            var st = dataRef.current.store, me = SH.find(st, what.id), here = scope(), home = here ? here.id : '';
+            if (me && (me.parent || '') !== home) moveShelf(what.id, 'nest', home, { row: to.row, index: to.index });
+            else { var next = SH.move(st, what.id, to.row, to.index); if (JSON.stringify(next) !== JSON.stringify(st)) saveStore(next); }
+          }
         }
         setDrag(null); setOver(null);
       }
@@ -4781,6 +4799,11 @@
       var k = SH.kindOf(s);
       return h('span', { className: 'admin-shelves__kind label-micro', 'data-kind': k }, KIND_LABEL[k]);
     }
+    // a sub-shelf drawn on this page (row in a shelf, branch of the tree) opens the same Drawer as a shelf (decision 0281)
+    function editButton(k) {
+      return h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', 'aria-label': 'Edit sub-shelf ' + k.name, onPointerDown: hold,
+        onClick: function () { setInto(''); setName(k.name); setOpen({ shelf: k.id }); } }, 'Edit');
+    }
     function shelfBox(s) {
       var kids = SH.children(data.store, s.id), subs = kids.length, branched = tree && subs > 0;
       // as a tree (decision 0261) the shelf keeps the records that are in no sub-shelf, and its sub-shelves hang under it
@@ -4798,18 +4821,23 @@
           : h('p', { className: 'body-small admin-play__moderate' }, branched ? 'All in sub-shelves.' : 'Empty.'),
         // on the default board its sub-shelves, at every depth, are places to drop a record (decision 0267)
         !branched && subs ? h('ul', { className: 'admin-shelves__subs', 'aria-label': 'Sub-shelves of ' + s.name }, SH.below(data.store, s.id).map(function (k) {
-          return h('li', { key: k.id, className: 'admin-shelves__sub', 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
+          return h('li', { key: k.id, className: 'admin-shelves__sub', 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined,
+            'data-dragged': drag && drag.type === 'shelf' && drag.id === k.id ? '' : undefined,
+            onPointerDown: function (e) { e.stopPropagation(); startDrag(e, { type: 'shelf', id: k.id, label: k.name }); } },
             h('span', { className: 'body-small admin-shelves__sub-name' }, nameLink(k.id, SH.label(data.store, k.id).slice(SH.label(data.store, s.id).length + 3))),
             kindChip(k),
-            h('span', { className: 'body-small admin-play__moderate' }, recordsOf(k).length));
+            h('span', { className: 'body-small admin-play__moderate' }, recordsOf(k).length),
+            editButton(k));
         })) : null);
       if (!branched) return box;
       // every sub-shelf under it, level after level; a sub-shelf shows the records that are in none of its own
       function branch(k) {
         var own = SH.children(data.store, k.id), inside = SH.looseIn(data.store, data.placed, k.id, data.ids), total = recordsOf(k).length;
         return h('div', { key: k.id, className: 'admin-shelves__limb' },
-          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name, 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined },
-            h('div', { className: 'admin-shelves__head' }, h('h3', { className: 'label-small' }, nameLink(k.id, k.name)), kindChip(k), h('span', { className: 'body-small admin-play__moderate' }, total)),
+          h('section', { className: 'admin-shelves__branch', 'aria-label': k.name, 'data-drop': 'sub', 'data-id': k.id, 'data-over': over && over.shelf === k.id ? '' : undefined,
+            'data-dragged': drag && drag.type === 'shelf' && drag.id === k.id ? '' : undefined },
+            h('div', { className: 'admin-shelves__head', onPointerDown: function (e) { startDrag(e, { type: 'shelf', id: k.id, label: k.name }); } },
+              h('h3', { className: 'label-small' }, nameLink(k.id, k.name)), kindChip(k), h('span', { className: 'body-small admin-play__moderate' }, total), editButton(k)),
             inside.length ? h('div', { className: 'admin-shelves__records' }, inside.map(function (id) { return thumb(data.records[id]); }))
               : h('p', { className: 'body-small admin-play__moderate' }, own.length ? 'All in sub-shelves.' : 'Empty.')),
           own.length ? h('div', { className: 'admin-shelves__tree' }, own.map(branch)) : null);
@@ -4868,6 +4896,7 @@
     } else if (open && open.shelf && SH.find(data.store, open.shelf)) {
       var sh = SH.find(data.store, open.shelf), at = SH.place(data.store, sh.id), inside = recordsOf(sh);
       var goes = SH.targets(data.store, sh.id), pick = into.split(':'), under = SH.below(data.store, sh.id).length;
+      var onBoard = boxes.some(function (b) { return b.id === sh.id; });   // else a sub-shelf from deeper: no row here
       var rename = function (e) { e.preventDefault(); if (name.trim() && name.trim() !== sh.name) saveStore(SH.rename(dataRef.current.store, sh.id, name)); };
       drawer = h(Z.Drawer, { title: (open.fresh ? 'New ' : 'Edit ') + word, onClose: function () { setOpen(null); } },
         h('div', { className: 'admin-shelves__detail' },
@@ -4878,9 +4907,9 @@
             supportText: SH.kindOf(sh) === 'container' ? 'A container only groups what is under it.' : SH.kindOf(sh) === 'tag' ? 'A tag: a label next to the genre of a record.' : 'A genre: the label a record is filed under.',
             onChange: function (e) { saveStore(SH.setKind(dataRef.current.store, sh.id, e.target.value)); } },
             SH.KINDS.map(function (k) { return h('option', { key: k, value: k }, KIND_LABEL[k]); })),
-          h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
-            board.map(function (r, i) { return h('option', { key: i, value: String(i) }, 'Row ' + (i + 1)); })),
-          h('div', { className: 'admin-play__tools' },
+          onBoard ? h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
+            board.map(function (r, i) { return h('option', { key: i, value: String(i) }, 'Row ' + (i + 1)); })) : null,
+          !onBoard ? null : h('div', { className: 'admin-play__tools' },
             h(Z.Button, { hierarchy: 'secondary', disabled: at.index === 0, onClick: function () { saveStore(SH.step(dataRef.current.store, sh.id, -1)); } }, 'Move left'),
             h(Z.Button, { hierarchy: 'secondary', disabled: at.index === at.count - 1, onClick: function () { saveStore(SH.step(dataRef.current.store, sh.id, 1)); } }, 'Move right')),
           h('p', { className: 'body-small admin-play__moderate' }, inside.length ? plural(inside.length, 'record') + (sc ? ' in this sub-shelf.' : ' on this shelf.') : 'No record ' + (sc ? 'in this sub-shelf' : 'on this shelf') + ' yet.'),
@@ -4889,15 +4918,20 @@
             return h(Z.ListingRow, { key: id, title: r.name, meta: r.meta, image: photo(r, 80) ? { src: photo(r, 80) } : undefined,
               href: location.hash, onClick: function (e) { e.preventDefault(); setOpen({ record: id }); } });
           })) : null,
+          // two different things, kept apart (decision 0281; before, one select held both and "Move its records to"
+          // read like a move: it empties the shelf and removes it)
+          goes.nest.length ? h('div', { className: 'admin-play__add' },
+            h(Z.Input, { variant: 'select', id: 'shelf-into', label: 'Move into', value: pick[0] === 'nest' ? into : '',
+              supportText: 'It stays as it is, inside the one you choose: same name, same records' + (under ? ', its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' with it' : '') + '.',
+              onChange: function (e) { setInto(e.target.value); } },
+              [h('option', { key: '', value: '' }, 'Choose where')].concat(goes.nest.map(function (t) { return h('option', { key: t.id, value: 'nest:' + t.id }, t.name); }))),
+            h(Z.Button, { hierarchy: 'secondary', disabled: pick[0] !== 'nest', onClick: function () { moveShelf(sh.id, 'nest', pick[1]); } }, 'Move')) : null,
           goes.pour.length ? h('div', { className: 'admin-play__add' },
-            h(Z.Input, { variant: 'select', id: 'shelf-into', label: 'Move into', value: into, onChange: function (e) { setInto(e.target.value); } },
-              [h('option', { key: '', value: '' }, 'Choose where')].concat(
-                goes.nest.length ? [h('optgroup', { key: 'nest', label: 'Make it a sub-shelf of' }, goes.nest.map(function (t) { return h('option', { key: t.id, value: 'nest:' + t.id }, t.name); }))] : [],
-                [h('optgroup', { key: 'pour', label: 'Move its records to' }, goes.pour.map(function (t) { return h('option', { key: t.id, value: 'pour:' + t.id }, t.name); }))])),
-            h(Z.Button, { hierarchy: 'secondary', disabled: !into, onClick: function () { moveShelf(sh.id, pick[0], pick[1]); } }, 'Move')) : null,
-          into ? h('p', { className: 'body-small admin-play__moderate' }, pick[0] === 'nest'
-            ? 'It keeps its name and its records.' + (under ? ' Its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' ' + (under === 1 ? 'goes' : 'go') + ' with it.' : '')
-            : 'Its records go there and this ' + word + ' is removed.' + (under ? ' Its ' + plural(under, 'sub-shelf', 'sub-shelves') + ' ' + (under === 1 ? 'is' : 'are') + ' removed too.' : '')) : null,
+            h(Z.Input, { variant: 'select', id: 'shelf-merge', label: 'Merge into', value: pick[0] === 'pour' ? into : '',
+              supportText: 'Its records go there and this ' + word + ' is removed' + (under ? ', with its ' + plural(under, 'sub-shelf', 'sub-shelves') : '') + '.',
+              onChange: function (e) { setInto(e.target.value); } },
+              [h('option', { key: '', value: '' }, 'Choose where')].concat(goes.pour.map(function (t) { return h('option', { key: t.id, value: 'pour:' + t.id }, t.name); }))),
+            h(Z.Button, { hierarchy: 'secondary', disabled: pick[0] !== 'pour', onClick: function () { moveShelf(sh.id, 'pour', pick[1]); } }, 'Merge')) : null,
           h(Z.Button, { hierarchy: 'secondary', onClick: function () { removeShelf(sh.id); } }, 'Delete ' + word)));
     }
 
