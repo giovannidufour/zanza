@@ -481,3 +481,9 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 .admin-playlist__slot-fields { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 .admin-playlist__slot-fields > .hm-input:first-child { flex: 1 1 200px; }
 .admin-playlist__slot-fields > .hm-input:last-child { flex: 0 1 120px; }
+/* two playlists side by side (decision 0288): each column = its select + the playlist page; one column by default */
+.admin-playlists-view__columns { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+.admin-playlists-view__columns--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.admin-playlists-view__column { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.admin-playlists-view__pick { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
+.admin-playlists-view__pick > .hm-input { flex: 1 1 240px; }

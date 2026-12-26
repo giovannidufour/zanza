@@ -6044,16 +6044,14 @@
     var cf = useState(false), confirmDelete = cf[0], setConfirmDelete = cf[1];
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
     var tracksRef = useRef(tracks); tracksRef.current = tracks;
-    var queueRef = useRef([]);
     var du = useState({}), durations = du[0], setDurations = du[1];
     var mk = useState([]), markers = mk[0], setMarkers = mk[1];   // seconds in the running time (decision 0286)
     var mi = useState(''), markerInput = mi[0], setMarkerInput = mi[1];
     var ps = useState({}), slots = ps[0], setSlots = ps[1];   // placeholders (decision 0287): id → { title, seconds }
     var slotsRef = useRef(slots); slotsRef.current = slots;   // sample id → seconds, read from the files (Gio 2026-12-26)
-    var dock = usePlayDock({ onEnded: function (key) {   // the playlist goes on by itself
-      var q = queueRef.current, at = q.map(function (x) { return x.id; }).indexOf(key);
-      if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
-    } });
+    // one player for the page (decision 0288): PlaylistsView owns it, a pane says what it plays
+    var dock = props.dock, shared = props.shared, pane = props.pane;
+    function play(entry, preview) { shared.current.active = { pane: pane, preview: preview ? entry : null }; dock.toggle(entry); }
     useEffect(function () {
       Promise.all([sb.from('playlists').select(PLAYLIST_COLUMNS).eq('id', props.id).maybeSingle(), loadPlayListings(),
         sb.from('genres').select('id,name,parent_id')]).then(function (res) {
@@ -6197,9 +6195,9 @@
       var x = index[t.id];
       return Object.assign({}, x.sample, { id: t.key, title: x.title, record: x.record });
     });
-    queueRef.current = queue;
+    shared.current.queues[pane] = queue;
     function entryOf(t) { return queue.filter(function (q) { return q.id === t.key; })[0]; }
-    function playAll() { if (queue.length) dock.toggle(queue[0]); }
+    function playAll() { if (queue.length) play(queue[0]); }
     // total length of the playable tracks; while some are still being read, or cannot be read, "at least"
     // the rows that take time: playable clips and placeholders (a placeholder with no length counts 0)
     var timed = tracks.filter(function (t) { return slots[t.id] || entryOf(t); });
@@ -6253,7 +6251,7 @@
             },
             onKeyDown: function (e) { if (e.key === 'Enter') e.target.blur(); } }))) : null,
         slot ? null : h('td', { className: 'admin-playlist__play' }, q
-          ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { dock.toggle(q); } }, x.title)
+          ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { play(q); } }, x.title)
           : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
         slot ? null : h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
           x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) : null, x.record.meta].filter(Boolean).join(' · ')) : null),
@@ -6282,19 +6280,14 @@
             checked: !!inList[x.sample.id], onChange: function (e) { e.target.checked ? add(x.sample.id) : removeAll(x.sample.id); } })),
           mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 160) } : {})),
           h('td', { className: 'admin-playlist__play' }, mediaUrl(x.sample.audio_key)
-            ? h(Z.PlayerButton, { playing: dock.playing === x.sample.id, onClick: function () { dock.toggle(preview); } }, x.title)
+            ? h(Z.PlayerButton, { playing: dock.playing === x.sample.id, onClick: function () { play(preview, true); } }, x.title)
             : h('span', { className: 'body-small' }, x.title)),
           h('td', { className: 'admin-playlist__record' }, x.record.name,
             h('span', { className: 'admin-playlist__meta body-extra-small' }, [x.record.meta, x.record.genres.concat(x.record.tags).join(', '), inList[x.sample.id] > 1 ? 'In this playlist ×' + inList[x.sample.id] : null].filter(Boolean).join(' · '))));
       }))));
 
-    // the player: the playlist's queue, or the one clip heard from the search
-    var playingFromSearch = dock.openId && !queue.some(function (q) { return q.id === dock.openId; });
-    var heard = playingFromSearch ? all.filter(function (x) { return x.sample.id === dock.openId; })[0] : null;
-    var player = dock.node({ samples: heard ? [Object.assign({}, heard.sample, { title: heard.title, record: heard.record })] : queue, photos: [], name: '' });
 
     return h('div', { className: 'admin-section admin-playlist-page' },
-      h(Z.ListingNav, { back: { href: '#playlists', label: 'Playlists' } }),
       h('h1', { className: 'label-extra-large' }, data.row.name),
       h('div', { className: 'admin-playlist__head' },
         h(Z.Input, { id: 'playlist-name', label: 'Name', value: name, onChange: function (e) { setName(e.target.value); },
@@ -6324,8 +6317,45 @@
         results),
       h(Z.Dialog, { open: confirmDelete, busy: busy, title: 'Delete ' + data.row.name + '?', confirmLabel: 'Delete playlist',
         onCancel: function () { setConfirmDelete(false); }, onConfirm: destroy },
-        h('p', null, 'The playlist goes, with its order. The clips stay on their records.')),
-      player);
+        h('p', null, 'The playlist goes, with its order. The clips stay on their records.')));
+  }
+
+  /* #playlists/<id> or #playlists/<id>+<id> (decision 0288): one playlist by default, or two side by side, each column
+     with its own select. One player for the page: it plays the queue of the column where play was pressed. */
+  function PlaylistsView(props) {
+    var mobile = useIsMobile();
+    var ids = props.ids;
+    var shared = useRef({ queues: {}, active: null });
+    var dock = usePlayDock({ onEnded: function (key) {   // the playlist goes on by itself
+      var a = shared.current.active, q = a && !a.preview ? shared.current.queues[a.pane] || [] : [];
+      var at = q.map(function (x) { return x.id; }).indexOf(key);
+      if (at >= 0 && q[at + 1]) dock.toggle(q[at + 1]);
+    } });
+    var ls = useState(null), list = ls[0], setList = ls[1];
+    useEffect(function () { loadPlaylists().then(function (res) { setList(res.error ? [] : res.data); }); }, [ids.join('+')]);
+    function go(next) { location.hash = '#playlists/' + next.join('+'); }
+    function pick(i, id) { var next = ids.slice(); next[i] = id; go(next); }
+    function select(i) {
+      var other = ids[1 - i];
+      return h(Z.Input, { variant: 'select', id: 'playlist-pick-' + i, label: i ? 'Second playlist' : 'Playlist', value: ids[i],
+        onChange: function (e) { pick(i, e.target.value); } },
+        (list || []).filter(function (r) { return r.id === ids[i] || r.id !== other; }).map(function (r) { return h('option', { key: r.id, value: r.id }, r.name); }));
+    }
+    var two = ids.length > 1 && !mobile;
+    var firstOther = (list || []).filter(function (r) { return r.id !== ids[0]; })[0];
+    var a = shared.current.active;
+    var queue = a ? (a.preview ? [a.preview] : shared.current.queues[a.pane] || []) : [];
+    return h('div', { className: 'admin-section admin-playlists-view' },
+      h(Z.ListingNav, { back: { href: '#playlists', label: 'Playlists' } }),
+      h('div', { className: 'admin-playlists-view__columns' + (two ? ' admin-playlists-view__columns--two' : '') },
+        (two ? ids.slice(0, 2) : ids.slice(0, 1)).map(function (id, i) {
+          return h('div', { key: i + ':' + id, className: 'admin-playlists-view__column' },
+            h('div', { className: 'admin-playlists-view__pick' }, list ? select(i) : null,
+              !two && !mobile && firstOther ? h(Z.Button, { hierarchy: 'secondary', onClick: function () { go([ids[0], firstOther.id]); } }, 'Show two playlists') : null,
+              two && i === 1 ? h(Z.Button, { hierarchy: 'secondary', onClick: function () { go([ids[0]]); } }, 'Close column') : null),
+            h(PlaylistDetail, { key: id, id: id, pane: i, dock: dock, shared: shared }));
+        })),
+      dock.node({ samples: queue, photos: [], name: '' }));
   }
 
   // ── App ───────────────────────────────────────────────────────────────────
@@ -6382,7 +6412,7 @@
     else if (/^#play\/shelf(\/[\w-]+)?$/.test(hash)) body = h(PlayShelves, { key: hash + route.visit, parent: hash.split('/')[2] || null });   // decisions 0256, 0258
     else if (/^#play(\/[a-z]+)?$/.test(hash)) body = h(Play, { key: hash + route.visit, game: hash.split('/')[1] || null });   // decision 0240
     else if (hash === '#playlists') body = h(Playlists, { key: 'playlists-' + route.visit });   // decision 0285
-    else if (/^#playlists\/[\w-]+$/.test(hash)) body = h(PlaylistDetail, { key: hash + route.visit, id: hash.split('/')[1] });
+    else if (/^#playlists\/[\w-]+(\+[\w-]+)?$/.test(hash)) body = h(PlaylistsView, { key: 'playlists-view', ids: hash.split('/')[1].split('+') });   // 0288
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
     else if (hash === '#content') body = h(Content, { key: 'content-' + route.visit });
