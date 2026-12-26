@@ -433,7 +433,7 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-shelves__branch { display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--border-divider-strong); }
 .admin-shelves__branch > p { margin: 0; }
 /* the view on show and the door to the others (0260): the select keeps the width of a form field */
-.admin-shelves__views { max-width: 480px; }
+.admin-shelves__views { max-width: 480px; flex-wrap: wrap; }   /* Apply to listings (0284) goes on a second line when it does not fit */
 /* a shelf's page (0258) shows all its loose records: one row that scrolls sideways, cards at the width they have on the board at 1024 */
 .admin-shelves__cards--all { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 133px; overflow-x: auto; }
 .admin-shelves__card { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; cursor: grab; user-select: none; -webkit-user-select: none; }

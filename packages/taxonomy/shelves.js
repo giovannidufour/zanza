@@ -283,7 +283,39 @@
     return out;
   }
 
-  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  // Apply to listings (decision 0284): what each placed record gets from the links of the shelves on its line, from
+  // the shelf it sits on up to the board. genres = ids, the deepest shelf first (the record's first genre); tags = ids.
+  // A record on no shelf, or on a line with no link, is not in the plan.
+  function linkPlan(store, placed, ids) {
+    var plan = {};
+    (ids || []).forEach(function (r) {
+      var node = nodeOf(store, placed, r), line = node ? path(store, node) : null;
+      if (!line) return;
+      var genres = [], tags = [];
+      line.slice().reverse().forEach(function (s) {
+        linksOf(s).forEach(function (l) {
+          var list = l.kind === 'genre' ? genres : tags;
+          if (list.indexOf(l.id) === -1) list.push(l.id);
+        });
+      });
+      if (genres.length || tags.length) plan[r] = { genres: genres, tags: tags };
+    });
+    return plan;
+  }
+  // the plan against what the records have now ({ releaseId: [ids in order] }): genres are replaced when the plan has
+  // some and they differ (same ids in the same order = nothing to do), tags are only added.
+  function linkChanges(plan, haveGenres, haveTags) {
+    var genres = {}, tags = {};
+    Object.keys(plan).forEach(function (r) {
+      var want = plan[r], g = (haveGenres || {})[r] || [], t = (haveTags || {})[r] || [];
+      if (want.genres.length && want.genres.join('|') !== g.join('|')) genres[r] = want.genres;
+      var add = want.tags.filter(function (id) { return t.indexOf(id) === -1; });
+      if (add.length) tags[r] = add;
+    });
+    return { genres: genres, tags: tags };
+  }
+
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
