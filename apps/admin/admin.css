@@ -477,3 +477,7 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 .admin-playlist__markers { display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
 .admin-playlist__markers > .hm-input { flex: 0 1 160px; }
 .admin-playlist__marker-chips { display: flex; gap: 4px; flex-wrap: wrap; align-self: center; }
+/* playlist placeholders (decision 0287): an empty slot with its Name and Length fields in the record column */
+.admin-playlist__slot-fields { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+.admin-playlist__slot-fields > .hm-input:first-child { flex: 1 1 200px; }
+.admin-playlist__slot-fields > .hm-input:last-child { flex: 0 1 120px; }
