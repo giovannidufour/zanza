@@ -5928,6 +5928,7 @@
      a search over every clip of every record (shop, Bargain crate, Personal collection; not archived).
      A track = a sample (public.samples); the same clip can be added more than once. Every change is saved at once.
      The player is the shop's Player, as on Play: previous / next through the playlist, and it goes on by itself. */
+  var MIX_OVERLAP = 20;   // seconds of transition per track for the ghost markers (Gio 2026-12-26, decision 0289)
   var PLAYLIST_COLUMNS = 'id,name,sample_ids,marker_seconds,placeholders,sort_order,created_at,updated_at';
   function loadPlaylists() {
     return sb.from('playlists').select(PLAYLIST_COLUMNS).order('sort_order', { ascending: true }).order('created_at', { ascending: false });
@@ -6207,7 +6208,7 @@
       var sum = 0, unknown = 0;
       timed.forEach(function (t) { var l = rowLength(t); if (l) sum += l; else if (!slots[t.id]) unknown++; });
       if (!sum) return unknown ? 'Total length: reading…' : null;
-      return 'Total ' + (unknown ? 'at least ' : '') + clockText(sum);
+      return 'Total ' + (unknown ? 'at least ' : '') + clockText(sum) + (mixedTotal != null && !unknown && mixedTotal !== sum ? ' (mixed ' + clockText(mixedTotal) + ')' : '');
     }
 
     /* the running time (decision 0286): where each playable track starts, and which markers fall inside it. A track whose
@@ -6222,6 +6223,16 @@
       clock += len;
     });
     var notReached = counting ? markers.filter(function (m) { return m >= clock; }) : [];
+    /* ghost markers (decision 0289): the same markers on the mixed running time, where every track gives up its last
+       MIX_OVERLAP seconds to the next one (the transition); the last track plays whole. Shown in the row they land on. */
+    var ghostsIn = {}, mixClock = 0, withLength = timed.filter(function (t) { return rowLength(t) > 0; });
+    if (counting) withLength.forEach(function (t, i) {
+      var len = rowLength(t), last = i === withLength.length - 1, span = last ? len : Math.max(len - MIX_OVERLAP, 0);
+      ghostsIn[t.key] = markers.filter(function (m) { return m >= mixClock && (last ? m <= mixClock + span : m < mixClock + span); })
+        .map(function (m) { return { at: m, into: m - mixClock }; });
+      mixClock += span;
+    });
+    var mixedTotal = counting && withLength.length ? mixClock : null;
 
     function handle(t, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: tracks.length, onMove: d.keyboardMove, name: labelOf(t.id) }); }
     function trackRow(t, i) {
@@ -6233,6 +6244,12 @@
           (markersIn[t.key] || []).map(function (m) {
             return h('span', { key: m.at, className: 'admin-playlist__marker' },
               h(Z.Tag, { kind: 'tag', size: 'small' }, clockText(m.at)),
+              m.into ? h('span', { className: 'body-extra-small' }, clockText(m.into) + ' in') : null);
+          }),
+          // ghost (0289): the genre-coloured Tag, "mix" in its text
+          (ghostsIn[t.key] || []).map(function (m) {
+            return h('span', { key: 'g' + m.at, className: 'admin-playlist__marker', title: 'Marker ' + clockText(m.at) + ' with ' + MIX_OVERLAP + ' s of mix per track' },
+              h(Z.Tag, { kind: 'genre', size: 'small' }, clockText(m.at) + ' mix'),
               m.into ? h('span', { className: 'body-extra-small' }, clockText(m.into) + ' in') : null);
           })),
         mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x && x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 160) } : {})),
