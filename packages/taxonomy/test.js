@@ -312,4 +312,19 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
   assert.strictEqual('links' in S.find(S.setLinks(st, 'a', []), 'a'), false);              // none = not stored
 }
 
+// Apply to listings (decision 0284): the links on a record's line of shelves, deepest first; genres replace, tags add
+{
+  let st = { n: 5, list: [{ id: 'a', name: 'A', row: 0 }, { id: 'a1', name: 'A1', row: 0, parent: 'a' }, { id: 'a2', name: 'A2', row: 0, parent: 'a1' }, { id: 'b', name: 'B', row: 1 }] };
+  st = S.setLinks(st, 'a', [{ kind: 'genre', id: 'gA' }, { kind: 'tag', id: 'tA' }]);
+  st = S.setLinks(st, 'a2', [{ kind: 'genre', id: 'gA2' }, { kind: 'tag', id: 'tA' }, { kind: 'tag', id: 't2' }]);
+  const placed = { r1: { shelf: 'a', sub: 'a2' }, r2: { shelf: 'a' }, r3: { shelf: 'b' }, r4: { shelf: 'a', sub: 'a1' } };
+  const plan = S.linkPlan(st, placed, ['r1', 'r2', 'r3', 'r4', 'r5']);
+  assert.deepStrictEqual(plan, { r1: { genres: ['gA2', 'gA'], tags: ['tA', 't2'] }, r2: { genres: ['gA'], tags: ['tA'] }, r4: { genres: ['gA'], tags: ['tA'] } });
+  const ch = S.linkChanges(plan, { r1: ['gA2', 'gA'], r2: ['old', 'gA'], r4: [] }, { r1: ['t2', 'other'], r2: ['tA'] });
+  assert.deepStrictEqual(ch, { genres: { r2: ['gA'], r4: ['gA'] }, tags: { r1: ['tA'], r4: ['tA'] } });
+  // a line with tags only leaves the genres alone
+  const only = S.linkChanges({ r9: { genres: [], tags: ['t'] } }, { r9: ['keep'] }, {});
+  assert.deepStrictEqual(only, { genres: {}, tags: { r9: ['t'] } });
+}
+
 console.log('taxonomy: ok');

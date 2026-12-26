@@ -304,3 +304,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0281](0281-move-shelf-whole.md) | Which shelf: a shelf, sub-shelf or tree branch dragged onto another goes inside it whole (name, records, sub-shelves); Edit on every sub-shelf; "Move into" and "Merge into" are two controls | 2026-12-26 |
 | [0282](0282-genre-families.md) | Genre families: a genre can contain other genres (`genres.parent_id`); its filter, links and collections also match the records of the genres inside it; a shelf can point at shop genres and tags | 2026-12-26 |
 | [0283](0283-collection-records-by-hand.md) | Collections: single records added by hand next to the rules (`collections.release_ids`); in = rules OR by hand | 2026-12-26 |
+| [0284](0284-apply-shelves-to-listings.md) | Which shelf: "Apply to listings" puts the shop genres and tags linked on a view's shelves on the records placed on them; genres replace, tags add; confirmation with counts | 2026-12-26 |
