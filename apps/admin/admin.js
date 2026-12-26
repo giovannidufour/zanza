@@ -6172,7 +6172,7 @@
       var x = index[t.id], q = entryOf(t);
       return h('tr', Object.assign({}, d.rowProps(i)),
         h('td', { className: 'handle' }, handle(t, i)),
-        mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x && x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 80) } : {})),
+        mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x && x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 160) } : {})),
         h('td', { className: 'admin-playlist__play' }, q
           ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { dock.toggle(q); } }, x.title)
           : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
@@ -6201,7 +6201,7 @@
         return h('tr', { key: x.sample.id },
           h('td', { className: 'select' }, h(Z.Checkbox, { id: 'add-' + x.sample.id, hideLabel: true, label: 'In this playlist: ' + x.record.name + ', ' + x.title,
             checked: !!inList[x.sample.id], onChange: function (e) { e.target.checked ? add(x.sample.id) : removeAll(x.sample.id); } })),
-          mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 80) } : {})),
+          mobile ? null : h('td', { className: 'thumb' }, h(Z.Thumbnail, x.record.photos[0] ? { src: IMG.smallest(x.record.photos[0], 160) } : {})),
           h('td', { className: 'admin-playlist__play' }, mediaUrl(x.sample.audio_key)
             ? h(Z.PlayerButton, { playing: dock.playing === x.sample.id, onClick: function () { dock.toggle(preview); } }, x.title)
             : h('span', { className: 'body-small' }, x.title)),

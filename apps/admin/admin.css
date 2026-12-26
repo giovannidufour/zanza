@@ -467,3 +467,6 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 .admin-playlist .admin-playlist__record { width: 100%; }
 .admin-playlist__meta { display: block; color: var(--text-moderate); }
 .admin-playlist .admin-playlist__remove { text-align: right; }
+/* playlist page: photos twice the list thumbnail (80, Gio 2026-12-26) */
+.admin-playlist .thumb { width: 80px; }
+.admin-playlist .thumb .hm-thumbnail { width: 80px; height: 80px; }
