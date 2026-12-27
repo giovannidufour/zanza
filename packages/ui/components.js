@@ -2288,7 +2288,7 @@
   }
   function HomeNewsletter(props) {
     var titleId = (props.id || 'hm-home-newsletter') + '-title';
-    // compact (Figma `home newsletter compact`, decision 0306): solid border on surface/base, title "Newsletter"
+    // compact (Figma `home newsletter compact`, decisions 0306, 0308): box on surface/support-1, no border, title "Newsletter"
     return h('section', Object.assign({}, omit(props, ['title', 'headingLevel', 'device', 'compact', 'children', 'className']),
       { className: cx('hm-home-newsletter', props.className), 'data-device': props.device || 'responsive', 'data-compact': props.compact ? '' : undefined, 'aria-labelledby': titleId }),
       h('div', { className: 'hm-home-newsletter__box' },

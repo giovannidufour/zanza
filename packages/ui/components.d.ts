@@ -1635,7 +1635,7 @@ export interface HomeNewsletterProps extends HTMLAttributes<HTMLElement> {
   headingLevel?: 2 | 3 | 4;
   /** Figma `device`: the box width is set by the page (desktop: 2 of 3 tile columns; mobile: fill). @default "responsive" */
   device?: 'desktop' | 'mobile' | 'responsive';
-  /** Figma `home newsletter compact` (decision 0306): solid border on surface/base, title "Newsletter"; pair with a FooterNewsletter `layout="stacked"`. */
+  /** Figma `home newsletter compact` (decisions 0306, 0308): a box on surface/support-1, no border, title "Newsletter"; pair with a FooterNewsletter `layout="stacked"`. */
   compact?: boolean;
   /** The form: a FooterNewsletter with `hideLabel`. */
   children?: ReactNode;

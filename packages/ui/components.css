@@ -1780,10 +1780,12 @@ button.hm-capture-slot { cursor: pointer; }
 /* the field row wraps under 200px of email (Figma footer newsletter, email minWidth 200) */
 .hm-home-newsletter .hm-footer-newsletter__row { flex-wrap: wrap; }
 .hm-home-newsletter .hm-footer-newsletter__input { min-width: 200px; }
-/* compact (Figma `home newsletter compact`, decision 0306): a solid 1px divider/strong box on surface/base, gap small;
+/* compact (Figma `home newsletter compact`, decisions 0306, 0308): a box on surface/support-1 without border, padding
+   medium-small, gap small, no space above or below it;
    the field over a primary Subscribe that fills the width. The field on surface/base is an instance override in Figma
    (Gio: "poi decideremo", design/open.md) */
-.hm-home-newsletter[data-compact] .hm-home-newsletter__box { border: 1px solid var(--border-divider-strong); background: var(--surface-base); }
+.hm-home-newsletter[data-compact] { padding: 0; }
+.hm-home-newsletter[data-compact] .hm-home-newsletter__box { border: 0; background: var(--surface-support-1); }
 .hm-footer-newsletter[data-layout="stacked"] .hm-footer-newsletter__row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
 .hm-footer-newsletter[data-layout="stacked"] .hm-footer-newsletter__input { min-width: 0; }
 .hm-footer-newsletter[data-layout="stacked"] .hm-footer-newsletter__row > .hm-button { width: 100%; }
