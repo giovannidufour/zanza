@@ -24,6 +24,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 
 | # | Decision | Status |
 | --- | --- | --- |
+| [0326](0326-test-records-switch.md) | Settings (temporary): Toggle that shows or hides every Test import record in the shop, as a build filter | 2026-12-27 |
 | [0001](0001-figma-decides.md) | Figma decides; code never invents visuals | accepted |
 | [0002](0002-token-naming-and-tiers.md) | Token naming and three tiers | accepted |
 | [0003](0003-type-styles-are-classes.md) | Text styles are classes that carry the sizes | accepted |
