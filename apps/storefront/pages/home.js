@@ -5,6 +5,8 @@
      width under the intro; none → no row
    - no side column (decision 0304, Gio 2026-12-27: "alla fine i miei entry points sono i collections"): the genre and tag
      links of 0266 / 0302 are off the home; genresOf and Gio's saved list (`home.links`) stay, to bring them back
+   - mix (TRY, decision 0305): with site.json → homeMix.url, the first column (3 of 12, desktop) holds Gio's SoundCloud
+     mix in SoundCloud's player and the main goes back to 9 columns, 3 tiles per row; mobile leaves it out
    - main (all 12 columns, 4 tiles per row on desktop, decision 0304): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
      in the same order (decision 0167).
@@ -90,6 +92,13 @@ function Shelf({ id, title, meta, items, url, divider, viewAll }) {
       h(Z.Button, { hierarchy: 'secondary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
 }
 
+// SoundCloud's visual player for a track page (decision 0305): artwork big, no comments / reposts / related tracks
+function mixSrc(url) {
+  const q = new URLSearchParams({ url, color: '#000000', auto_play: 'false', hide_related: 'true', show_comments: 'false',
+    show_user: 'true', show_reposts: 'false', show_teaser: 'false', visual: 'true' });
+  return `https://w.soundcloud.com/player/?${q}`;
+}
+
 function Home({ products, site, url, collections = [], homeLinks = [], now = Date.now() }) {
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean
   const sale = products.filter((p) => p.listing.section === 'sale' && !p.listing.bargain);
@@ -100,6 +109,7 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
   const nl = site.newsletter || {};
   const intro = textOf(site, 'short.home', 'intro');
+  const mix = (site.homeMix || {}).url;
 
   const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', className: 'home-newsletter' },
     h(Z.FooterNewsletter, { id: 'home-newsletter', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true,
@@ -112,7 +122,10 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
       h('div', { className: 'home-intro' },
         h(Z.HomeIntro, null, intro, nl.action ? h(React.Fragment, null, ' ', h('a', { href: '#newsletter' }, 'Subscribe to newsletter')) : null)),
       collections.length ? h(Z.HomeCollections, { className: 'home-collections', collections }) : null,
-      h('div', { className: 'home-main home-main--full', id: 'home-main' },
+      mix ? h('aside', { className: 'home-side home-mix', 'aria-label': 'Mix' },
+        h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
+          allow: 'autoplay', scrolling: 'no', frameBorder: '0' })) : null,
+      h('div', { className: mix ? 'home-main' : 'home-main home-main--full', id: 'home-main' },
         newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length }) : null,
         newsletter,
         recent.length ? h(Shelf, { id: 'home-recent', title: 'Recent', items: recent, url, viewAll: true }) : null,
