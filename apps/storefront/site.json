@@ -45,6 +45,14 @@
     "note": "TRY (decision 0305, Gio 2026-12-27): Gio's SoundCloud mix in the home's first column (desktop), embedded as SoundCloud's own player. url = the track page; empty = no column, records 4 per row (0304). The iframe sets SoundCloud cookies: accepted by Gio for the try, to solve (click-to-load) before launch.",
     "url": "https://soundcloud.com/giouann/rhythm-is-at-large"
   },
+  "homePromo": {
+    "note": "TRY (decision 0316, Gio 2026-12-27): the 'Promotion' block of the home side column (desktop): title, then the homeMix player, then a flyer. Static here for now; Gio wants to edit it from the admin later. Empty image = no flyer.",
+    "title": "Promotion",
+    "image": "/assets/home-promo.jpg",
+    "width": 800,
+    "height": 1011,
+    "alt": "Flyer: Merger with Kebra Ethiopia, Carl Luis and Giouann. Friday 11 December, OHM, Köpenicker Str. 70, 10179 Berlin."
+  },
   "newsletter": {
     "note": "Footer newsletter signup (decision 0076). action = the Buttondown subscribe URL (https://buttondown.com/api/emails/embed-subscribe/highmuzik). Empty = the footer shows no signup. Switched on 2026-11-14: the Privacy page names Buttondown (decision 0079).",
     "action": "https://buttondown.com/api/emails/embed-subscribe/highmuzik",
