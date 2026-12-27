@@ -37,6 +37,11 @@
 /* the mix (TRY, decision 0305): SoundCloud's classic player as wide as the column, 166 high (SoundCloud's size); sticks under the header while the
    shelves scroll. Mobile: not shown. */
 .home-mix { position: sticky; top: var(--small); align-self: start; }
+/* decorative illustration (Figma `zanza logo` in the side: fills the column, square; 0306) */
+.home-mix__illustration { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; image-rendering: pixelated; }   /* black on transparent: the white of the Figma image is cut out, as multiply does there */
+/* desktop: the newsletter is the compact box in the side; the dashed one between the shelves stays for mobile */
+.home-newsletter--mobile { display: none; }
+.home-mix > * { align-self: stretch; }
 .home-mix__player { display: block; width: 100%; height: 166px; border: 0; }
 
 /* home (decision 0304): 4 tiles per row */
@@ -61,6 +66,7 @@
   .home-main { padding-top: 0; }
   .home-view-toggle { display: none; }
   .home-mix { display: none; }
+  .home-newsletter--mobile { display: block; }
   /* tile swipe galleries bleed into the page margins, as the PDP gallery (decision 0121) */
   .home-shelf__grid { --hm-gallery-bleed: var(--page-margin-mobile); }
   /* mobile is always tiles (Gio 2026-11-18: no list view on mobile) */

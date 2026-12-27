@@ -1014,6 +1014,8 @@ export interface FooterNewsletterProps extends HTMLAttributes<HTMLFormElement> {
   submitLabel?: ReactNode;
   /** Figma `note`: what you get and how double opt-in works, ending with the Privacy link (underlined). Describes the field. */
   note?: ReactNode;
+  /** stacked (Figma `home newsletter compact`, decision 0306): the field over a primary Subscribe that fills the width. @default "row" */
+  layout?: 'row' | 'stacked';
 }
 export declare function FooterNewsletter(props: FooterNewsletterProps): JSX.Element;
 
@@ -1633,6 +1635,8 @@ export interface HomeNewsletterProps extends HTMLAttributes<HTMLElement> {
   headingLevel?: 2 | 3 | 4;
   /** Figma `device`: the box width is set by the page (desktop: 2 of 3 tile columns; mobile: fill). @default "responsive" */
   device?: 'desktop' | 'mobile' | 'responsive';
+  /** Figma `home newsletter compact` (decision 0306): solid border on surface/base, title "Newsletter"; pair with a FooterNewsletter `layout="stacked"`. */
+  compact?: boolean;
   /** The form: a FooterNewsletter with `hideLabel`. */
   children?: ReactNode;
 }

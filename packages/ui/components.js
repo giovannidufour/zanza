@@ -1880,15 +1880,17 @@
   function FooterNewsletter(props) {
     var base = props.id || 'hm-footer-newsletter';   // fixed ids, not useId (see FooterLinks)
     var noteId = base + '-note';
+    // layout stacked (Figma `home newsletter compact`, decision 0306): the field over a primary Subscribe that fills the width
+    var stacked = props.layout === 'stacked';
     return h('form', Object.assign({ className: cx('hm-footer-newsletter', props.className), action: props.action, method: props.method || 'post',
-      'data-newsletter-endpoint': props.endpoint || undefined },
-      omit(props, ['action', 'method', 'endpoint', 'label', 'hideLabel', 'placeholder', 'submitLabel', 'note', 'name', 'className'])),
+      'data-newsletter-endpoint': props.endpoint || undefined, 'data-layout': stacked ? 'stacked' : undefined },
+      omit(props, ['action', 'method', 'endpoint', 'label', 'hideLabel', 'placeholder', 'submitLabel', 'note', 'name', 'className', 'layout'])),
       h('div', { className: 'hm-footer-newsletter__row' },
         // hideLabel (Figma `input label` off, home newsletter): the label stays for assistive tech as aria-label
         h(Input, { id: base + '-email', className: 'hm-footer-newsletter__input', label: props.hideLabel ? undefined : props.label || 'Newsletter',
           'aria-label': props.hideLabel ? props.label || 'Email' : undefined, type: 'email', name: props.name || 'email',
           placeholder: props.placeholder || 'Your email', autoComplete: 'email', required: true, 'aria-describedby': props.note ? noteId : undefined }),
-        h(Button, { hierarchy: 'secondary', type: 'submit' }, props.submitLabel || 'Subscribe')),
+        h(Button, { hierarchy: stacked ? 'primary' : 'secondary', type: 'submit' }, props.submitLabel || 'Subscribe')),
       props.endpoint ? h('div', { className: 'hm-visually-hidden', 'aria-hidden': 'true' },
         h('label', null, 'Website', h('input', { type: 'text', name: 'website', tabIndex: -1, autoComplete: 'off' }))) : null,
       // the answer after submit (filled by the page script): sent → replaces the row; error → under the row
@@ -2286,10 +2288,11 @@
   }
   function HomeNewsletter(props) {
     var titleId = (props.id || 'hm-home-newsletter') + '-title';
-    return h('section', Object.assign({}, omit(props, ['title', 'headingLevel', 'device', 'children', 'className']),
-      { className: cx('hm-home-newsletter', props.className), 'data-device': props.device || 'responsive', 'aria-labelledby': titleId }),
+    // compact (Figma `home newsletter compact`, decision 0306): solid border on surface/base, title "Newsletter"
+    return h('section', Object.assign({}, omit(props, ['title', 'headingLevel', 'device', 'compact', 'children', 'className']),
+      { className: cx('hm-home-newsletter', props.className), 'data-device': props.device || 'responsive', 'data-compact': props.compact ? '' : undefined, 'aria-labelledby': titleId }),
       h('div', { className: 'hm-home-newsletter__box' },
-        h(SectionHead, { title: props.title || 'Get new records first', headingLevel: props.headingLevel, divider: false, titleId: titleId }),
+        h(SectionHead, { title: props.title || (props.compact ? 'Newsletter' : 'Get new records first'), headingLevel: props.headingLevel, divider: false, titleId: titleId }),
         props.children));
   }
   function CollectionCard(props) {
