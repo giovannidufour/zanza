@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0313](0313-plp-view-toggle.md) | Every PLP: grid \| list toggle left of the sort (desktop + mobile); small selects tappable on touch | 2026-12-27 |
 | [0312](0312-home-illustration-sticky.md) | Home: side illustration sticky, mix and newsletter scroll over it (a try) | 2026-12-27 |
 | [0313](0313-touch-header-slides-away.md) | Touch screens: header slides away animated on scroll down, no 1:1 follow | 2026-12-27 |
 | [0311](0311-header-lofi-logo.md) | Header: the low-fi logo (Logo type=mega-raster, pixels upscaled nearest) (a try) | 2026-12-27 |

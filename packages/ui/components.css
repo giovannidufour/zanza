@@ -1425,6 +1425,7 @@ button.hm-menu-item { width: 100%; margin: 0; border-width: 0 0 1px; border-styl
    1px border-divider-strong under ── */
 .hm-plp-header { display: flex; flex-direction: column; }
 .hm-plp-header__controls { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: var(--small) 0; }
+.hm-plp-header__end { display: flex; align-items: center; gap: 4px; }
 .hm-plp-header__rule { height: 1px; background: var(--border-divider-strong); }
 
 /* ── SelectButton: a native select invisible over a Button look (Figma: button + trailing chevron-down) ── */
@@ -1698,6 +1699,10 @@ button.hm-capture-slot { cursor: pointer; }
   .hm-button[data-size="small"] { position: relative; }
   .hm-button[data-size="small"]::after { content: ""; position: absolute; inset: -6px 0; }
   .hm-checkbox::after { content: ""; position: absolute; inset: -10px; }
+  /* SelectButton: the tap area sat above the native select and swallowed the tap (Gio 2026-12-27, sort on iOS):
+     the select itself takes the 44 area instead */
+  .hm-select-button[data-size="small"]::after { content: none; }
+  .hm-select-button[data-size="small"] .hm-select-button__control { inset: -6px 0; height: auto; }
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
