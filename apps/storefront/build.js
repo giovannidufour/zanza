@@ -261,6 +261,11 @@ const shelfView = Shelves.read(shelfRow && shelfRow.value, await loadHidden({ so
 site.shelvesPreview = !!shelfView;
 site.shelvesMenu = shelfView ? Shelves.menuTree(shelfView, products.filter(p => !p.listing.bargain)) : null;   // the mobile menu's nested levels (decision 0271)
 console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'automatic'}`);
+// decision 0324: after how many records the mobile home shows the newsletter box (admin → Settings → Newsletter on the
+// home), site_texts row `home.newsletter` = { after: n }; no row = after the New in shelf (Home.SHELF_COUNT)
+const nlRow = (textRows || []).find(r => r.key === 'home.newsletter');
+const nlAfter = nlRow && nlRow.value && Number.isInteger(nlRow.value.after) && nlRow.value.after >= 0 ? nlRow.value.after : null;
+console.log(`home newsletter on mobile: after ${nlAfter === null ? 'New in (default)' : nlAfter + ' records'}`);
 
 // only now that the data is here: a failed fetch must not leave an empty dist/
 fs.rmSync(path.join(APP, 'dist'), { recursive: true, force: true });
@@ -403,7 +408,7 @@ if (shelfView) {
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
-write('index.html', page({ template: 'home', title: Home.title, body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks })), footerNewsletter: false }));
+write('index.html', page({ template: 'home', title: Home.title, body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks, newsletterAfter: nlAfter })), footerNewsletter: false }));
 // Cloudflare Pages response headers (target pages only). Until launch the shop lives on staging.highmuzik.com
 // (behind Cloudflare Access) and store-front-6fx.pages.dev: neither may be indexed (site.json → noindex).
 if (targetArg === 'pages' && site.noindex) write('_headers', '/*\n  X-Robots-Tag: noindex\n');

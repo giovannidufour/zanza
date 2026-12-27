@@ -3832,6 +3832,7 @@
           'aria-labelledby': 'settings-per-page', 'aria-describedby': 'settings-per-page-help', value: perPage,
           onChange: function (e) { setPerPage(e.target.value); setProblem(null); } }))) : null,
       h(ShelvesInShop),
+      h(HomeNewsletterAfter),
       h(PhotoSizes),
       h(LevelSamples));
   }
@@ -3878,6 +3879,44 @@
         'aria-describedby': 'settings-shelves-help', onChange: choose },
         h('option', { value: '' }, 'None'),
         data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); }))));
+  }
+
+  /* Settings → Newsletter on the home (decision 0324): after how many records the newsletter box comes on the phone
+     home (0 = before the first). Saved on its own, as soon as the field is left or Enter is pressed, in the site_texts
+     row `home.newsletter` = { after: n } (admin_set_text, which rebuilds the shop); empty = after the New in shelf.
+     Not in Figma (design/open.md). */
+  var HOME_NL_KEY = 'home.newsletter', HOME_NL_DEFAULT = 12;   // keep the default in sync with home.js SHELF_COUNT
+  function HomeNewsletterAfter() {
+    var vs = useState(null), value = vs[0], setValue = vs[1];   // as typed; null = loading
+    var ss = useState(''), saved = ss[0], setSaved = ss[1];
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    useEffect(function () {
+      sb.from('site_texts').select('value').eq('key', HOME_NL_KEY).maybeSingle().then(function (res) {
+        var v = !res.error && res.data && res.data.value && Number.isInteger(res.data.value.after) ? String(res.data.value.after) : '';
+        setValue(v); setSaved(v);
+      });
+    }, []);
+    if (value === null) return null;
+    function save() {
+      var t = String(value).trim();
+      if (t === saved) return;
+      var n = t === '' ? null : Number(t);
+      if (n !== null && (!Number.isInteger(n) || n < 0 || n > 24)) { toast('Newsletter on the home: a whole number from 0 to 24, or empty.'); setValue(saved); return; }
+      setBusy(true);
+      sb.rpc('admin_set_text', { p_key: HOME_NL_KEY, p_value: n === null ? {} : { after: n } }).then(function (res) {
+        setBusy(false);
+        if (res.error) { toast('Not saved: ' + res.error.message); setValue(saved); return; }
+        setSaved(t);
+        toast((n === null ? 'The newsletter box comes after New in.' : n === 0 ? 'The newsletter box comes before the first record.' : 'The newsletter box comes after ' + n + (n === 1 ? ' record.' : ' records.')) + ' It updates in about 2 minutes.');
+      });
+    }
+    return h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-home-nl' },
+      h('h2', { id: 'settings-home-nl', className: 'label-medium' }, 'Newsletter on the home'),
+      h('p', { className: 'body-small', id: 'settings-home-nl-help' }, 'On phones, after how many records of the home the newsletter box comes (0 = before the first). Empty: after New in (' + HOME_NL_DEFAULT + '). Saved when you leave the field, without Save.'),
+      h('div', { className: 'admin-settings__number' }, h(Z.Input, { id: 'settings-home-nl-input', type: 'number', inputMode: 'numeric', min: 0, max: 24, step: 1,
+        placeholder: String(HOME_NL_DEFAULT), disabled: busy, 'aria-labelledby': 'settings-home-nl', 'aria-describedby': 'settings-home-nl-help', value: value,
+        onChange: function (e) { setValue(e.target.value); }, onBlur: save,
+        onKeyDown: function (e) { if (e.key === 'Enter') { e.preventDefault(); save(); } } })));
   }
 
   /* Settings → Photo sizes (decision 0108; not in Figma yet, design/open.md): makes the smaller copies of the photos
