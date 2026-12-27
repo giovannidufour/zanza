@@ -87,9 +87,9 @@ function Shelf({ id, title, meta, items, url, divider, viewAll }) {
       items.map((product) => h(TileFor, { key: product.listing.slug, product, url }))),
     h('div', { className: 'home-shelf__list', 'data-home-view': 'list' },
       items.map((product) => h(ProductCardFor, { key: product.listing.slug, product, url, headingLevel: 3 }))),
-    // Figma `home shelf` → view all (decision 0167): the PDP's "View all for sale", full width under both views
+    // Figma `home shelf` → view all (decision 0167): the PDP's "View all for sale", full width under both views · primary on the home (decision 0322, Gio)
     viewAll ? h('div', { className: 'home-shelf__action' },
-      h(Z.Button, { hierarchy: 'secondary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
+      h(Z.Button, { hierarchy: 'primary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
 }
 
 // SoundCloud's classic player for a track page, 166 high (decision 0305, Gio chose it over the square visual one):
@@ -115,8 +115,10 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   const note = ['Get them in your inbox as they’re listed. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')];
   // with the mix column (0305) the dashed box between the shelves is for mobile only; desktop has the compact one in the
   // side (decision 0306)
-  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
-    h(Z.FooterNewsletter, { id: 'home-newsletter', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
+  // decision 0323: on mobile that box is the green compact one too (Figma `home newsletter compact` placement=inline),
+  // same place between the shelves
+  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', compact: !!mix, className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
+    h(Z.FooterNewsletter, { id: 'home-newsletter', layout: mix ? 'stacked' : undefined, action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
   const sideNewsletter = mix && nl.action ? h(Z.HomeNewsletter, { id: 'newsletter-side', compact: true, className: 'home-side-newsletter' },
     h(Z.FooterNewsletter, { id: 'home-newsletter-side', layout: 'stacked', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
 
