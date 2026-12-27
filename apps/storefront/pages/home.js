@@ -115,8 +115,10 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   const note = ['Get them in your inbox as they’re listed. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')];
   // with the mix column (0305) the dashed box between the shelves is for mobile only; desktop has the compact one in the
   // side (decision 0306)
-  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
-    h(Z.FooterNewsletter, { id: 'home-newsletter', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
+  // decision 0323: on mobile that box is the green compact one too (Figma `home newsletter compact` placement=inline),
+  // same place between the shelves
+  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', compact: !!mix, className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
+    h(Z.FooterNewsletter, { id: 'home-newsletter', layout: mix ? 'stacked' : undefined, action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
   const sideNewsletter = mix && nl.action ? h(Z.HomeNewsletter, { id: 'newsletter-side', compact: true, className: 'home-side-newsletter' },
     h(Z.FooterNewsletter, { id: 'home-newsletter-side', layout: 'stacked', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
 
