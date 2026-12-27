@@ -49,9 +49,29 @@ function facetsOf(products) {
     options.sort((a, b) => f.order === 'count' ? b.count - a.count || a.value.localeCompare(b.value)
       : f.order === 'format' ? rank(a.value) - rank(b.value) || a.value.localeCompare(b.value)
       : a.value.localeCompare(b.value));
-    return Object.assign({}, f, { options });
+    return Object.assign({}, f, { options: f.key === 'genre' ? nested(options, products) : options });
   }).filter((f) => f.options.length);
 }
+
+// Genre families in the filter (decision 0296): a genre inside another is listed under it (`children`), each level in
+// its own order by count. A genre whose parent is not on the page stays on the first level.
+function nested(options, products) {
+  const parent = {};
+  for (const p of products) Object.assign(parent, p.release.genre_parents || {});
+  const byValue = new Map(options.map((o) => [o.value, Object.assign({}, o, { children: [] })]));
+  const top = [];
+  for (const o of byValue.values()) {
+    let up = byValue.get(parent[o.value]);
+    for (let a = up, n = 0; a; a = byValue.get(parent[a.value])) if (a === o || ++n > 20) { up = null; break; }   // a loop: flat
+    (up ? up.children : top).push(o);
+  }
+  return top;
+}
+
+// the options of a facet as `filter` rows; the genres inside a genre in `filter children` under it
+const optionRows = (f, options) => options.map((o) => [
+  h(Z.Filter, { key: o.value, name: f.key, value: o.value, label: optionLabel(f.key, o.value), count: o.count, 'data-facet-label': optionLabel(f.key, o.value) }),
+  o.children && o.children.length ? h(Z.FilterChildren, { key: o.value + '/children' }, optionRows(f, o.children)) : null]);
 
 // shown: 7”, as in Figma (curly double prime); the value stays as stored
 const optionLabel = (key, v) => (key === 'format' ? v.replace(/"$/, '”') : v);
@@ -96,11 +116,7 @@ function PlpFilters({ facets, hidden, sorts, showSold, showBargain }) {
       h(Z.SelectButton, { prefix: 'Sort:', className: 'plp-filters__sort', 'aria-label': 'Sort', 'data-plp-sort': '', defaultValue: 'newest', options: sorts }),
       showSold ? h(ShowSold) : null,
       showBargain ? h(ShowBargain) : null,
-      facets.map((f) => h(Z.FilterBlock, { key: f.key, label: f.label },
-        f.options.map((o) => h(Z.Filter, {
-          key: o.value, name: f.key, value: o.value, label: optionLabel(f.key, o.value), count: o.count,
-          'data-facet-label': optionLabel(f.key, o.value)
-        }))))),
+      facets.map((f) => h(Z.FilterBlock, { key: f.key, label: f.label }, optionRows(f, f.options)))),
     // announces the result of a change ("12 records"); the empty state is not designed (design/open.md)
     h('p', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite', 'data-plp-status': '' }));
 }
@@ -116,11 +132,7 @@ function PlpLayer({ facets, showSold, showBargain }) {
       h('div', { className: 'plp-layer__facets', 'data-layer-facets': '' },
         facets.map((f) => h(Z.FilterFacet, { key: f.key, label: f.label, 'data-facet': f.key, 'data-facet-label': f.label }))),
       // level=facet: the options of one facet; the bar title names it, so the legend is for screen readers only
-      facets.map((f) => h(Z.FilterBlock, { key: f.key, label: f.label, hideLabel: true, hidden: true, 'data-facet-block': f.key },
-        f.options.map((o) => h(Z.Filter, {
-          key: o.value, name: f.key, value: o.value, label: optionLabel(f.key, o.value), count: o.count,
-          'data-facet-label': optionLabel(f.key, o.value)
-        }))))),
+      facets.map((f) => h(Z.FilterBlock, { key: f.key, label: f.label, hideLabel: true, hidden: true, 'data-facet-block': f.key }, optionRows(f, f.options)))),
     h('template', { 'data-layer-chip': '' }, h(Z.EntityChip, { label: '', size: 'large' })));
 }
 

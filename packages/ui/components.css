@@ -1263,6 +1263,8 @@ body[data-drawer-docked] { padding-right: min(480px, 100vw); }
 .hm-filter-block { display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0; border: 0; min-width: 0; }
 .hm-filter-block__label { padding: 0; margin: 0; float: left; width: 100%; }   /* float: lets the legend take part in the flex gap */
 .hm-filter-block__options { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; clear: both; }
+/* filter children (Figma, decision 0296): indent medium-small + small, options gap small; nests at any depth */
+.hm-filter-children { display: flex; flex-direction: column; align-items: flex-start; gap: var(--small); padding-left: calc(var(--medium-small) + var(--small)); align-self: stretch; box-sizing: border-box; }
 .hm-filters { display: flex; flex-direction: column; gap: 24px; padding: 0 8px; }
 
 /* filter device=mobile (Figma 2026-11-10, Gio): box 24, label + count body-medium (class body-medium--mobile),

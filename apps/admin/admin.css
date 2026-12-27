@@ -67,6 +67,8 @@ h1, h2, p { margin: 0; }
 .admin-table th, .admin-table td { text-align: left; padding: 8px 16px 8px 0; border-bottom: 1px solid var(--border-divider-strong); vertical-align: middle; }
 .admin-table th:last-child, .admin-table td:last-child { padding-right: 0; }
 .admin-table th { font-weight: 400; color: var(--text-moderate); }
+/* every table row shows where the pointer is (decision 0297, Gio 2026-12-27): surface/hover, as the drop targets */
+@media (hover: hover) { .admin-table tbody tr:hover { background: var(--surface-hover); } }
 .admin-table td.num, .admin-table th.num { font-variant-numeric: tabular-nums; }
 .admin-table a { color: inherit; }
 /* Figma BACKEND → Listings (2026-11-10): first column = row selection (checkbox label=false), price right-aligned */
