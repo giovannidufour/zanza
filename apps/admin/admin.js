@@ -2921,7 +2921,7 @@
     rows.forEach(function (r) { nameById[r.id] = r.name; });
     var insideOf = function (r) { return kind.key === 'genre' && r.parent_id ? nameById[r.parent_id] || null : null; };
     var canHide = !kind.aliases && !!hiddenIds;
-    var shopBox = function (r) { return h(Z.Checkbox, { id: 'shop-' + r.id, hideLabel: !mobile, label: mobile ? 'In the shop' : 'Show ' + r.name + ' in the shop', checked: !hiddenIds[r.id], onChange: function (e) { setShown(r, e.target.checked); } }); };
+    var shopBox = function (r) { return h(Z.Toggle, { id: 'shop-' + r.id, hideLabel: !mobile, label: mobile ? 'In the shop' : 'Show ' + r.name + ' in the shop', 'aria-label': mobile ? 'Show ' + r.name + ' in the shop' : undefined, checked: !hiddenIds[r.id], onChange: function (e) { setShown(r, e.target.checked); } }); };
     var cols = kind.aliases ? ['Name', 'Also written as', 'Discogs', 'Records'] : (kind.key === 'genre' ? ['Name', 'Inside'] : ['Name']).concat(canHide ? ['In the shop'] : [], ['Records']);
     return h('div', { className: 'admin-section admin-listings' },
       h('h1', { className: 'label-extra-large' }, 'Attributes'),
@@ -2933,8 +2933,8 @@
         h(Z.Button, { hierarchy: 'secondary', href: '#attributes/' + kind.key + '/new' }, 'New ' + kind.one)),
       mobile ? h('ul', { id: 'attributes-table', className: 'admin-rows' }, visible.length ? visible.map(function (r) {
         var meta = (kind.aliases ? [(r.aliases || []).length ? 'Also ' + r.aliases.join(', ') : null, r.discogs_id ? 'Discogs ' + r.discogs_id : null] : [])
-          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record'), canHide && hiddenIds[r.id] ? 'Hidden in the shop' : null]).filter(Boolean).join(' · ');
-        return h(Z.ListingRow, { key: r.id, href: '#attributes/' + kind.key + '/' + r.id, title: r.name, meta: meta,
+          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record')]).filter(Boolean).join(' · ');
+        return h(Z.ListingRow, { key: r.id, href: '#attributes/' + kind.key + '/' + r.id, title: r.name, meta: meta, status: canHide ? shopBox(r) : null,
           select: h(Z.Checkbox, { id: 'select-' + r.id, hideLabel: true, label: 'Select ' + r.name,
             checked: selected.indexOf(r.id) >= 0, onChange: function (e) { toggle(r.id, e.target.checked); } }) });
       }) : h('li', { className: 'body-small admin-rows__empty' }, q ? 'Nothing matches “' + query.trim() + '”.' : 'No ' + kind.list + ' yet.')) : bar,
