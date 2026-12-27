@@ -1613,8 +1613,8 @@ export declare function HomeIntro(props: HomeIntroProps): JSX.Element;
 export interface CollectionCardProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
   /** The collection name (label/large, uppercase by the type style). */
   label: ReactNode;
-  /** Figma `state`, for docs only; the page uses :hover. */
-  state?: 'default' | 'hover';
+  /** Figma `state`, for docs only; the page uses :hover / :active (dashed border [4,4] / [2,2], decision 0307). */
+  state?: 'default' | 'hover' | 'pressed';
 }
 export declare function CollectionCard(props: CollectionCardProps): JSX.Element;
 

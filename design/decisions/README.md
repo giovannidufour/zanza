@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0307](0307-collection-card-dashed-hover.md) | Collection card: hover / pressed = dashed border [4,4] / [2,2] (0005), no background tint | 2026-12-27 |
 | [0306](0306-home-side-illustration-compact-newsletter.md) | Home side column: decorative illustration, mix, compact newsletter (HomeNewsletter compact, FooterNewsletter stacked); dashed box mobile only (a try) | 2026-12-27 |
 | [0305](0305-home-mix-column.md) | Home: Gio's SoundCloud mix in the first column, one tile column wide (a try; cookies to solve before launch) | 2026-12-27 |
 | [0304](0304-home-collections-only-four-columns.md) | Home: collections are the entry points, no genres / tags column, 4 tiles per row on desktop (a try) | 2026-12-27 |
