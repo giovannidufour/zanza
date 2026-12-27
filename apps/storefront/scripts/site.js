@@ -2615,7 +2615,7 @@
 
   // grid | list: the view toggle flips .home-content[data-view] (home.css shows one view); the choice is remembered in
   // this browser (a convenience: storage may be blocked, then every visit starts in grid). Desktop only (mobile = tiles).
-  // Decision 0313: the home side illustration stays where it is at the top of the page, whatever the scroll.
+  // Decision 0315: the home side illustration stays where it is at the top of the page, whatever the scroll.
   // Measured in page coordinates (independent of the current scroll), again on resize.
   function pinHomeBackdrop() {
     var slot = document.querySelector('.home-mix__backdrop');
@@ -2652,7 +2652,7 @@
     var other = (t.closest('.home-view-toggle') || home).querySelector('[data-home-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
     if (other) other.focus();
   });
-  // PLP grid | list (decision 0313): the same toggle on every PLP, left of the sort (desktop column and mobile header).
+  // PLP grid | list (decision 0315): the same toggle on every PLP, left of the sort (desktop column and mobile header).
   // It flips .hm-page[data-plp-view] (plp.css shows the cards or the tiles); remembered in this browser apart from the
   // home, since the PLP starts in list and the home in grid.
   var PLP_VIEW_KEY = 'hm-plp-view';

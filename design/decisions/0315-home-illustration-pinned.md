@@ -1,4 +1,4 @@
-# 0313 — Home: the side illustration never scrolls
+# 0315 — Home: the side illustration never scrolls
 
 **Date.** 2026-12-27 · **Status.** accepted (a try) · **Asked by.** Gio ("vorrei che non scrollasse mai, restasse proprio nella posizione originale") · **Replaces.** [0312](0312-home-illustration-sticky.md)
 

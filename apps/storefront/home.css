@@ -47,7 +47,7 @@ body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--smal
 .home-newsletter--mobile { display: none; }
 .home-mix > * { align-self: stretch; }
 .home-mix__player { display: block; width: 100%; height: 166px; border: 0; }
-/* decision 0313 (replaces 0312): the illustration never scrolls. Its slot keeps the square in the column; once
+/* decision 0315 (replaces 0312): the illustration never scrolls. Its slot keeps the square in the column; once
    scripts/site.js (initHomeBackdrop) has measured where the slot sits at the top of the page, the image is fixed there,
    for the whole page. The mix, the newsletter and the footer pass over it. */
 .home-mix__backdrop { aspect-ratio: 1; }
