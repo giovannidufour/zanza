@@ -54,10 +54,6 @@ body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--smal
 .home-mix__backdrop { aspect-ratio: 1; }
 .home-mix__backdrop[data-pinned] .home-mix__illustration { position: fixed; z-index: 0; top: var(--hm-backdrop-top); left: var(--hm-backdrop-left); width: var(--hm-backdrop-width); }
 .home-mix__player, .home-mix .home-side-newsletter { position: relative; z-index: 1; }
-/* decision 0316: Promotion block = section head, the mix, the flyer (Figma: vertical, gap 8); in the flow, over the
-   pinned illustration (its own surface, so the illustration doesn't show through the gaps) */
-.home-promo { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--small); background: var(--surface-accent); }
-.home-promo__image { display: block; width: 100%; height: auto; }
 .home-mix .home-side-newsletter { position: sticky; }
 /* decision 0318: the compact newsletter touches the window's left and bottom edges (0, above the open player) and is
    as wide as the page margin + the side column. Still sticky, so it stops at the end of the column and never covers
