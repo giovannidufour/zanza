@@ -91,6 +91,8 @@ function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = [], h
       // 'offers' = no price, buyers make offers (migration 0034, decision 0158); a database before 0034: 'fixed'
       price_mode: row.price_mode || 'fixed',
       sku: row.sku,
+      // a record of an admin Test import batch (decision 0265): admin → Settings can hide them all (decision 0326)
+      test: !!(row.import_source && row.import_source.tool === 'test-import'),
       weight_g: row.weight_g || null,   // shipping: own weight; null = the format's (decision 0057)
       custom_title: row.custom_title,
       custom_title_links: titleLinksOf(row, artists),
@@ -370,6 +372,14 @@ async function loadHidden({ source } = {}, fetchImpl = fetch) {
   return out;
 }
 
+// admin → Settings → Test records (decision 0326): the site_texts row `test.records` = { hidden: true } leaves every
+// Test import record out of the build. No row = shown, as before.
+const TEST_RECORDS_KEY = 'test.records';
+function testRecordsHidden(texts) {
+  const row = (texts || []).find((r) => r.key === TEST_RECORDS_KEY);
+  return !!(row && row.value && row.value.hidden === true);
+}
+
 async function loadHomeLinks({ source, texts } = {}) {
   return source === 'supabase' ? homeLinksFromSupabase(readEnv(), texts) : [];
 }
@@ -408,4 +418,4 @@ async function loadProducts(site, { source } = {}) {
   return { products, source: useDb ? 'supabase' : 'json' };
 }
 
-module.exports = { loadProducts, loadCollections, loadHomeLinks, loadHidden, homeLinksFromSupabase, HOME_LINKS_KEY, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };
+module.exports = { TEST_RECORDS_KEY, testRecordsHidden, loadProducts, loadCollections, loadHomeLinks, loadHidden, homeLinksFromSupabase, HOME_LINKS_KEY, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };

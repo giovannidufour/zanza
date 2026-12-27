@@ -3831,10 +3831,43 @@
         h('div', { className: 'admin-settings__number' }, h(Z.Input, { id: 'settings-per-page-input', type: 'number', inputMode: 'numeric', min: 1, max: 100, step: 1,
           'aria-labelledby': 'settings-per-page', 'aria-describedby': 'settings-per-page-help', value: perPage,
           onChange: function (e) { setPerPage(e.target.value); setProblem(null); } }))) : null,
+      h(TestRecordsInShop),
       h(ShelvesInShop),
       h(HomeNewsletterAfter),
       h(PhotoSizes),
       h(LevelSamples));
+  }
+
+  /* Settings → Test records (TEMPORARY with 0265, decision 0326): shows or hides in the shop every record of the
+     Test import batches (listings.import_source.tool = 'test-import'), without touching the listings. Applied at once
+     (a Toggle, 0298): the site_texts row `test.records` = { hidden: true } (admin_set_text, which rebuilds the shop);
+     shown = { hidden: false }. Hidden while there is no test record and the row says shown. */
+  var TEST_RECORDS_KEY = 'test.records';
+  function TestRecordsInShop() {
+    var st = useState(null), data = st[0], setData = st[1];   // { count, hidden }
+    var bs = useState(false), busy = bs[0], setBusy = bs[1];
+    useEffect(function () {
+      Promise.all([sb.from('listings').select('id', { count: 'exact', head: true }).eq('import_source->>tool', 'test-import'),
+        sb.from('site_texts').select('value').eq('key', TEST_RECORDS_KEY).maybeSingle()]).then(function (res) {
+        var v = !res[1].error && res[1].data && res[1].data.value;
+        setData({ count: res[0].error ? 0 : res[0].count || 0, hidden: !!(v && v.hidden === true) });
+      });
+    }, []);
+    if (!data || (!data.count && !data.hidden)) return null;
+    function set(shown) {
+      var before = data;
+      setData(Object.assign({}, data, { hidden: !shown })); setBusy(true);
+      sb.rpc('admin_set_text', { p_key: TEST_RECORDS_KEY, p_value: { hidden: !shown } }).then(function (res) {
+        setBusy(false);
+        if (res.error) { setData(before); toast('Not saved: ' + res.error.message); return; }
+        toast((shown ? 'The test records are back in the shop.' : 'The test records are hidden from the shop.') + ' It updates in about 2 minutes.');
+      });
+    }
+    return h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-test-records' },
+      h('h2', { id: 'settings-test-records', className: 'label-medium' }, 'Test records'),
+      h('p', { className: 'body-small', id: 'settings-test-records-help' }, plural(data.count, 'record') + ' from Test import batches. Off: the shop leaves them out everywhere (home, lists, collections, search, shelves, their pages, bag and wantlist). They stay here in the admin and in Play as they are. Applied at once, without Save; the shop updates in about 2 minutes.'),
+      h('div', null, h(Z.Toggle, { id: 'settings-test-records-toggle', label: 'Show test records in the shop', checked: !data.hidden, disabled: busy,
+        'aria-describedby': 'settings-test-records-help', onChange: function (e) { set(e.target.checked); } })));
   }
 
   /* Settings → Shelves in the shop (TEMPORARY with 0269, decision 0275): which view of Play → Which shelf the shop

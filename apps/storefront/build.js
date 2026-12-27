@@ -201,7 +201,7 @@ function write(rel, content) {
 }
 
 // products, in listing order
-const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, loadHidden, readEnv } = require('./data/products.js');
+const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, loadHidden, readEnv, testRecordsHidden } = require('./data/products.js');
 const CollectionRules = require('../../packages/collections/collections.js');
 const shippingData = require('./data/shipping.js');
 const sourceArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
@@ -237,7 +237,11 @@ const store = site.texts.store_profile;
 site.owner = site.identityEnabled ? Content.ownerFromProfile(site.texts.profile) : { bio: store.about, links: store.links || [] };
 if (resolved.updated['page.privacy']) site.legal = Object.assign({}, site.legal, { updated: String(resolved.updated['page.privacy']).slice(0, 10) });
 console.log(`texts: ${Object.keys(resolved.updated).length} saved in the admin · who I am ${site.identityEnabled ? 'on' : 'off'}`);
-const products = site.tradeEnabled ? loaded.products : loaded.products.filter(p => p.listing.section !== 'trade');
+// admin → Settings → Test records (decision 0326): hidden = the Test import records leave the build, so no page, PLP,
+// collection, search result, shelf, bag row or wantlist match has them; the listings stay as they are in the admin
+const hideTest = testRecordsHidden(textRows);
+const products = loaded.products.filter(p => (site.tradeEnabled || p.listing.section !== 'trade') && !(hideTest && p.listing.test));
+if (hideTest) console.log(`test records: ${loaded.products.filter(p => p.listing.test).length} hidden`);
 console.log(`products: ${products.length} from ${source} · trade ${site.tradeEnabled ? 'on' : 'off'} · wantlist ${site.wantlistEnabled ? 'on' : 'off'}`);
 if (source === 'supabase') {
   const env = readEnv();
