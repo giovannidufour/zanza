@@ -117,7 +117,6 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   // side (decision 0306)
   const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
     h(Z.FooterNewsletter, { id: 'home-newsletter', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
-  const promo = site.homePromo || {};
   const sideNewsletter = mix && nl.action ? h(Z.HomeNewsletter, { id: 'newsletter-side', compact: true, className: 'home-side-newsletter' },
     h(Z.FooterNewsletter, { id: 'home-newsletter-side', layout: 'stacked', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
 
@@ -129,15 +128,11 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
         h(Z.HomeIntro, null, intro, nl.action ? h(React.Fragment, null, ' ', h('a', { href: '#newsletter' }, 'Subscribe to newsletter')) : null)),
       collections.length ? h(Z.HomeCollections, { className: 'home-collections', collections }) : null,
       mix ? h('aside', { className: 'home-side home-mix' },
+        // decision 0319 (replaces 0316): the mix on top, scrolling with the page; under it the illustration, pinned
+        h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
+          allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
         // decorative (Gio 2026-12-27, Figma `zanza logo` in the side, multiply): no alt text
         h('div', { className: 'home-mix__backdrop' }, h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 })),   // pinned in place by scripts/site.js (decision 0315)
-        // decision 0316: the Promotion block (Figma side `Frame 1`): title, the mix, a flyer; scrolls with the page,
-        // over the pinned illustration. Content in site.json → homePromo (static for now, admin later).
-        h('section', { className: 'home-promo', 'aria-labelledby': 'home-promo-title' },
-          h(Z.SectionHead, { title: promo.title || 'Promotion', titleId: 'home-promo-title' }),
-          h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
-            allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
-          promo.image ? h('img', { className: 'home-promo__image', src: url(promo.image), alt: promo.alt || '', width: promo.width, height: promo.height, loading: 'lazy' }) : null),
         sideNewsletter) : null,
       h('div', { className: mix ? 'home-main' : 'home-main home-main--full', id: 'home-main' },
         newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length }) : null,
