@@ -18,6 +18,9 @@ const targetArg = (process.argv.find(a => a.startsWith('--target=')) || '').spli
 const siteFile = JSON.parse(fs.readFileSync(path.join(APP, 'site.json'), 'utf8'));
 if (targetArg && !(siteFile.targets || {})[targetArg]) throw new Error(`site.json has no targets.${targetArg}`);
 const site = Object.assign({}, siteFile, targetArg ? siteFile.targets[targetArg] : {});
+// `--noindex=off`: build the shop as it will be at launch (canonical, sitemap, open robots.txt) for a local check only
+const noindexArg = (process.argv.find(a => a.startsWith('--noindex=')) || '').split('=')[1];
+if (noindexArg) site.noindex = noindexArg !== 'off';
 // dist/<outputDir>/ is the folder to upload; basePath is where it will live on the domain ('' = web root)
 const BASE = (site.basePath || '').replace(/\/$/, '');
 const DIST = path.join(APP, 'dist', site.outputDir || '');
@@ -43,7 +46,10 @@ const css = {
   home: readCss(path.join(APP, 'home.css')),
   account: readCss(path.join(APP, 'account.css'))
 };
-const cssHref = (name) => url(`/css/${name}.css?v=${hashOf(css[name])}`);
+// one stylesheet for the whole shop (decision 0331): the sources stay separate, the page loads a single render-blocking
+// file instead of eleven (faster first paint, a Core Web Vitals signal). Same order as the eleven links had.
+const siteCss = Object.values(css).join('\n');
+const siteCssHref = url(`/css/site.css?v=${hashOf(siteCss)}`);
 const siteJs = fs.readFileSync(path.join(APP, 'scripts/site.js'));
 const siteJsHref = url(`/js/site.js?v=${hashOf(siteJs)}`);
 // customer account (decision 0101): sign-in and orders, on every page (the menu shows the signed-in email)
@@ -83,6 +89,7 @@ const Newsletter = require('./pages/newsletter.js');
 const Home = require('./pages/home.js');
 const Shelves = require('./pages/shelves.js');   // TEMPORARY (decision 0269)
 const Account = require('./pages/account.js');
+const NotFound = require('./pages/not-found.js');
 const Z = require(path.join(UI, 'components.js'));
 
 // the site player: one per page, outside .hm-page, so the soft navigation in site.js keeps it (and the audio) alive.
@@ -153,26 +160,24 @@ const faviconLinks = [
 
 // template: the page type analytics groups by (decision 0131), written on .hm-page so soft navigation carries it
 const withTemplate = (body, template) => body.replace('<div class="hm-page"', `<div class="hm-page" data-template="${template}"`);
-function page({ title: t, body, footerNewsletter = true, template }) {
+// SEO (decision 0331): description, canonical, robots, Open Graph and JSON-LD of each page (pages/seo.js). path = the
+// page's path on the site ('/sale/'); every indexable page with a path goes in the sitemap (written only when live).
+const SEO = require('./pages/seo.js').create(site);
+const { clip, ENTITY_MIN_RECORDS } = require('./pages/seo.js');
+const { productName, slugText } = require('./pages/shell.js');
+const sitemapEntries = [];
+function page({ title: t, body, footerNewsletter = true, template, path: pagePath, description, robots, image, images, type, jsonLd, lastmod }) {
   if (!template) throw new Error(`page "${t}" has no analytics template`);
+  const seoHead = SEO.head({ title: `${t} \u00b7 ${site.storeName}`, description, path: pagePath, template, robots, image, type, jsonLd });
+  if (pagePath && SEO.indexable({ template, robots })) sitemapEntries.push({ path: pagePath, lastmod, images });
   return `<!doctype html>
 <html lang="${site.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(t)} · ${escape(site.storeName)}</title>
-${faviconLinks}
-<link rel="stylesheet" href="${cssHref('fonts')}">
-<link rel="stylesheet" href="${cssHref('tokens')}">
-<link rel="stylesheet" href="${cssHref('components')}">
-<link rel="stylesheet" href="${cssHref('base')}">
-<link rel="stylesheet" href="${cssHref('pdp')}">
-<link rel="stylesheet" href="${cssHref('plp')}">
-<link rel="stylesheet" href="${cssHref('bag')}">
-<link rel="stylesheet" href="${cssHref('trade')}">
-<link rel="stylesheet" href="${cssHref('legal')}">
-<link rel="stylesheet" href="${cssHref('home')}">
-<link rel="stylesheet" href="${cssHref('account')}">
+${seoHead}${faviconLinks}
+<link rel="stylesheet" href="${siteCssHref}">
 <script src="${toastJsHref}" defer></script>
 <script src="${shippingJsHref}" defer></script>
 <script src="${paginationJsHref}" defer></script>
@@ -192,6 +197,9 @@ ${envelopeTemplate}
 </html>
 `;
 }
+// a page written at rel ('products/x/index.html'), its path ('/products/x/') known to the SEO tags
+const pathOf = (rel) => '/' + rel.replace(/index\.html$/, '');
+const writePage = (rel, opts) => write(rel, page(Object.assign({ path: pathOf(rel) }, opts)));
 function escape(s) { return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function write(rel, content) {
   const f = path.join(DIST, rel);
@@ -276,17 +284,7 @@ fs.rmSync(path.join(APP, 'dist'), { recursive: true, force: true });
 console.log(`dist/${site.outputDir || ''}  (basePath: '${BASE || '/'}')`);
 
 // static assets
-write('css/fonts.css', css.fonts);
-write('css/tokens.css', css.tokens);
-write('css/components.css', css.components);
-write('css/base.css', css.base);
-write('css/pdp.css', css.pdp);
-write('css/plp.css', css.plp);
-write('css/bag.css', css.bag);
-write('css/trade.css', css.trade);
-write('css/legal.css', css.legal);
-write('css/home.css', css.home);
-write('css/account.css', css.account);
+write('css/site.css', siteCss);
 write('js/site.js', siteJs);
 write('js/account.js', accountJs);
 write('js/toast.js', toastJs);
@@ -312,9 +310,23 @@ function relatedTo(product) {
     .sort((a, b) => a.rank - b.rank || b.score - a.score || order.get(a.p) - order.get(b.p))
     .slice(0, RELATED_COUNT).map(x => x.p);
 }
+// SEO of a product page (decision 0331). A sold record keeps its page, its title and its place in the sitemap (Gio
+// 2026-12-28: people must reach the shop from search engines through sold records too); only the Offer says SoldOut.
+// Test import records (decision 0265) are never indexed. Crumbs = the visible breadcrumbs (section / genre) + the record.
+const SECTION_PATH = { sale: '/sale/', trade: '/trade/' };
+function productSeo(product) {
+  const { listing, release } = product;
+  const path = `/products/${listing.slug}/`;
+  const genre = (release.genres || [])[0];
+  const crumbs = [{ name: site.storeName, path: '/' }, { name: Plp.title(listing.section), path: SECTION_PATH[listing.section] }]
+    .concat(genre ? [{ name: genre, path: `/genres/${slugText(genre)}/` }] : [], [{ name: productName(release), path }]);
+  return { title: SEO.productTitle(product), description: SEO.productDescription(product), image: release.cover || (product.copy.photos || [])[0],
+    images: [release.cover].concat(product.copy.photos || []).filter(Boolean),
+    type: 'product', robots: listing.test ? 'noindex' : undefined, jsonLd: SEO.productJsonLd(product, { path, crumbs }), lastmod: listing.published_at };
+}
 for (const product of products) {
   const body = renderToStaticMarkup(React.createElement(Pdp, { product, related: relatedTo(product), site, url }));
-  write(`products/${product.listing.slug}/index.html`, page({ template: product.listing.section === 'trade' ? 'pdp_trade' : 'pdp_sale', title: title(product), body }));
+  writePage(`products/${product.listing.slug}/index.html`, Object.assign({ template: product.listing.section === 'trade' ? 'pdp_trade' : 'pdp_sale', body }, productSeo(product)));
 }
 
 // PLP: the listing of the "For sale" section (Figma: PLP - desktop); "For trade" has no products yet.
@@ -322,73 +334,80 @@ for (const product of products) {
 // Sold copies stay too, behind the "Show sold out" filter, ticked by default (Gio 2026-11-12, Figma page `Search`)
 // Every PLP: for sale first, sold at the end (Gio 2026-11-24, decision 0174: Plp.soldLast)
 const forSale = Plp.soldLast(products.filter(p => p.listing.section === 'sale' && ['available', 'reserved', 'sold'].includes(p.listing.status)));
-write('sale/index.html', page({ template: 'plp', title: Plp.title('sale'), body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) }));
+writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall records for sale', description: 'Reggae and dancehall records for sale from a DJ\u2019s own crates: 7\u201d, 12\u201d and LPs, every copy graded side by side, with samples to listen to.', robots: forSale.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) });
 
 // Bargain crate (Gio 2026-11-27, decision 0201; Figma PLP - desktop / bargain crate): the sale records flagged in the
 // admin, the third header tab. On the other PLPs they stay hidden until "Show bargain crate" is ticked (pages/plp.js).
 const bargain = forSale.filter(p => p.listing.bargain);
-write('bargain-crate/index.html', page({ template: 'plp', title: Plp.title('bargain'), body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'bargain', products: bargain, allProducts: products, site, url })) }));
+writePage('bargain-crate/index.html', { template: 'plp', title: 'Bargain crate: cheap reggae and dancehall records', description: 'The bargain crate: cheap reggae and dancehall records, sold as they are. One copy each.', robots: bargain.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'bargain', products: bargain, allProducts: products, site, url })) });
 
 // For trade (Figma page `Trade`, decision 0068): the trade PLP, one offer page per trade listing, How trading works, About.
 // Traded copies stay on the list like sold ones (behind "Show sold out").
 const forTrade = Plp.soldLast(products.filter(p => p.listing.section === 'trade' && ['available', 'reserved', 'traded'].includes(p.listing.status)));
-if (site.tradeEnabled) write('trade/index.html', page({ template: 'plp', title: Plp.title('trade'), body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'trade', products: forTrade, allProducts: products, site, url })) }));
+if (site.tradeEnabled) writePage('trade/index.html', { template: 'plp', title: 'Reggae and dancehall records for trade', description: 'Reggae and dancehall records up for trade: make an offer with records from your own crates.', robots: forTrade.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'trade', products: forTrade, allProducts: products, site, url })) });
 // Catalog (decision 0085, Gio 2026-11-15): every record of both sections mixed, newest first, with the PLP filters.
 // Linked only from the home's "See all" under Just in (no tab, no menu item).
 const catalog = Plp.soldLast(products.filter(p => forSale.includes(p) || forTrade.includes(p)));
-write('catalog/index.html', page({ template: 'plp', title: Plp.title('catalog'), body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'catalog', products: catalog, allProducts: products, site, url })) }));
+writePage('catalog/index.html', { template: 'plp', title: Plp.title('catalog'), robots: 'noindex',   // = /sale/ + /trade/: a duplicate (0331)
+  body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'catalog', products: catalog, allProducts: products, site, url })) });
 for (const product of forTrade.filter(p => p.listing.status === 'available')) {
-  write(`products/${product.listing.slug}/offer/index.html`, page({ template: 'trade_offer', title: `Make an offer · ${title(product)}`, body: renderToStaticMarkup(React.createElement(Trade.Offer, { product, site, url })) }));
+  writePage(`products/${product.listing.slug}/offer/index.html`, { template: 'trade_offer', title: `Make an offer · ${title(product)}`, body: renderToStaticMarkup(React.createElement(Trade.Offer, { product, site, url })) });
 }
 // Best offer (Figma page `Offers`, decision 0158): one offer page per available best-offer copy (the same URL as a trade
 // offer: a copy is either), the email's confirmation page and the payment page of an accepted offer
 const offerCountries = shippingData.countries(shipping);
 for (const product of forSale.filter(p => p.listing.price_mode === 'offers' && p.listing.status === 'available')) {
-  write(`products/${product.listing.slug}/offer/index.html`, page({ template: 'price_offer', title: `Make an offer · ${title(product)}`, body: renderToStaticMarkup(React.createElement(Offer.PriceOffer, { product, site, url, countries: offerCountries })) }));
+  writePage(`products/${product.listing.slug}/offer/index.html`, { template: 'price_offer', title: `Make an offer · ${title(product)}`, body: renderToStaticMarkup(React.createElement(Offer.PriceOffer, { product, site, url, countries: offerCountries })) });
 }
-write('offer/confirm/index.html', page({ template: 'offer_confirm', title: 'Confirm your offer', body: renderToStaticMarkup(React.createElement(Offer.OfferConfirm, { site, url })) }));
-write('offer/pay/index.html', page({ template: 'offer_pay', title: 'Your offer was accepted', body: renderToStaticMarkup(React.createElement(Offer.OfferPay, { site, url })) }));
+writePage('offer/confirm/index.html', { template: 'offer_confirm', title: 'Confirm your offer', body: renderToStaticMarkup(React.createElement(Offer.OfferConfirm, { site, url })) });
+writePage('offer/pay/index.html', { template: 'offer_pay', title: 'Your offer was accepted', body: renderToStaticMarkup(React.createElement(Offer.OfferPay, { site, url })) });
 // trade off: no /trade/, no offer pages (forTrade is empty), no How trading works. A Pages deploy replaces the whole
 // site, so the pages of the previous build are gone too.
-if (site.tradeEnabled) write('how-trading-works/index.html', page({ template: 'trade_info', title: 'How trading works', body: renderToStaticMarkup(React.createElement(Trade.HowTrading, { site, url })) }));
-write('about/index.html', page({ template: 'about', title: 'About', body: renderToStaticMarkup(React.createElement(Trade.About, { site, url })) }));
+if (site.tradeEnabled) writePage('how-trading-works/index.html', { template: 'trade_info', title: 'How trading works', description: 'How trading records works: pick a record, offer records from your crates, we agree and swap by post.', body: renderToStaticMarkup(React.createElement(Trade.HowTrading, { site, url })) });
+writePage('about/index.html', { template: 'about', title: 'About', description: clip(site.owner && site.owner.bio || `About ${site.storeName}: reggae and dancehall records from a DJ\u2019s own crates.`), body: renderToStaticMarkup(React.createElement(Trade.About, { site, url })) });
 
 // Search results (Figma page `Search`, 2026-11-12): /search/?q=… is a PLP of the same copies, matched in the browser
 // (scripts/site.js) against each card's data-search text. Static and client-side: fine at hundreds of copies
 // (_context/stack.md: a search service only past ~2k).
-write('search/index.html', page({ template: 'search', title: 'Search', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url, search: true })) }));
+writePage('search/index.html', { template: 'search', title: 'Search', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url, search: true })) });
 
 // Check your wantlist (Figma page `Wantlist`, decision 0152): the visitor connects Discogs, their browser reads the
 // wantlist from Discogs and matches it here against each card's data-release / data-master (scripts/site.js →
 // initWantlist). Every record of the shop with a page, sold ones too (Gio 2026-11-23), as on /catalog/.
 // Also the Discogs OAuth callback (oauth_callback = this page).
-if (site.wantlistEnabled) write('wantlist/index.html', page({ template: 'wantlist', title: 'Check your wantlist', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'catalog', products: catalog, allProducts: products, site, url, wantlist: true })) }));
+if (site.wantlistEnabled) writePage('wantlist/index.html', { template: 'wantlist', title: 'Check your wantlist', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'catalog', products: catalog, allProducts: products, site, url, wantlist: true })) });
 
 // Bag (decision 0044): one hidden line per listing of the sale section, whatever its status (a copy sold after it was
 // added still shows, as unavailable); scripts/site.js shows the visitor's own lines from localStorage
 const bagProducts = products.filter(p => p.listing.section === 'sale');   // Best offer copies too: only through an accepted offer (0186)
-write('bag/index.html', page({ template: 'bag', title: Bag.title, body: renderToStaticMarkup(React.createElement(Bag.Bag, { products: bagProducts, site, url, shipping, countries: shippingData.countries(shipping) })) }));
+writePage('bag/index.html', { template: 'bag', title: Bag.title, body: renderToStaticMarkup(React.createElement(Bag.Bag, { products: bagProducts, site, url, shipping, countries: shippingData.countries(shipping) })) });
 // after a paid Stripe Checkout (migration 0021, Figma page `Checkout`): site.js takes the paid records out of the bag
-write('checkout/thanks/index.html', page({ template: 'checkout_thanks', title: Checkout.title, body: renderToStaticMarkup(React.createElement(Checkout.Thanks, { site, url })) }));
+writePage('checkout/thanks/index.html', { template: 'checkout_thanks', title: Checkout.title, body: renderToStaticMarkup(React.createElement(Checkout.Thanks, { site, url })) });
 
 // Customer account (decision 0101, Figma page `Account`): sign in with an email code, then the orders bought with that
 // email (scripts/account.js reads them from Supabase). Static shells: nothing personal is in the HTML.
-write('account/index.html', page({ template: 'account', title: Account.TITLE.orders, body: renderToStaticMarkup(React.createElement(Account.Account, { site, url, view: 'orders' })) }));
-write('account/order/index.html', page({ template: 'account', title: Account.TITLE.order, body: renderToStaticMarkup(React.createElement(Account.Account, { site, url, view: 'order' })) }));
-write('account/details/index.html', page({ template: 'account', title: Account.TITLE.details, body: renderToStaticMarkup(React.createElement(Account.Account, { site, url, view: 'details' })) }));
+writePage('account/index.html', { template: 'account', title: Account.TITLE.orders, body: renderToStaticMarkup(React.createElement(Account.Account, { site, url, view: 'orders' })) });
+writePage('account/order/index.html', { template: 'account', title: Account.TITLE.order, body: renderToStaticMarkup(React.createElement(Account.Account, { site, url, view: 'order' })) });
+writePage('account/details/index.html', { template: 'account', title: Account.TITLE.details, body: renderToStaticMarkup(React.createElement(Account.Account, { site, url, view: 'details' })) });
 
 // Legal pages (decision 0079, Figma page `Legal`): content/legal/<page>.md → /<page>/. What Gio still has to fill
 // (site.json → legal, [[TO FILL]] in the text) is listed here, so a build never hides a placeholder.
+const LEGAL_DESCRIPTION = {
+  grading: 'How the records are graded: side by side, on a scale from M to F, with samples recorded from the copy you buy.',
+  shipping: 'Where records ship, what it costs and when they leave: packed for vinyl, with tracking.',
+  terms: `The terms of a purchase at ${site.storeName}: private sales of second-hand records.`,
+  privacy: `What ${site.storeName} keeps about you and why: as little as possible.`
+};
 for (const p of Legal.PAGES) {
   const md = Content.markdownFromSections(site.pageTitles[p], site.texts[`page.${p}`].sections);
   const { title: t, body, missing } = Legal.legalPage(p, { site, url, shipping, countries: shippingData.countries(shipping), md });
-  write(`${p}/index.html`, page({ template: 'legal', title: t, body: renderToStaticMarkup(body) }));
+  writePage(`${p}/index.html`, { template: 'legal', title: t, description: LEGAL_DESCRIPTION[p], body: renderToStaticMarkup(body) });
   if (missing.length) console.log(`    to fill: ${missing.join(' · ')}`);
 }
 // Contact (decision 0093): email + form, in place of an Impressum (Gio sells privately)
-write('contact/index.html', page({ template: 'contact', title: 'Contact', body: renderToStaticMarkup(React.createElement(ContactPage.Contact, { site, url })) }));
+writePage('contact/index.html', { template: 'contact', title: 'Contact', description: `Questions about a record, an order or shipping? Write to ${site.storeName}.`, body: renderToStaticMarkup(React.createElement(ContactPage.Contact, { site, url })) });
 // the link in the newsletter confirmation email lands here (decision 0103)
-write('newsletter/confirm/index.html', page({ template: 'newsletter_confirm', title: Newsletter.title, body: renderToStaticMarkup(React.createElement(Newsletter.ShopConfirm, { site, url })) }));
+writePage('newsletter/confirm/index.html', { template: 'newsletter_confirm', title: Newsletter.title, body: renderToStaticMarkup(React.createElement(Newsletter.ShopConfirm, { site, url })) });
 
 // Collections (Figma page `Collections` + PLP - desktop / collection, decision 0174): one PLP per collection with the
 // sale records that match its rules (packages/collections), sold at the end like every PLP. A collection with no
@@ -396,8 +415,45 @@ write('newsletter/confirm/index.html', page({ template: 'newsletter_confirm', ti
 const collectionPages = collections.map(c => ({ c, products: forSale.filter(p => CollectionRules.matches(c, {
   id: p.release.id, year: p.release.year, year_precision: p.release.year_precision, genres: p.release.genres_full || p.release.genres_all || p.release.genres, tags: p.release.tags_full || p.release.tags })) }));
 for (const { c, products: inIt } of collectionPages) {
-  write(`collections/${c.slug}/index.html`, page({ template: 'collection', title: c.name, body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: inIt, allProducts: products, site, url, collection: c })) }));
+  writePage(`collections/${c.slug}/index.html`, { template: 'collection', title: c.name, robots: inIt.length ? undefined : 'noindex',
+    description: `${c.name}: ${inIt.length} reggae and dancehall record${inIt.length === 1 ? '' : 's'} on vinyl, picked by hand, graded and with samples to listen to.`, body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: inIt, allProducts: products, site, url, collection: c })) });
 }
+// Artist, label and genre pages (decision 0331): one static PLP per entity with every record of the shop that has it,
+// sold ones included (sold last), so each artist, label and genre has a URL a search engine can rank. Values as the PLP
+// filters (pages/plp.js): artist / label = entity slugs (a label page holds its whole family, 0238), genre = genres_all
+// (a genre holds the genres inside it, 0282). Indexable from ENTITY_MIN_RECORDS records not from the Test import;
+// fewer = the page exists for the links but is noindex and out of the sitemap. No record = no page.
+const entityPool = Plp.soldLast(products);
+const entityCounts = { artist: 0, label: 0, genre: 0, indexed: 0 };
+for (const [kind, facet] of [['artist', Plp.HIDDEN_FACETS[0]], ['label', Plp.HIDDEN_FACETS[1]], ['genre', Plp.FACETS[0]]]) {
+  const names = new Map();   // slug → name
+  const records = new Map();   // slug → products
+  for (const p of entityPool) {
+    const pairs = kind === 'genre' ? facet.values(p).map(n => [slugText(n), n]) : facet.refs(p).map(r => [r.slug, r.name]);
+    for (const [slug, name] of pairs) {
+      if (!slug) continue;
+      if (!names.has(slug)) names.set(slug, name);
+      if (!records.has(slug)) records.set(slug, []);
+      if (!records.get(slug).includes(p)) records.get(slug).push(p);
+    }
+  }
+  const E = SEO.ENTITY[kind];
+  for (const [slug, inIt] of records) {
+    const name = names.get(slug);
+    const real = inIt.filter(p => !p.listing.test).length;
+    const indexed = real >= ENTITY_MIN_RECORDS;
+    entityCounts[kind]++; if (indexed) entityCounts.indexed++;
+    const path = `/${E.dir}/${slug}/`;
+    writePage(`${E.dir}/${slug}/index.html`, { template: `entity_${kind}`, title: E.title(name), robots: indexed ? undefined : 'noindex',
+      description: SEO.entityDescription(kind, name, inIt),
+      image: (inIt.find(p => p.release.cover) || { release: {} }).release.cover,
+      jsonLd: [SEO.breadcrumbJsonLd([{ name: site.storeName, path: '/' }, { name, path }])],
+      lastmod: inIt.map(p => p.listing.published_at).filter(Boolean).sort().pop(),
+      body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'catalog', products: inIt, allProducts: products, site, url,
+        collection: { name, kind, heading: E.title(name) } })) });
+  }
+}
+console.log(`entity pages: ${entityCounts.artist} artists, ${entityCounts.label} labels, ${entityCounts.genre} genres (${entityCounts.indexed} indexable from ${ENTITY_MIN_RECORDS} records)`);
 const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.name, href: url(`/collections/${c.slug}/`) }));
 
 // TEMPORARY (decision 0269): /shelves/ and a page per shelf, from the view Gio sent from admin → Play → Which shelf
@@ -412,10 +468,20 @@ if (shelfView) {
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
-write('index.html', page({ template: 'home', title: Home.title, body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks, newsletterAfter: nlAfter })), footerNewsletter: false }));
+writePage('index.html', { template: 'home', title: Home.title, description: 'Reggae and dancehall records on vinyl from a DJ\u2019s own crates: 7\u201d, 12\u201d and LPs, graded side by side, with samples of every record.',
+  jsonLd: SEO.homeJsonLd({ sameAs: site.identityEnabled ? (site.owner.links || []).map(l => l.href).filter(h => /^https:\/\/(www\.)?(instagram|discogs)\.com\/./.test(h)) : [] }), body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks, newsletterAfter: nlAfter })), footerNewsletter: false });
 // Cloudflare Pages response headers (target pages only). Until launch the shop lives on staging.highmuzik.com
 // (behind Cloudflare Access) and store-front-6fx.pages.dev: neither may be indexed (site.json → noindex).
-if (targetArg === 'pages' && site.noindex) write('_headers', '/*\n  X-Robots-Tag: noindex\n');
+// Since decision 0331: the hosts in site.json → noindexHosts (pages.dev, staging) stay noindex after launch too.
+if (targetArg === 'pages') write('_headers', SEO.headers());
+// 404 (decision 0331): Cloudflare Pages answers an unknown URL with /404.html and status 404. Without it Pages serves
+// the home with 200 for every wrong or removed URL (single-page mode): soft 404s for search engines.
+writePage('404.html', { path: null, template: 'not_found', title: NotFound.title, body: renderToStaticMarkup(React.createElement(NotFound.NotFound, { site, url })) });
+// robots.txt + sitemap.xml (decision 0331): while the shop is hidden (site.noindex) robots.txt disallows everything
+// and there is no sitemap; live, the sitemap lists every indexable page (sold records too, Gio 2026-12-28).
+write('robots.txt', SEO.robotsTxt());
+if (!site.noindex && site.siteUrl) write('sitemap.xml', SEO.sitemap(sitemapEntries));
+console.log(`seo: ${site.noindex ? 'hidden (noindex, no sitemap)' : `live, sitemap of ${sitemapEntries.length} pages`}${site.siteUrl ? '' : ' · no siteUrl: no canonical'}`);
 console.log(`done: ${products.length} product page(s), ${forSale.length} for sale (${bargain.length} in the bargain crate)` + (site.tradeEnabled ? `, ${forTrade.length} for trade` : ', trade off'));
 }
 main().catch((err) => { console.error(err.message || err); process.exit(1); });

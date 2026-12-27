@@ -210,6 +210,8 @@ function PlpPagination({ count, perPage }) {
 // collection (decisions 0174, 0178; Figma PLP - desktop / collection): /collections/<slug>/, the records that match its
 // rules. The collection shows as a removable chip in the active filter row (→ /sale/); with no record, the zero-results
 // message (Gio: the card stays on the home).
+// An artist, label or genre page (decision 0331) is the same PLP: `collection` = { name, kind, heading }, kind names the
+// chip's remove label, heading the page's h1 (screen readers and search engines).
 function Plp({ section, products, allProducts = products, site, url, search = false, wantlist = false, collection = null }) {
   const perPage = (site && site.perPage) || Pages.DEFAULT_PER_PAGE;
   const facets = facetsOf(products);
@@ -229,14 +231,14 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
       h('div', { className: 'search-message', 'data-search-hint': '' }, h('p', { className: 'body-medium' }, hint))) : null,
     // a collection is an active filter (Gio 2026-11-24, decision 0178): its name as a chip in the row below, the
     // heading only for screen readers. Removing the chip = every record for sale (/sale/, site.js keeps the query).
-    collection ? h('h1', { className: 'hm-visually-hidden' }, `${collection.name} (${products.length})`) : null,
+    collection ? h('h1', { className: 'hm-visually-hidden' }, `${collection.heading || collection.name} (${products.length})`) : null,
     // Figma `active filter` (0041): in place of the breadcrumbs, the filter reached from a link (artist, label, genre,
     // tag) as a removable EntityChip, medium on desktop, large on mobile (plp.css shows one). Hidden until site.js fills it.
     h(Z.ActiveFilter, { hidden: !collection, 'data-plp-active': '' },
       collection ? [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
         h(Z.EntityChip, { key: size, label: collection.name, size: size === 'large' ? 'large' : undefined,
           className: `plp-chip ${cls}`, 'data-plp-fixed': '', removeHref: url('/sale/'),
-          removeLabel: `Remove collection ${collection.name}, show all records` })) : null),
+          removeLabel: `Remove ${collection.kind || 'collection'} ${collection.name}, show all records` })) : null),
     h('template', { 'data-plp-chip': '' },
       h(Z.EntityChip, { label: '', className: 'plp-chip plp-chip--desktop' }),
       h(Z.EntityChip, { label: '', size: 'large', className: 'plp-chip plp-chip--mobile' })),
@@ -288,4 +290,4 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
   );
 }
 
-module.exports = { Plp, title: (section) => SECTION_LABEL[section], facetsOf, searchTextOf, searchWords, isSold, isBargain, soldLast };
+module.exports = { Plp, title: (section) => SECTION_LABEL[section], FACETS, HIDDEN_FACETS, facetsOf, searchTextOf, searchWords, isSold, isBargain, soldLast };
