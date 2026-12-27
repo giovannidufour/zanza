@@ -19,7 +19,7 @@ One module, `apps/storefront/pages/seo.js`, used by `build.js` through `page({ p
 - **Filtered and paginated lists** (`?genre=`, `?page=`, sort) carry the canonical of the clean PLP; every card link is already in the HTML of page 1, so crawlers find all records.
 - **Sitemap** with the product photos as `image:image` (covers and labels in image search) and `lastmod` from `published_at`.
 - **404.html**, legal layout: title, one line, Browse all records.
-- **/grading/** written (content/legal/grading.md, admin → Content → Grading): how Gio grades, side by side on the Goldmine scale. A draft in Gio's voice for him to correct.
+- **/grading/** written (content/legal/grading.md, admin → Content → Grading): how Gio grades, side by side, on his own scale (Q8: M … F with − / + steps, not Goldmine or Discogs); the cover on the same scale, original or generic sleeve. A draft in Gio's voice for him to correct.
 - **One stylesheet** (`css/site.css`) in place of eleven render-blocking links: faster first paint.
 - Section titles say what people search ("Reggae and dancehall records for sale"); the visible headings don't change.
 
