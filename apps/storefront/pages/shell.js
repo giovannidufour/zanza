@@ -223,7 +223,7 @@ function SiteHeader({ site, url, section, current }) {
   return h(React.Fragment, null,
     h(Z.Header, {
       className: 'site-header',   // sticky on scroll up: base.css + scripts/site.js
-      logo: h(Z.Logo),   // Figma `logo`, the HIGHMUZIK wordmark (decision 0183)
+      logo: h(Z.Logo, { type: 'raster', src: url('/assets/logo-raster.png') }),   // Figma `logo` type=raster in `header` (decisions 0183, 0309)
       storeName: site.storeName,
       homeHref: url('/'),
       homeCurrent: current === 'home',   // Figma `store name` state=active on the home page (decision 0085)

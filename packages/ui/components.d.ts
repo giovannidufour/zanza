@@ -81,8 +81,13 @@ export interface HeaderProps extends HTMLAttributes<HTMLElement> {
 }
 export declare function Header(props: HeaderProps): JSX.Element;
 
-/** Mirrors the Figma component `logo` (page assets): the HIGHMUZIK wordmark, inline SVG 290 × 87, fill currentColor, aria-hidden (decision 0183). Size it with CSS height; name it on the link or heading around it. */
-export interface LogoProps extends SVGAttributes<SVGSVGElement> {}
+/** Mirrors the Figma component `logo` (page assets): the HIGHMUZIK wordmark, aria-hidden (decision 0183). type=vector: inline SVG 290 × 87, fill currentColor. type=raster (decision 0309): Gio's PNG (355 × 107) as a mask over currentColor, a <span>. Size it with CSS height; name it on the link or heading around it. */
+export interface LogoProps extends SVGAttributes<SVGSVGElement> {
+  /** Figma `type`. @default "vector" */
+  type?: 'vector' | 'raster';
+  /** type=raster: URL of the PNG (black on transparent). */
+  src?: string;
+}
 export declare function Logo(props: LogoProps): JSX.Element;
 
 /** Mirrors the Figma component `tab group`: a horizontal tablist, gap 8. Owns the selection. */

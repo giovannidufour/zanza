@@ -325,6 +325,12 @@ a.hm-header__home:focus-visible { outline: auto; }   /* browser ring: no focus t
 .hm-header[data-device="mobile"] .hm-header__logo { height: 48px; }
 .hm-header__logo > svg,
 .hm-header__logo > img { display: block; height: 100%; width: auto; max-width: 100%; }
+.hm-header__logo > .hm-logo[data-type="raster"] { height: 100%; max-width: 100%; }
+/* Logo type=raster (decision 0309): the PNG as a mask over currentColor, box at the image ratio (355 × 107) */
+.hm-logo[data-type="raster"] {
+  display: block; aspect-ratio: 355 / 107; background-color: currentColor;
+  -webkit-mask: var(--hm-logo-src) no-repeat left top / contain; mask: var(--hm-logo-src) no-repeat left top / contain;
+}
 
 /* store name: 1px border divider/strong, padding 8, label/medium */
 .hm-header__name {
@@ -1710,7 +1716,7 @@ button.hm-capture-slot { cursor: pointer; }
 }
 
 /* collection card + home collections (decision 0174, Figma `collection card` / `home collections`): a box with the
-   label centered, min height 96, 1px border divider/strong inside; hover / pressed = dashed border (0005, 0307).
+   label centered, min height 96, 1px border divider/strong inside; hover / pressed = dashed border (0005, 0307), hover also surface/hover (0310).
    The row (decision 0176): the cards share the full width, as many per row as fit at their minimum width (2 cards =
    halves, 3 = thirds…); a card that wraps keeps the column width, so the rows stay aligned. Minimum width: desktop
    200 (about 2:1 against the 96 height, a banner), mobile 144 (always 2 per row from a 320 screen, 3 from 448). */
@@ -1719,7 +1725,8 @@ button.hm-capture-slot { cursor: pointer; }
   padding: var(--medium-small); border: 1px solid transparent;
   color: var(--text-strong); text-align: center; text-decoration: none; overflow-wrap: break-word; hyphens: auto;   /* a long word breaks with a hyphen, never mid-word without one */
   /* the border carries the state as on Button secondary and Tab (decision 0005, Gio 2026-12-27, decision 0307):
-     solid (default), dashed [4,4] (hover), [2,2] (pressed), no background tint; four 1px gradients, so it animates */
+     solid (default), dashed [4,4] (hover), [2,2] (pressed); four 1px gradients, so it animates. Hover also tints the
+     background surface/hover (Gio, decision 0310: an exception to 0005's "no tint") */
   --hm-dash-on: 4px;
   --hm-dash-off: 0px;
   background-origin: border-box;
@@ -1732,10 +1739,10 @@ button.hm-capture-slot { cursor: pointer; }
     repeating-linear-gradient(180deg, var(--border-divider-strong) 0 var(--hm-dash-on), transparent var(--hm-dash-on) calc(var(--hm-dash-on) + var(--hm-dash-off)));
   background-size: 100% 1px, 100% 1px, 1px 100%, 1px 100%;
   background-position: 0 0, 0 100%, 0 0, 100% 0;
-  transition: --hm-dash-on 150ms ease-out, --hm-dash-off 150ms ease-out;   /* TODO motion: placeholder, as Button / Tab */
+  transition: --hm-dash-on 150ms ease-out, --hm-dash-off 150ms ease-out, background-color 150ms ease-out;   /* TODO motion: placeholder, as Button / Tab */
 }
-.hm-collection-card[data-state="hover"] { --hm-dash-on: 4px; --hm-dash-off: 4px; }   /* Figma: [4,4] */
-@media (hover: hover) { .hm-collection-card:hover { --hm-dash-on: 4px; --hm-dash-off: 4px; } }
+.hm-collection-card[data-state="hover"] { --hm-dash-on: 4px; --hm-dash-off: 4px; background-color: var(--surface-hover); }   /* Figma: [4,4] + surface/hover (0310) */
+@media (hover: hover) { .hm-collection-card:hover { --hm-dash-on: 4px; --hm-dash-off: 4px; background-color: var(--surface-hover); } }
 .hm-collection-card:active, .hm-collection-card[data-state="pressed"] { --hm-dash-on: 2px; --hm-dash-off: 2px; }   /* Figma: [2,2] */
 @media (prefers-reduced-motion: reduce) { .hm-collection-card { transition: none; } }
 .hm-collection-card:focus-visible { outline: auto; }   /* browser ring: no focus token yet (open.md) */
