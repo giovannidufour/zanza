@@ -741,6 +741,9 @@ export interface EntityFieldProps {
   options?: EntityOption[];
   /** Called with the new list; `info.alias` is set when an alias was picked (the chip is the official name). */
   onChange?: (value: EntityValue[], info: { added?: EntityValue; removed?: EntityValue; alias?: string | null }) => void;
+  /** true = a short closed list: focus opens every option not chosen yet (in the order of `options`), typing narrows it,
+   *  no cap of 8; the menu scrolls (decision 0303). Default false: the menu opens while typing. */
+  showAll?: boolean;
   /** false = one chip; the text box is hidden while it is set (Label). */
   multiple?: boolean;
   /** false hides "Create “…”". */

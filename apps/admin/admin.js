@@ -3399,7 +3399,7 @@
           : 'No link picked: the home shows every genre with a record for sale, A–Z.'),
         list,
         h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
-        h(Z.EntityField, { id: 'home-links', label: 'Add a genre or a tag', placeholder: 'Type a genre or a tag', options: left, allowCreate: false, value: [],
+        h(Z.EntityField, { id: 'home-links', label: 'Add a genre or a tag', placeholder: 'Type a genre or a tag', options: left, allowCreate: false, showAll: true, value: [],
           onChange: function (chips) { var add = chips.filter(function (c) { return c.id; }); if (add.length) save(rows.concat(add.map(function (c) { return { id: c.id, name: c.name }; })), 'Added.'); } })),
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''));
   }
