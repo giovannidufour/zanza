@@ -8,4 +8,4 @@
 
 **Where.** `apps/admin/admin.js` (`TestRecordsInShop`), `apps/storefront/data/products.js` (`listing.test`, `testRecordsHidden`), `apps/storefront/build.js`.
 
-**Figma.** Not drawn (temporary): design/open.md.
+**Figma.** BACKEND → Settings → "Settings - desktop · records per page" (2536:4664): instance `test records setting` (2851:395) of `setting` with its switch swapped to `toggle` state=on, after Records per page.
