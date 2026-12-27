@@ -2271,7 +2271,7 @@
        the bottom-left corner). responsive (default) = desktop above the breakpoint, mobile below (one markup).
      GalleryCounter: `gallery counter` — "1/3", tag anatomy (padding 4/8), body/extra-small text/strong on surface/accent.
      ViewToggle: `view toggle` (view grid | list): a secondary Button that switches a shelf between tiles and cards.
-       view=grid reads "List view" (icon view-list); view=list reads "Grid view" (icon view-grid).
+       view=grid reads "List view" (icon view-list); view=list reads "Grid view" (icon view-grid). Mobile: icon only (0325).
      CollectionCard: `collection card` (state default | hover, decision 0174): a link box, label centered (label/large,
        text/strong), 1px border divider/strong inside, padding medium-small, min height 96; hover = surface/hover on the
        whole card (as the product card, 0088). Focus: the browser ring (no focus token yet, open.md).
@@ -2368,11 +2368,14 @@
   }
   function ViewToggle(props) {
     var view = props.view || 'grid';
-    return h(Button, Object.assign({ hierarchy: 'secondary' }, omit(props, ['view', 'className']), {
+    var label = view === 'grid' ? 'List view' : 'Grid view';
+    // mobile = icon only (Gio 2026-12-27, decision 0325): components.css hides the label below the breakpoint, so the
+    // accessible name is on the button itself (the same words as the visible label on desktop)
+    return h(Button, Object.assign({ hierarchy: 'secondary', 'aria-label': label }, omit(props, ['view', 'className']), {
       className: cx('hm-view-toggle', props.className),
       'data-view': view,
       leadingIcon: icon(view === 'grid' ? 'icon-view-list' : 'icon-view-grid')   // the icon of the view it switches to (2026-12-27)
-    }), view === 'grid' ? 'List view' : 'Grid view');
+    }), label);
   }
 
   return { Button: Button, Pagination: Pagination, Tabs: Tabs, Tab: Tab, Header: Header, Logo: Logo, Breadcrumbs: Breadcrumbs, ActiveFilter: ActiveFilter, Tag: Tag, TagGroup: TagGroup,

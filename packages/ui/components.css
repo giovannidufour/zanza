@@ -1964,6 +1964,9 @@ button.hm-capture-slot { cursor: pointer; }
   color: var(--text-strong);
 }
 .hm-pagination__item[data-device="mobile"] { display: none; }
+/* ViewToggle on mobile (decision 0325): icon only, the label hides and the button is square (padding on every side,
+   as Figma's icon-only button); its accessible name is the aria-label ViewToggle sets */
+@media (--mobile) { .hm-view-toggle .hm-button__label { display: none; } }
 @media (--mobile) {
   .hm-pagination__item[data-kind="previous"] .hm-button,
   .hm-pagination__item[data-kind="next"] .hm-button { min-width: 38px; padding-inline: 0; }   /* Figma: 38 × 38 */

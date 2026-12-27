@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0325](0325-view-toggle-icon-only-mobile.md) | ViewToggle: icon only on mobile (PLPs, home shelves), aria-label keeps the name | 2026-12-27 |
 | [0324](0324-home-newsletter-position-setting.md) | Home mobile: newsletter after N records (admin → Settings), edge to edge | 2026-12-27 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |
 | [0322](0322-home-view-all-primary.md) | Home: "View all for sale" is a primary button (PDP's stays secondary) | 2026-12-27 |

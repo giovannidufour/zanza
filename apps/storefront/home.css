@@ -84,8 +84,8 @@ body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-
   .home-side { padding-top: 0; padding-bottom: var(--medium-small); }
   .home-main { padding-top: 0; }
   .home-mix { display: none; }
-  /* the toggle on mobile too (decision 0317): Play all · List view · See all don't fit next to the title on a phone,
-     so the actions wrap under it (gap 8, the head's gap) */
+  /* the toggle on mobile too (decision 0317). Since 0325 it is icon only on mobile and Play all · toggle · See all fit
+     next to the title again; the row still wraps (actions under the title, gap 8) if a title is too long */
   .home-shelf .hm-section-head__row { flex-wrap: wrap; }
   .home-newsletter--mobile { display: block; }
   .home-shelf__insert { display: block; grid-column: 1 / -1; }
