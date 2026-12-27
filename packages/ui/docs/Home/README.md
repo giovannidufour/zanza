@@ -50,7 +50,7 @@ The blocks of the home page, Home v2 (decision 0120, replaces 0085). Figma: page
 | `title` | `ReactNode` |  | The SectionHead title. @default "Get new records first" |
 | `headingLevel` | `2 \| 3 \| 4` | `2` |  |
 | `device` | `'desktop' \| 'mobile' \| 'responsive'` | `responsive` | Figma `device`: the box width is set by the page (desktop: 2 of 3 tile columns; mobile: fill). |
-| `compact` | `boolean` |  | Figma `home newsletter compact` (decision 0306): solid border on surface/base, title "Newsletter"; pair with a FooterNewsletter `layout="stacked"`. |
+| `compact` | `boolean` |  | Figma `home newsletter compact` (decisions 0306, 0308): a box on surface/support-1, no border, title "Newsletter"; pair with a FooterNewsletter `layout="stacked"`. |
 | `children` | `ReactNode` |  | The form: a FooterNewsletter with `hideLabel`. |
 
 ### ProductTile
