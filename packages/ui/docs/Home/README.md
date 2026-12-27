@@ -86,7 +86,7 @@ The blocks of the home page, Home v2 (decision 0120, replaces 0085). Figma: page
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `label` * | `ReactNode` |  | The collection name (label/large, uppercase by the type style). |
-| `state` | `'default' \| 'hover'` |  | Figma `state`, for docs only; the page uses :hover. |
+| `state` | `'default' \| 'hover' \| 'pressed'` |  | Figma `state`, for docs only; the page uses :hover / :active (dashed border [4,4] / [2,2], decision 0307). |
 
 ### HomeCollections
 
