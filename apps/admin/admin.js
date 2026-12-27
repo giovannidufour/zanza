@@ -4775,7 +4775,14 @@
     // A bound shelf changes kind (decision 0300): its genre becomes a tag, or its tag a genre, on every record that has
     // it (not only the ones on the shelf); the old one is deleted, collections that used it follow. Container, or a
     // shelf with no tie or several: only the shelf changes.
-    var mv = useState(false), moving = mv[0], setMoving = mv[1];
+    var mv = useState(false), moving = mv[0], setMoving = mv[1], kindFailed = useRef({});
+    // a shelf whose kind and tie disagree (a tag shelf still tied to a genre: its kind was changed before 0300): the
+    // kind wins, the attribute is moved when the page opens. One at a time; one that failed is not tried again.
+    useEffect(function () {
+      if (!attrs || !data || moving) return;
+      var off = data.store.list.filter(function (x) { var k = SH.kindOf(x), b = boundTo(x); return k !== 'container' && b && b.kind !== k && !kindFailed.current[x.id]; })[0];
+      if (off) changeKind(off, SH.kindOf(off));
+    }, [attrs, data && data.store, moving]);
     async function changeKind(sh, kind) {
       var b = boundTo(sh);
       if (!b || !attrs || kind === 'container' || b.kind === kind) { saveStore(SH.setKind(dataRef.current.store, sh.id, kind)); return; }
@@ -4820,7 +4827,7 @@
         var fresh = await Promise.all([sb.from('genres').select('id,name,parent_id').order('name'), sb.from('tags').select('id,name').order('name')]);
         if (!fresh[0].error && !fresh[1].error) setAttrs({ genres: fresh[0].data || [], tags: fresh[1].data || [] });
         toast('“' + was.name + '” is now a ' + kind + ' on ' + plural(rel.length, 'record') + '. The shop updates in about 2 minutes.');
-      } catch (e) { setError('Not fully changed: ' + e.message + ' Pick the kind again to finish.'); }
+      } catch (e) { kindFailed.current[sh.id] = true; setError('Not fully changed: ' + e.message + ' Open Which shelf again to finish.'); }
       setMoving(false);
     }
     // ── the main view (decision 0295): one view writes the shop's genres, genre families and the records' genres and
@@ -5287,8 +5294,12 @@
             value: SH.linksOf(sh).map(function (l) { return linkOptions.filter(function (o) { return o.id === l.kind + ':' + l.id; })[0]; }).filter(Boolean)
               .map(function (o) { return { id: o.id, name: o.name }; }),
             onChange: function (chips) {
-              saveStore(SH.setLinks(dataRef.current.store, sh.id, chips.filter(function (c) { return c.id; })
-                .map(function (c) { var i = c.id.indexOf(':'); return { kind: c.id.slice(0, i), id: c.id.slice(i + 1) }; })));
+              var picked = chips.filter(function (c) { return c.id; })
+                .map(function (c) { var i = c.id.indexOf(':'); return { kind: c.id.slice(0, i), id: c.id.slice(i + 1) }; });
+              var linked = SH.setLinks(dataRef.current.store, sh.id, picked);
+              // tied by hand to one genre or tag: the shelf takes its kind (the tie wins here, decision 0301)
+              if (picked.length === 1 && SH.kindOf(sh) !== 'container' && picked[0].kind !== SH.kindOf(sh)) linked = SH.setKind(linked, sh.id, picked[0].kind);
+              saveStore(linked);
             },
             supportText: 'What the main view, or “Apply to listings”, puts on the records of this ' + word + '. Empty = the genre or tag with its own name.' }) : null,
           onBoard ? h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
