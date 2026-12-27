@@ -4,7 +4,7 @@
   "outputDir": "highmuzik",
   "basePath": "/highmuzik",
   "mediaBaseUrl": "https://media.highmuzik.com",
-  "liveHostsNote": "Hosts that show the live favicon (white ground, decision 0127). Every other host (staging.highmuzik.com, *.pages.dev, gio-d.xyz, local) shows the staging one (acid-green).",
+  "liveHostsNote": "Hosts that show the live favicon (decision 0127). Every other host (staging.highmuzik.com, *.pages.dev, gio-d.xyz, local) shows the staging one. Both are the illustration on grey today (decision 0329).",
   "liveHosts": ["highmuzik.com", "www.highmuzik.com"],
   "owner": {
     "note": "Who runs the shop (Figma page Trade / About). PLACEHOLDERS until Gio fills them: name, bio, Instagram and Mixes links. Discogs (highmuzik) and Instagram (giouann) are real (Gio, 2026-11-12/13); Facebook is real too (Gio, 2026-11-13), used only for the verification button, not listed on About (the profile URL carries his full name); stats show only the join year until the ratings are checked. No legal name or address here (that is the Impressum).",
