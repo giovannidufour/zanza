@@ -329,7 +329,9 @@ struct ExportPanel: View {
 struct CombinedVideoBox: View {
     @EnvironmentObject var model: AppModel
     @ObservedObject var drafts: DraftSession
-    @State private var first = "", then = "", format = VideoFormat.square
+    @State private var first = ""
+    @State private var then = ""
+    @State private var format = VideoFormat.square
     var body: some View {
         let all = model.combinedCandidates(), d = model.combinedDefaults()
         let a = all.contains { $0.name == first } ? first : d.first ?? ""
