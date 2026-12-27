@@ -18,6 +18,7 @@ A field whose value is one or more entities (artists, labels, tags): each chosen
 | `value` * | `EntityValue[]` |  | The chosen entities (controlled). |
 | `options` | `EntityOption[]` |  | Suggestions. Matches: names that start with the text, then that contain it, then aliases; first 8. |
 | `onChange` | `(value: EntityValue[], info: { added?: EntityValue; removed?: EntityValue; alias?: string \| null }) => void` |  | Called with the new list; `info.alias` is set when an alias was picked (the chip is the official name). |
+| `showAll` | `boolean` |  |  |
 | `multiple` | `boolean` |  | false = one chip; the text box is hidden while it is set (Label). |
 | `allowCreate` | `boolean` |  | false hides "Create “…”". |
 | `createLabel` | `string` |  | Verb of the create row. |

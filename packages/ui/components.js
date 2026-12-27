@@ -1962,14 +1962,24 @@
     var inputRef = React.useRef(null);
     var taken = {};
     value.forEach(function (v) { if (v.id) taken[v.id] = true; });
-    var matches = entityMatches(props.options, text, taken);
+    // showAll (decision 0303): a short closed list. Focus opens every option not chosen yet, typing narrows it, no cap of 8.
+    var showAll = props.showAll === true;
     var trimmed = text.trim();
+    var matches = showAll && !trimmed
+      ? (props.options || []).filter(function (e) { return !taken[e.id]; }).map(function (e) { return { entity: e, alias: null }; })
+      : entityMatches(props.options, text, taken, showAll ? (props.options || []).length : undefined);
     var exact = trimmed && (props.options || []).some(function (e) { return e.name.toLowerCase() === trimmed.toLowerCase(); }) ||
                 value.some(function (v) { return v.name.toLowerCase() === trimmed.toLowerCase(); });
     var items = matches.map(function (m) { return { kind: m.alias ? 'alias' : 'entity', entity: m.entity, alias: m.alias }; });
     if (trimmed && !exact && props.allowCreate !== false) items.push({ kind: 'create', name: trimmed });
     var showMenu = open && items.length > 0;
     var cur = Math.min(active, items.length - 1);
+    var menuRef = React.useRef(null);
+    // the list scrolls when it is long: keep the active option in view while the arrows move it
+    React.useEffect(function () {
+      var el = showMenu && menuRef.current && menuRef.current.children[cur];
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' });
+    }, [showMenu, cur]);
     var hasError = props.error !== undefined && props.error !== null && props.error !== false && props.error !== '';
     var support = hasError ? props.error : props.supportText;
     var full = !multiple && value.length > 0;
@@ -2023,9 +2033,9 @@
           'aria-invalid': hasError ? 'true' : undefined, 'aria-describedby': support ? supportId : undefined,
           autoComplete: 'off', placeholder: props.placeholder, value: text, disabled: props.disabled,
           onChange: function (e) { setText(e.target.value); setOpen(true); setActive(0); },
-          onFocus: function () { if (text) setOpen(true); }, onBlur: onBlur, onKeyDown: onKeyDown
+          onFocus: function () { if (text || showAll) setOpen(true); }, onClick: function () { if (showAll) setOpen(true); }, onBlur: onBlur, onKeyDown: onKeyDown
         }),
-        h('ul', { id: listId, role: 'listbox', className: 'hm-entity-field__menu', hidden: !showMenu, 'aria-label': props.label },
+        h('ul', { ref: menuRef, id: listId, role: 'listbox', className: 'hm-entity-field__menu', hidden: !showMenu, 'aria-label': props.label },
           showMenu ? items.map(function (it, i) {
             return h('li', {
               key: it.kind + (it.entity ? it.entity.id + (it.alias || '') : it.name), id: optionId(i), role: 'option',
