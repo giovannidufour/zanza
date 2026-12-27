@@ -3,14 +3,14 @@
    - intro: the welcome line (admin → Content → Home) + "Subscribe to newsletter" → the newsletter box below
    - collections (decision 0174): the cards of admin → Collections set to "Show on the home", in Gio's order, full
      width under the intro; none → no row
-   - side (desktop, 3 of 12 columns): the genres one per line + All (→ /sale/). Gio picks them in admin → Collections →
-     Genres and tags on the home (decision 0266): genres and tags, in his order; none picked = automatic (every genre)
-   - main (9 columns): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
+   - no side column (decision 0304, Gio 2026-12-27: "alla fine i miei entry points sono i collections"): the genre and tag
+     links of 0266 / 0302 are off the home; genresOf and Gio's saved list (`home.links`) stay, to bring them back
+   - main (all 12 columns, 4 tiles per row on desktop, decision 0304): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
      in the same order (decision 0167).
    - under the last shelf: "View all for sale", full width → /sale/ (decision 0167)
    - each shelf head: Play all, the view toggle (grid | list, desktop only; decision 0126), See all
-   - mobile: one column; genres in rows, no view toggle, one full-width tile per row with its photos in a swipe gallery.
+   - mobile: one column; no view toggle, one full-width tile per row with its photos in a swipe gallery.
    Each shelf renders both views: tiles (grid) and the PDP product cards (list); home.css shows the one in
    .home-content[data-view], scripts/site.js flips it and remembers the choice. "Play all" queues only visible samples. */
 'use strict';
@@ -20,10 +20,10 @@ const h = React.createElement;
 const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, IMAGE_MAX, productNameLinked, releaseInfoLinked,
   productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText } = require('./shell.js');
 
-const SHELF_COUNT = 12;   // New in: 4 rows of 3 tiles on desktop (Gio 2026-12-16, decision 0232)
-const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 4 rows of 3 (decision 0167)
+const SHELF_COUNT = 12;   // New in: 3 rows of 4 tiles on desktop (decisions 0232, 0304)
+const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 3 rows of 4 (decisions 0167, 0304)
 
-// the links of the side column, each to the sale PLP filtered by it (genre → ?genre=, tag → ?tag=), only those with a
+// the links of the side column (off the home since decision 0304, kept to bring them back), each to the sale PLP filtered by it (genre → ?genre=, tag → ?tag=), only those with a
 // record for sale (no link to an empty list).
 // · picked (decision 0266): Gio's list of admin → Collections, [{ kind: 'genre' | 'tag', name }], in his order
 // · none picked: automatic, every genre of the records for sale, A–Z (as before 0266)
@@ -98,7 +98,6 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   const onSale = sale.filter((p) => ['available', 'reserved'].includes(p.listing.status));
   const newIn = onSale.slice(0, SHELF_COUNT);
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
-  const genres = genresOf(sale.filter((p) => p.listing.status === 'available'), url, homeLinks);
   const nl = site.newsletter || {};
   const intro = textOf(site, 'short.home', 'intro');
 
@@ -113,9 +112,7 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
       h('div', { className: 'home-intro' },
         h(Z.HomeIntro, null, intro, nl.action ? h(React.Fragment, null, ' ', h('a', { href: '#newsletter' }, 'Subscribe to newsletter')) : null)),
       collections.length ? h(Z.HomeCollections, { className: 'home-collections', collections }) : null,
-      h('div', { className: 'home-side' },
-        genres.length ? h(Z.GenreLinks, { genres, allHref: url('/sale/'), className: 'home-genres' }) : null),
-      h('div', { className: 'home-main', id: 'home-main' },
+      h('div', { className: 'home-main home-main--full', id: 'home-main' },
         newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length }) : null,
         newsletter,
         recent.length ? h(Shelf, { id: 'home-recent', title: 'Recent', items: recent, url, viewAll: true }) : null,
