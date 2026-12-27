@@ -34,9 +34,13 @@
 /* "View all for sale" under the last shelf, full width (decision 0167; gap 8 = the shelf gap, as on the PDP) */
 .home-shelf__action > * { width: 100%; }
 
-/* the mix (TRY, decision 0305): SoundCloud's classic player as wide as the column, 166 high (SoundCloud's size); sticks under the header while the
-   shelves scroll. Mobile: not shown. */
-.home-mix { position: sticky; top: var(--small); align-self: start; }
+/* the mix (TRY, decision 0305): SoundCloud's classic player as wide as the column, 166 high (SoundCloud's size).
+   Mobile: not shown. */
+/* decision 0310: the column runs the height of the shelves; the illustration and the mix scroll with the page, the
+   compact newsletter sits at the column's end and sticks to the bottom left of the window (above the open player) */
+.home-mix { align-self: stretch; }
+.home-mix .home-side-newsletter { margin-top: auto; position: sticky; bottom: var(--small); }
+body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--small) + var(--site-player-height, 0px)); }
 /* decorative illustration (Figma `zanza logo` in the side: fills the column, square; 0306) */
 .home-mix__illustration { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; image-rendering: pixelated; }   /* black on transparent: the white of the Figma image is cut out, as multiply does there */
 /* desktop: the newsletter is the compact box in the side; the dashed one between the shelves stays for mobile */
