@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0302](0302-home-links-list-and-size.md) | Home genre links: picked in admin as a sortable list that saves at once; 44 high in the shop | 2026-12-27 |
 | [0301](0301-shelf-kind-and-tie-agree.md) | Which shelf: a shelf tied to the other kind is repaired on open (kind wins); a tie edited by hand sets the kind | 2026-12-27 |
 | [0300](0300-shelf-kind-moves-attribute.md) | Which shelf: a bound shelf changed Genre ↔ Tag turns its genre into a tag (or back) on every record; collections follow | 2026-12-27 |
 | [0299](0299-hidden-genres-hide-shelves.md) | Shelves pages (temporary): a shelf bound to a hidden genre / tag is not shown, its sub-shelves move up | 2026-12-27 |

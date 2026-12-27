@@ -1700,6 +1700,9 @@ button.hm-capture-slot { cursor: pointer; }
    desktop, row on mobile (Gio 2026-11-18). Tags hug their label in both layouts. */
 .hm-genre-links { display: flex; flex-direction: column; align-items: flex-start; gap: var(--small); }
 .hm-genre-links__list { display: flex; flex-wrap: wrap; gap: var(--small); margin: 0; padding: 0; list-style: none; }
+/* the links are as big as the open-shelf chip (`entity chip` size=large) without its ×: 44 high, medium-small at the
+   sides, on desktop and mobile (Gio 2026-12-27, decision 0302; same size as the shelves row of 0279) */
+.hm-genre-links .hm-tag { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--medium-small); box-sizing: border-box; }
 .hm-genre-links[data-layout="column"] .hm-genre-links__list,
 .hm-genre-links[data-layout="responsive"] .hm-genre-links__list { flex-direction: column; align-items: flex-start; }
 @media (--mobile) {
