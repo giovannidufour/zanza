@@ -4570,6 +4570,7 @@
      is then { shelf, sub }. Moving a record to another shelf takes it out of its sub-shelf.
      The logic is packages/taxonomy/shelves.js. */
   var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves', VIEWS_ROW = 'shelf_views', TREE_KEY = 'highmuzik-shelves-layout';
+  var SYNC_WAIT_MS = 4000;   // the main view writes to the shop this long after the last change (decision 0295)
   var PREVIEW_KEY = 'preview.shelves', PREVIEW_WAIT_MS = 60000;   // the view shown in the shop at /shelves/ (TEMPORARY, decision 0269)
   function PlayShelves(props) {
     var parent = props.parent || null;   // a shelf id: its page, where its records go into sub-shelves (decision 0258)
@@ -4607,10 +4608,33 @@
     // the shop's genres and tags, for the links of a shelf (decision 0282); a failed read only hides the field
     var at0 = useState(null), attrs = at0[0], setAttrs = at0[1];
     useEffect(function () {
-      Promise.all([sb.from('genres').select('id,name').order('name'), sb.from('tags').select('id,name').order('name')]).then(function (res) {
+      Promise.all([sb.from('genres').select('id,name,parent_id').order('name'), sb.from('tags').select('id,name').order('name')]).then(function (res) {
         if (!res[0].error && !res[1].error) setAttrs({ genres: res[0].data || [], tags: res[1].data || [] });
       });
     }, []);
+    // Bound names (decision 0294): a shelf tied to exactly one shop genre or tag carries its name. The genre is the
+    // source: when it was renamed in Attributes, the shelf follows the next time this page opens.
+    function boundTo(sh) { var l = SH.linksOf(sh); return l.length === 1 ? l[0] : null; }
+    var loaded = !!data;
+    useEffect(function () {
+      if (!attrs || !dataRef.current) return;
+      var names = { genre: {}, tag: {} }, next = dataRef.current.store, changed = false;
+      attrs.genres.forEach(function (g) { names.genre[g.id] = g.name; });
+      attrs.tags.forEach(function (t) { names.tag[t.id] = t.name; });
+      // a genre or tag shelf with no tie yet and exactly the name of a shop genre / tag gets tied to it
+      var idByName = { genre: {}, tag: {} };
+      attrs.genres.forEach(function (g) { idByName.genre[g.name.toLowerCase()] = g.id; });
+      attrs.tags.forEach(function (t) { idByName.tag[t.name.toLowerCase()] = t.id; });
+      next.list.forEach(function (sh) {
+        var kind = SH.kindOf(sh), id = kind !== 'container' && !SH.linksOf(sh).length && idByName[kind][sh.name.toLowerCase()];
+        if (id) { next = SH.setLinks(next, sh.id, [{ kind: kind, id: id }]); changed = true; }
+      });
+      next.list.forEach(function (sh) {
+        var b = boundTo(sh), n = b && names[b.kind][b.id];
+        if (n && n !== sh.name) { next = SH.rename(next, sh.id, n); changed = true; }
+      });
+      if (changed) saveStore(next);
+    }, [attrs, loaded, data && data.view]);
     // Apply to listings (decision 0284): the shop genres and tags linked on the shelves of this view go on the records
     // placed on them. Genres are replaced, tags only added; a record with no linked shelf on its line is left alone.
     var ap = useState(null), apply = ap[0], setApply = ap[1];   // null | { busy } | { changes, genres: n, tags: n }
@@ -4625,7 +4649,7 @@
       }
       return page(0);
     }
-    function askApply() {
+    function planApply() {
       var d = dataRef.current, known = { genre: {}, tag: {} }, byName = { genre: {}, tag: {} };
       attrs.genres.forEach(function (g) { known.genre[g.id] = true; byName.genre[g.name.toLowerCase()] = g.id; });
       attrs.tags.forEach(function (t) { known.tag[t.id] = true; byName.tag[t.name.toLowerCase()] = t.id; });
@@ -4639,20 +4663,48 @@
         ids[r] = true;
       });
       var create = named.missing.filter(function (m) { return used[m.id]; });   // only the ones a record needs
-      setApply({ busy: true });
-      Promise.all([linkRows('release_genres', 'genre_id', ids), linkRows('release_tags', 'tag_id', ids)]).then(function (res) {
+      // bound parents (decision 0294): the genre families follow the tree; only the genres whose parent differs
+      var fam = SH.genreParents(named.store), nowParent = {}, parents = [];
+      attrs.genres.forEach(function (g2) { nowParent[g2.id] = g2.parent_id || null; });
+      Object.keys(fam).forEach(function (id) {
+        var ok = function (x) { return x === null || known.genre[x]; };
+        if (!known.genre[id] || !ok(fam[id])) return;
+        if (id.indexOf('new:') === 0 && !used[id]) return;
+        if (fam[id] && fam[id].indexOf('new:') === 0 && !used[fam[id]]) return;
+        if ((nowParent[id] || null) !== fam[id]) parents.push({ id: id, parent: fam[id] });
+      });
+      return Promise.all([linkRows('release_genres', 'genre_id', ids), linkRows('release_tags', 'tag_id', ids)]).then(function (res) {
         var idsOf = function (rows, col) { var o = {}; Object.keys(rows).forEach(function (r) { o[r] = rows[r].map(function (x) { return x[col]; }); }); return o; };
         var changes = SH.linkChanges(plan, idsOf(res[0], 'genre_id'), idsOf(res[1], 'tag_id'));
         var g = Object.keys(changes.genres).length, t = Object.keys(changes.tags).length;
-        if (!g && !t) { setApply(null); toast(Object.keys(plan).length ? 'Nothing to change: the records already have these genres and tags.' : 'Nothing to apply: no genre or tag shelf has records yet.'); return; }
         var last = {};
         Object.keys(res[1]).forEach(function (r) { last[r] = res[1][r].reduce(function (m, x) { return Math.max(m, x.position || 0); }, 0); });
-        setApply({ changes: changes, genres: g, tags: t, lastTag: last, linked: Object.keys(plan).length, create: create });
+        return { changes: changes, genres: g, tags: t, lastTag: last, linked: Object.keys(plan).length, create: create, named: named, parents: parents, view: d.view, none: !g && !t && !parents.length };
+      });
+    }
+    function askApply() {
+      setApply({ busy: true });
+      planApply().then(function (a) {
+        if (a.none) { setApply(null); toast(a.linked ? 'Nothing to change: the records already have these genres and tags.' : 'Nothing to apply: no genre or tag shelf has records yet.'); return; }
+        setApply(a);
       }).catch(function (e) { setApply(null); toast('Could not read the records: ' + e.message); });
     }
-    async function doApply() {
+    function doApply() {
+      var a = apply;
+      setApply(Object.assign({}, a, { busy: true }));
+      if (a.main) return makeMain(a);
+      runApply(a).then(function (err) {
+        setApply(null);
+        if (err) toast('Stopped: ' + err.message + ' Press Apply to listings again to finish.'); else toast(applied(a) + '. The shop updates in about 2 minutes.');
+      });
+    }
+    function applied(a) {
+      return [a.genres ? 'Genres replaced on ' + plural(a.genres, 'record') : null, a.tags ? 'tags added to ' + plural(a.tags, 'record') : null]
+        .concat(a.parents.length ? ['genre families updated'] : []).filter(Boolean).join(', ').replace(/^[tg]/, function (c) { return c.toUpperCase(); });
+    }
+    // writes a plan; resolves to the error that stopped it, or null
+    async function runApply(apply) {
       var c = apply.changes, lastTag = apply.lastTag, gIds = Object.keys(c.genres), tIds = Object.keys(c.tags), err = null;
-      setApply(Object.assign({}, apply, { busy: true }));
       // the genres and tags the shop does not have yet: created first, then their stand-in ids are swapped
       var real = {};
       for (var k = 0; k < apply.create.length && !err; k++) {
@@ -4660,6 +4712,13 @@
         if (made.error) err = made.error; else real[apply.create[k].id] = made.data;
       }
       var swap = function (id) { return real[id] || id; };
+      // genre families: first out of their old parent, then into the new one, so a swap of two levels never loops
+      var gName = {};
+      attrs.genres.forEach(function (x) { gName[x.id] = x.name; });
+      apply.create.forEach(function (m) { gName[m.id] = m.name; });
+      var setParent = function (pp, to) { return sb.rpc('admin_save_entity', { p_kind: 'genre', p_id: swap(pp.id), p: { name: gName[pp.id], parent_id: to } }); };
+      for (var a1 = 0; a1 < apply.parents.length && !err; a1++) err = (await setParent(apply.parents[a1], null)).error;
+      for (var a2 = 0; a2 < apply.parents.length && !err; a2++) if (apply.parents[a2].parent) err = (await setParent(apply.parents[a2], swap(apply.parents[a2].parent))).error;
       for (var i = 0; i < gIds.length && !err; i += 100) {
         var part = gIds.slice(i, i + 100), rows = [];
         part.forEach(function (r) { c.genres[r].forEach(function (id, n) { rows.push({ release_id: r, genre_id: swap(id), position: n + 1 }); }); });
@@ -4675,14 +4734,91 @@
       }
       await sb.rpc('mark_site_build');
       var done = apply;
-      setApply(null);
-      if (done.create.length) Promise.all([sb.from('genres').select('id,name').order('name'), sb.from('tags').select('id,name').order('name')]).then(function (res) {
+      // each shelf now remembers the genre / tag it stood for, by id (decision 0294): renaming the genre in Attributes
+      // (or the shelf) no longer breaks the tie. A name that was not created (no record needed it) stays unlinked.
+      if (!err && dataRef.current.view === done.view) {
+        var tied = dataRef.current.store, changedLinks = false;
+        done.named.store.list.forEach(function (ns) {
+          var now = SH.find(tied, ns.id);
+          if (!now || SH.linksOf(now).length) return;
+          var links = SH.linksOf(ns).map(function (l) { return { kind: l.kind, id: swap(l.id) }; }).filter(function (l) { return l.id.indexOf('new:') !== 0; });
+          if (links.length) { tied = SH.setLinks(tied, ns.id, links); changedLinks = true; }
+        });
+        if (changedLinks) saveStore(tied);
+      }
+      if (done.create.length || done.parents.length) Promise.all([sb.from('genres').select('id,name,parent_id').order('name'), sb.from('tags').select('id,name').order('name')]).then(function (res) {
         if (!res[0].error && !res[1].error) setAttrs({ genres: res[0].data || [], tags: res[1].data || [] });
       });
-      if (err) { toast('Stopped: ' + err.message + ' Press Apply to listings again to finish.'); return; }
-      toast([done.genres ? 'Genres replaced on ' + plural(done.genres, 'record') : null, done.tags ? 'tags added to ' + plural(done.tags, 'record') : null]
-        .filter(Boolean).join(', ').replace(/^t/, 'T') + '. The shop updates in about 2 minutes.');
+      return err;
     }
+    // ── the main view (decision 0295): one view writes the shop's genres, genre families and the records' genres and
+    // tags by itself, a few seconds after each change. The other views stay free trials, with the button.
+    var isMain = !!(data && data.views.main && data.views.main === data.view);
+    var syncTimer = useRef(null), syncing = useRef(false), syncAgain = useRef(false);
+    // every genre / tag and their links to the records, as they are now: saved once, before a view becomes the main one
+    function backupLinks() {
+      function all(table, cols) {
+        var out = [];
+        function page(from) {
+          return sb.from(table).select(cols).order('release_id').order('position').range(from, from + 999).then(function (res) {
+            if (res.error) throw new Error(res.error.message);
+            out = out.concat(res.data);
+            return res.data.length === 1000 ? page(from + 1000) : out;
+          });
+        }
+        return page(0);
+      }
+      return Promise.all([sb.from('genres').select('id,name,slug,parent_id'), sb.from('tags').select('id,name,slug'), all('release_genres', 'release_id,genre_id,position'), all('release_tags', 'release_id,tag_id,position')]).then(function (res) {
+        if (res[0].error || res[1].error) throw new Error((res[0].error || res[1].error).message);
+        var at = stamp();
+        return sb.from('play_answers').upsert({ game: QUIZ_DEF, subject: 'backup:genres-' + at, answer: { saved_at: at, genres: res[0].data, tags: res[1].data, release_genres: res[2], release_tags: res[3] }, updated_at: at });
+      }).then(function (res) { if (res.error) throw new Error(res.error.message); });
+    }
+    function askMain() {
+      setOpen(null); setApply({ busy: true });
+      planApply().then(function (a) { setApply(Object.assign(a, { main: true })); }).catch(function (e) { setApply(null); toast('Could not read the records: ' + e.message); });
+    }
+    function makeMain(a) {
+      backupLinks().then(function () {
+        var d = dataRef.current, next = SH.setMain(d.views, a.view);
+        return saveViews(next).then(function (res) {
+          if (res.error) throw new Error(res.error.message);
+          set({ views: next });
+          return a.none ? null : runApply(a);
+        });
+      }).then(function (err) {
+        setApply(null);
+        if (err) setError('The shop was not fully updated: ' + err.message + ' The next change here tries again.');
+        else toast('“' + SH.viewOf(dataRef.current.views, a.view).name + '” is the main view.' + (a.none ? '' : ' ' + applied(a) + '. The shop updates in about 2 minutes.'));
+      }).catch(function (e) { setApply(null); toast('Not changed: ' + e.message); });
+    }
+    function stopMain() {
+      var d = dataRef.current, next = SH.setMain(d.views, null);
+      set({ views: next }); saveViews(next).then(function (res) { if (!failed(res)) toast('No main view: the shop changes only when you press “Apply to listings”.'); });
+    }
+    function sync() {
+      var d = dataRef.current;
+      if (!d || !attrs || d.views.main !== d.view) return;
+      if (syncing.current) { syncAgain.current = true; return; }
+      syncing.current = true;
+      planApply().then(function (a) {
+        var now = dataRef.current;
+        if (a.none || !now || now.views.main !== now.view || now.view !== a.view) return null;
+        return runApply(a).then(function (err) {
+          if (err) setError('The shop was not updated: ' + err.message + ' The next change here tries again.');
+          else toast('Shop updated. ' + applied(a) + '.');
+        });
+      }).catch(function (e) { setError('The shop was not updated: ' + e.message); }).then(function () {
+        syncing.current = false;
+        if (syncAgain.current) { syncAgain.current = false; sync(); }
+      });
+    }
+    useEffect(function () {
+      clearTimeout(syncTimer.current); syncTimer.current = null;
+      if (!isMain || !attrs || !loaded) return;
+      syncTimer.current = setTimeout(sync, SYNC_WAIT_MS);
+      return function () { clearTimeout(syncTimer.current); };
+    }, [isMain, attrs, loaded, data && data.store, data && data.placed]);
 
     // ── the shop preview (TEMPORARY, decision 0269): one view is shown in the shop at /shelves/. Its copy is the
     // site_texts row `preview.shelves` (admin_set_text, which rebuilds the shop). While that view is on show here,
@@ -5027,6 +5163,14 @@
             h(Z.Button, { hierarchy: 'secondary', onClick: function () { addView(false); } }, 'New empty view')),
           h(Z.Button, { hierarchy: 'secondary', disabled: first, onClick: removeView }, 'Delete this view'),
           first ? h('p', { className: 'body-small admin-play__moderate' }, 'The first view stays: it is the one the other Play pages read.') : null,
+          // the main view (decision 0295)
+          attrs ? h('div', { className: 'admin-shelves__detail' },
+            h('p', { className: 'body-small admin-play__moderate' }, isMain
+              ? 'This is the main view: its shelves are the shop’s genres and tags. What you change here goes to the shop by itself.'
+              : 'One view can be the main one: its shelves become the shop’s genres and tags, and every change there goes to the shop by itself.' + (data.views.main ? ' Now: “' + SH.viewOf(data.views, data.views.main).name + '”.' : '')),
+            h('div', { className: 'admin-play__tools' },
+              isMain ? h(Z.Button, { hierarchy: 'secondary', onClick: stopMain }, 'Stop updating the shop from this view')
+                : h(Z.Button, { hierarchy: 'secondary', onClick: askMain }, 'Make this the main view'))) : null,
           // TEMPORARY (decision 0269): the view the shop shows at /shelves/
           h('div', { className: 'admin-shelves__detail' },
             h('p', { className: 'body-small admin-play__moderate' }, preview && preview.view === data.view
@@ -5041,7 +5185,21 @@
       var onBoard = boxes.some(function (b) { return b.id === sh.id; });   // else a sub-shelf from deeper: no row here
       var linkOptions = !attrs ? [] : attrs.genres.map(function (g) { return { id: 'genre:' + g.id, name: g.name, aliases: [] }; })
         .concat(attrs.tags.map(function (t) { return { id: 'tag:' + t.id, name: t.name + ' (tag)', aliases: [] }; }));
-      var rename = function (e) { e.preventDefault(); if (name.trim() && name.trim() !== sh.name) saveStore(SH.rename(dataRef.current.store, sh.id, name)); };
+      // renaming a bound shelf renames its genre / tag too (decision 0294); refused there (name taken) = nothing changes
+      var rename = function (e) {
+        e.preventDefault();
+        var text = name.trim(), b = boundTo(sh);
+        if (!text || text === sh.name) return;
+        if (!b || !attrs) { saveStore(SH.rename(dataRef.current.store, sh.id, text)); return; }
+        sb.rpc('admin_save_entity', { p_kind: b.kind, p_id: b.id, p: { name: text } }).then(function (res) {
+          if (res.error) { var fe = fieldError(res.error.message); toast('Not renamed: ' + (fe ? fe.text : res.error.message)); return; }
+          var key = b.kind === 'genre' ? 'genres' : 'tags', patch = {};
+          patch[key] = attrs[key].map(function (x) { return x.id === b.id ? Object.assign({}, x, { name: text }) : x; });
+          setAttrs(Object.assign({}, attrs, patch));
+          saveStore(SH.rename(dataRef.current.store, sh.id, text));
+          toast('Renamed here and in Attributes → ' + (b.kind === 'genre' ? 'Genres' : 'Tags') + '. The shop updates in about 2 minutes.');
+        });
+      };
       drawer = h(Z.Drawer, { title: (open.fresh ? 'New ' : 'Edit ') + word, onClose: function () { setOpen(null); } },
         h('div', { className: 'admin-shelves__detail' },
           h('form', { className: 'admin-play__add', onSubmit: rename },
@@ -5060,7 +5218,7 @@
               saveStore(SH.setLinks(dataRef.current.store, sh.id, chips.filter(function (c) { return c.id; })
                 .map(function (c) { var i = c.id.indexOf(':'); return { kind: c.id.slice(0, i), id: c.id.slice(i + 1) }; })));
             },
-            supportText: 'What “Apply to listings” puts on the records of this ' + word + '. Empty = the genre or tag with its own name.' }) : null,
+            supportText: 'What the main view, or “Apply to listings”, puts on the records of this ' + word + '. Empty = the genre or tag with its own name.' }) : null,
           onBoard ? h(Z.Input, { variant: 'select', id: 'shelf-row', label: 'Row', value: String(at.row), onChange: function (e) { saveStore(SH.move(dataRef.current.store, sh.id, Number(e.target.value))); } },
             board.map(function (r, i) { return h('option', { key: i, value: String(i) }, 'Row ' + (i + 1)); })) : null,
           !onBoard ? null : h('div', { className: 'admin-play__tools' },
@@ -5094,21 +5252,25 @@
       h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: !sc ? '#play' : sc.parent ? '#play/shelf/' + sc.parent : '#play/shelf' }, !sc ? 'Back' : sc.parent ? SH.find(data.store, sc.parent).name : 'All shelves'),
         h('p', { className: 'label-small admin-play__step' }, 'Which shelf · ' + (data.views.list.length > 1 ? SH.viewOf(data.views, data.view).name + ' · ' : '') + (mine.length - looseIds.length) + ' of ' + plural(mine.length, 'record') + (sc ? ' in a sub-shelf' : ' on a shelf'))),
       error ? h(Z.Alert, null, error) : null,
-      h(Z.Dialog, { open: !!(apply && apply.changes), busy: !!(apply && apply.busy), title: 'Apply to listings?', confirmLabel: 'Apply',
+      h(Z.Dialog, { open: !!(apply && apply.changes), busy: !!(apply && apply.busy), title: apply && apply.main ? 'Make this the main view?' : 'Apply to listings?', confirmLabel: apply && apply.main ? 'Make it the main view' : 'Apply',
         onCancel: function () { setApply(null); }, onConfirm: doApply },
         apply && apply.changes ? h('p', null, [
+          apply.main ? 'From now on, what you change on “' + SH.viewOf(data.views, apply.view).name + '” goes to the shop by itself, a few seconds later: genres and tags, the genre families, the genres and tags of the records. The genres of a record on a shelf always come from here, also when you change them on its listing.' : null,
+          apply.main ? (apply.none ? 'Nothing changes now: the shop already matches this view.' : 'Now:') : null,
           apply.create.length ? 'New in the shop: ' + apply.create.map(function (m) { return '“' + m.name + '” (' + m.kind + ')'; }).join(', ') + '.' : null,
+          apply.parents.length ? 'Genre families follow the tree: ' + plural(apply.parents.length, 'genre') + ' ' + (apply.parents.length === 1 ? 'changes' : 'change') + ' the genre ' + (apply.parents.length === 1 ? 'it is' : 'they are') + ' inside.' : null,
           apply.genres ? 'Genres are replaced on ' + plural(apply.genres, 'record') + ': each gets the genres of the shelves it is on, the deepest first.' : null,
           apply.tags ? 'Tags are added to ' + plural(apply.tags, 'record') + '; the tags they have stay.' : null,
-          'A shelf stands for the genre or tag of its name, or for the ones picked in its “Shop genres and tags”. Containers give nothing. This cannot be undone from here.'].filter(Boolean).join(' ')) : ''),
+          'A shelf stands for the genre or tag of its name, or for the ones picked in its “Shop genres and tags”. Containers give nothing. ' + (apply.main ? 'A copy of today’s genres and tags is saved first.' : 'This cannot be undone from here.')].filter(Boolean).join(' ')) : ''),
       h('h1', { className: 'label-extra-large' }, sc ? SH.label(data.store, sc.id) : 'Your shelves'),
       sc ? null : h('div', { className: 'admin-play__add admin-shelves__views' },
         h(Z.Input, { variant: 'select', id: 'shelf-view', label: 'View', value: data.view, onChange: function (e) { showView(e.target.value); } },
-          data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); })),
+          data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name + (data.views.main === v.id ? ' (main)' : '')); })),
         h(Z.Button, { hierarchy: 'secondary', onClick: function () { setName(SH.viewOf(data.views, data.view).name); setOpen({ views: true }); } }, 'Edit views'),
-        attrs ? h(Z.Button, { hierarchy: 'secondary', 'aria-busy': (apply && apply.busy) || undefined, onClick: apply ? undefined : askApply }, 'Apply to listings') : null,
+        attrs && !isMain ? h(Z.Button, { hierarchy: 'secondary', 'aria-busy': (apply && apply.busy) || undefined, onClick: apply ? undefined : askApply }, 'Apply to listings') : null,
         h(Z.SideSwitch, { sides: [['default', 'Default'], ['tree', 'Tree']], value: tree ? 'tree' : 'default', 'aria-label': 'Layout',
           onChange: function (v) { setTree(v === 'tree'); try { localStorage.setItem(TREE_KEY, v); } catch (e) {} } })),
+      isMain ? h('p', { className: 'body-small admin-play__moderate', id: 'main-view-note' }, 'Main view: what you change here goes to the shop’s genres, tags and records by itself.') : null,
       boxes.length ? null : h('p', { className: 'body-medium' }, sc ? (mine.length ? 'No sub-shelf yet. Add one, give it a name, then drag the records of this shelf into it.' : 'No record on this shelf yet. Put some on it from the board first.')
         : 'No shelf yet. Add the first one, give it a name, then drag records onto it.'),
       h('div', { className: 'admin-shelves__board' }, board.map(function (list, i) {

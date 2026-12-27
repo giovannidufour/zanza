@@ -248,24 +248,28 @@
     });
     if (!seen[FIRST]) list.unshift({ id: FIRST, name: 'View 1' });
     var current = v && seen[v.current] ? String(v.current) : FIRST;
-    return { n: Math.max(Number(v && v.n) || 2, 2), current: current, list: list };
+    return keepMain({ n: Math.max(Number(v && v.n) || 2, 2), current: current, list: list }, v);
   }
+  // the main view (decision 0295): the one whose shelves write the shop's genres and records by themselves. `main` =
+  // its id, stored only when there is one; it goes when its view goes.
+  function keepMain(next, from) { if (from && from.main && viewOf(next, String(from.main))) next.main = String(from.main); return next; }
+  function setMain(v, id) { var next = { n: v.n, current: v.current, list: v.list }; if (id && viewOf(v, id)) next.main = id; return next; }
   function viewRow(id) { return id === FIRST ? 'shelves' : 'shelves:' + id; }
   function viewOf(v, id) { return v.list.filter(function (x) { return x.id === id; })[0] || null; }
   function addView(v, name) {
     var id = 'v' + v.n, text = String(name || '').trim() || 'View ' + (v.list.length + 1);
-    return { views: { n: v.n + 1, current: id, list: v.list.concat([{ id: id, name: text }]) }, id: id };
+    return { views: keepMain({ n: v.n + 1, current: id, list: v.list.concat([{ id: id, name: text }]) }, v), id: id };
   }
   function renameView(v, id, name) {
     var text = String(name || '').trim();
     if (!text) return v;
-    return { n: v.n, current: v.current, list: v.list.map(function (x) { return x.id === id ? { id: x.id, name: text } : x; }) };
+    return keepMain({ n: v.n, current: v.current, list: v.list.map(function (x) { return x.id === id ? { id: x.id, name: text } : x; }) }, v);
   }
-  function showView(v, id) { return viewOf(v, id) ? { n: v.n, current: id, list: v.list } : v; }
+  function showView(v, id) { return viewOf(v, id) ? keepMain({ n: v.n, current: id, list: v.list }, v) : v; }
   // the first view stays; removing the current one goes back to it
   function removeView(v, id) {
     if (id === FIRST || !viewOf(v, id)) return v;
-    return { n: v.n, current: v.current === id ? FIRST : v.current, list: v.list.filter(function (x) { return x.id !== id; }) };
+    return keepMain({ n: v.n, current: v.current === id ? FIRST : v.current, list: v.list.filter(function (x) { return x.id !== id; }) }, v);
   }
   // the placements of a view worth keeping in a copy: records on a shelf that exists
   function copyPlaced(store, placed, ids) {
@@ -319,6 +323,22 @@
     });
     return { store: { n: store.n, list: list }, missing: missing };
   }
+  // Bound parents (decision 0294): the genre families the tree stands for. A shelf tied to exactly one genre is that
+  // genre; its parent is the genre of the nearest shelf above it that is tied to exactly one genre (containers, tags
+  // and shelves with several ties are stepped over), or none at the top. { genreId: parentId | null }. A genre on two
+  // shelves keeps the first one met; a genre under itself is left out.
+  function genreParents(store) {
+    var out = {};
+    function genreOf(s) { var l = linksOf(s); return l.length === 1 && l[0].kind === 'genre' ? l[0].id : null; }
+    store.list.forEach(function (s) {
+      var id = genreOf(s), line = id ? path(store, s.id) : null;
+      if (!line || id in out) return;
+      var parent = null;
+      for (var i = line.length - 2; i >= 0 && !parent; i--) parent = genreOf(line[i]);
+      if (parent !== id) out[id] = parent;
+    });
+    return out;
+  }
   // the plan against what the records have now ({ releaseId: [ids in order] }): genres are replaced when the plan has
   // some and they differ (same ids in the same order = nothing to do), tags are only added.
   function linkChanges(plan, haveGenres, haveTags) {
@@ -332,7 +352,7 @@
     return { genres: genres, tags: tags };
   }
 
-  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, genreParents: genreParents, setMain: setMain, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
