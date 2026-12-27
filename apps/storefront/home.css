@@ -59,6 +59,11 @@ body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--smal
 .home-promo { position: relative; z-index: 1; display: flex; flex-direction: column; gap: var(--small); background: var(--surface-accent); }
 .home-promo__image { display: block; width: 100%; height: auto; }
 .home-mix .home-side-newsletter { position: sticky; }
+/* decision 0318: the compact newsletter touches the window's left and bottom edges (0, above the open player) and is
+   as wide as the page margin + the side column. Still sticky, so it stops at the end of the column and never covers
+   the footer. */
+.home-mix .home-side-newsletter { bottom: 0; margin-left: calc(-1 * var(--page-margin-desktop)); width: calc(100% + var(--page-margin-desktop)); }
+body[data-player-open] .home-mix .home-side-newsletter { bottom: var(--site-player-height, 0px); }
 body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-index: 1; background: var(--surface-accent); }
 
 /* home (decision 0304): 4 tiles per row */
