@@ -140,11 +140,13 @@ export interface ActiveFilterProps extends HTMLAttributes<HTMLDivElement> {
 }
 export declare function ActiveFilter(props: ActiveFilterProps): JSX.Element;
 
-/** Mirrors the Figma component `tag item`: a static label chip, on surface-support-1 (kind genre) or surface-support-2 (kind tag). */
+/** Mirrors the Figma component `tag item`: a label chip, on surface-support-1 (kind genre) or surface-support-2 (kind tag); with `href` a link with hover / pressed / focus (decision 0292). */
 export interface TagProps extends HTMLAttributes<HTMLElement> {
   /** Figma: `kind`. genre = a genre (surface-support-1), tag = one of the shop's own tags (surface-support-2, decision 0278). @default "genre" */
   kind?: "genre" | "tag";
-  /** Renders the tag as a link (<a>). Same look; hover/focus states are not designed yet. */
+  /** Figma: `state`. Forces an interaction state for docs; in the page hover / pressed / focus come from :hover / :active / :focus-visible on a tag with `href` (decision 0292). @default "default" */
+  state?: "default" | "hover" | "pressed" | "focus";
+  /** Renders the tag as a link (<a>). Hover = tag-overlay-hover, pressed = tag-overlay-pressed over the kind colour, keyboard focus = 2px tag-border-focus ring inside (decision 0292). */
   href?: string;
   /** Figma: `size`. extra-small = 18px, small = 22px, medium = 24px, large = 28px. @default "small" */
   size?: "extra-small" | "small" | "medium" | "large";
