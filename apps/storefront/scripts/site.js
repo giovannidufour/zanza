@@ -2652,7 +2652,7 @@
     var other = (t.closest('.home-view-toggle') || home).querySelector('[data-home-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
     if (other) other.focus();
   });
-  // PLP grid | list (decision 0315): the same toggle on every PLP, left of the sort (desktop column and mobile header).
+  // PLP grid | list (decision 0313): the same toggle on every PLP, left of the sort (desktop column and mobile header).
   // It flips .hm-page[data-plp-view] (plp.css shows the cards or the tiles); remembered in this browser apart from the
   // home, since the PLP starts in list and the home in grid.
   var PLP_VIEW_KEY = 'hm-plp-view';

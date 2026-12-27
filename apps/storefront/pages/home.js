@@ -11,7 +11,7 @@
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
      in the same order (decision 0167).
    - under the last shelf: "View all for sale", full width → /sale/ (decision 0167)
-   - each shelf head: Play all, the view toggle (grid | list, desktop only; decision 0126), See all
+   - each shelf head: Play all, the view toggle (grid | list; decision 0126, on mobile too since 0317), See all
    - mobile: one column; no view toggle, one full-width tile per row with its photos in a swipe gallery.
    Each shelf renders both views: tiles (grid) and the PDP product cards (list); home.css shows the one in
    .home-content[data-view], scripts/site.js flips it and remembers the choice. "Play all" queues only visible samples. */

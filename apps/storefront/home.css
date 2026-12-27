@@ -4,7 +4,8 @@
    across all 12 columns (gap 16; decision 0304: no genres column, the collections are the entry points); the view toggle
    sits in each shelf head next to Play all (0126). Tiles: 4 per row, gap 8, rows 16.
    /shelves/ (temporary, 0269) keeps the old split: side 3 (its tree) + main 9, tiles 3 per row.
-   Mobile: one column (intro 16 above and below, collections, shelves, newsletter; gap 16), one full-width tile per row (gap 16), no toggle. */
+   Mobile: one column (intro 16 above and below, collections, shelves, newsletter; gap 16), one full-width tile per row (gap 16); the toggle
+   too since decision 0317, list = the PLP's product cards. */
 .home-intro { padding: var(--medium-small) 0; }
 .home-content {
   display: grid;
@@ -80,14 +81,13 @@ body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-
   .home-intro, .home-collections, .home-side, .home-main { grid-column: 1; }
   .home-side { padding-top: 0; padding-bottom: var(--medium-small); }
   .home-main { padding-top: 0; }
-  .home-view-toggle { display: none; }
   .home-mix { display: none; }
+  /* the toggle on mobile too (decision 0317): Play all · List view · See all don't fit next to the title on a phone,
+     so the actions wrap under it (gap 8, the head's gap) */
+  .home-shelf .hm-section-head__row { flex-wrap: wrap; }
   .home-newsletter--mobile { display: block; }
   /* tile swipe galleries bleed into the page margins, as the PDP gallery (decision 0121) */
   .home-shelf__grid { --hm-gallery-bleed: var(--page-margin-mobile); }
-  /* mobile is always tiles (Gio 2026-11-18: no list view on mobile) */
-  .home-content[data-view] [data-home-view="grid"] { display: grid; }
-  .home-content[data-view] [data-home-view="list"] { display: none; }
   .home-shelf__grid, .home-main--full .home-shelf__grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--medium-small); }
   .home-newsletter .hm-home-newsletter__box, .home-main--full .home-newsletter .hm-home-newsletter__box { width: auto; }
 }
