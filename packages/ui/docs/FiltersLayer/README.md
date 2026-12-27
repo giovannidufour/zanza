@@ -35,6 +35,7 @@ The shop's mobile filters (decision [0038](../../../../design/decisions/0038-mob
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `filters` | `ReactNode` |  | The filters trigger: Button secondary small "Filter" with the applied count as `suffix`. |
+| `view` | `ReactNode` |  | grid \| list: ViewToggle buttons, placed left of the sort (decision 0313). |
 | `sort` | `ReactNode` |  | The sort: a SelectButton. |
 
 ### SelectButton

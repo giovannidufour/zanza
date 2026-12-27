@@ -9,6 +9,7 @@ const Z = require('../../../packages/ui/components.js');
 const Pages = require('../../../packages/pagination/pagination.js');
 const h = React.createElement;
 const { SECTION_LABEL, SiteHeader, ProductCardFor, SearchForm, labelRef, artistRefs } = require('./shell.js');
+const { TileFor } = require('./home.js');
 
 const FORMAT_ORDER = ['7"', '10"', '12"', 'LP', 'Tape'];
 const decadeOf = (year) => (year ? `${Math.floor(year / 10) * 10}s` : null);
@@ -108,12 +109,21 @@ const ShowSold = () => h(Z.Filter, { name: 'sold', value: 'show', label: 'Show s
 const isBargain = (p) => !!p.listing.bargain;
 const ShowBargain = () => h(Z.Filter, { name: 'bargain', value: 'show', label: 'Show bargain crate', defaultChecked: false, 'data-show-bargain': '' });
 
+// grid | list (Gio 2026-12-27, decision 0313): the home's ViewToggle, left of the sort, desktop and mobile. Both buttons
+// are in the page, plp.css shows the one naming the other view; site.js flips .hm-page[data-plp-view] and remembers it.
+const PlpViewToggle = () => [
+  h(Z.ViewToggle, { key: 'grid', view: 'grid', size: 'small', 'data-plp-toggle': 'list', 'aria-controls': 'plp-list' }),
+  h(Z.ViewToggle, { key: 'list', view: 'list', size: 'small', 'data-plp-toggle': 'grid', 'aria-controls': 'plp-list' })
+];
+
 function PlpFilters({ facets, hidden, sorts, showSold, showBargain }) {
   // Figma: `filters` > sort (Gio 2026-11-10: button hug, prefix "Sort:") + `filter block` per facet > `filter` (content=label, count)
   return h('aside', { className: 'plp-filters', 'aria-label': 'Filters', 'data-plp-filters': '',
     'data-hidden-facets': JSON.stringify(hidden) },
     h(Z.Filters, null,
-      h(Z.SelectButton, { prefix: 'Sort:', className: 'plp-filters__sort', 'aria-label': 'Sort', 'data-plp-sort': '', defaultValue: 'newest', options: sorts }),
+      h('div', { className: 'plp-filters__tools' },
+        PlpViewToggle(),
+        h(Z.SelectButton, { prefix: 'Sort:', className: 'plp-filters__sort', 'aria-label': 'Sort', 'data-plp-sort': '', defaultValue: 'newest', options: sorts })),
       showSold ? h(ShowSold) : null,
       showBargain ? h(ShowBargain) : null,
       facets.map((f) => h(Z.FilterBlock, { key: f.key, label: f.label }, optionRows(f, f.options)))),
@@ -210,7 +220,7 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
   let shownIndex = 0;
   const builtHidden = products.map((p) => (showBargain && isBargain(p)) || shownIndex++ >= perPage);
   const hint = 'Search by artist, title, label or catalogue number.';
-  return h('div', { className: 'hm-page', 'data-search-page': search ? '' : undefined, 'data-wantlist-page': wantlist ? '' : undefined },
+  return h('div', { className: 'hm-page', 'data-plp-view': 'list', 'data-search-page': search ? '' : undefined, 'data-wantlist-page': wantlist ? '' : undefined },
     h(SiteHeader, { site, url, section: search || wantlist ? undefined : section, current: wantlist ? 'wantlist' : undefined }),
     wantlist ? h(WantlistTop, { site }) : null,
     search ? h('div', { className: 'search-top' },
@@ -233,13 +243,14 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
     // Figma `PLP header` (device=mobile, Gio 2026-11-10): mobile only (plp.css). "Filter" + applied count (site.js)
     h(Z.PlpHeader, { className: 'plp-header',
       filters: facets.length ? h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-haspopup': 'dialog', 'data-plp-open': '' }, 'Filter') : h('span'),
+      view: products.length ? PlpViewToggle() : null,
       sort: h(Z.SelectButton, { 'aria-label': 'Sort', 'data-plp-sort': '', defaultValue: 'newest',
         options: sortsFor(section) }) }),
 
     // Figma: `pdp content` (sic) — 12-col grid, gap gutter-small, padding-y small; filters cols 1–3, list cols 4–12
     h('div', { className: 'plp-content', 'data-search-results': search ? '' : undefined },
       facets.length ? h(PlpFilters, { facets, hidden: hiddenFacetsOf(allProducts), sorts: sortsFor(section), showSold, showBargain }) : null,
-      h('main', { className: 'plp-list', 'data-per-page': perPage },
+      h('main', { className: 'plp-list', id: 'plp-list', 'data-per-page': perPage },
         search || wantlist || collection ? null : h('h1', { className: 'plp-list__title' }, SECTION_LABEL[section]),
         wantlist ? groupHeading('exact', 'Exact matches') : null,
         wantlist ? groupHeading('other', 'Other pressings') : null,
@@ -252,7 +263,9 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
           'data-release': wantlist && product.release.discogs_release_id ? product.release.discogs_release_id : undefined,
           'data-master': wantlist && product.release.discogs_master_id ? product.release.discogs_master_id : undefined },
           ...FACETS.concat(HIDDEN_FACETS).map((f) => ({ [`data-${f.key}`]: JSON.stringify([...new Set(f.values(product))]) }))),
-          h(ProductCardFor, { product, url }))),
+          // both views of the record (0313): the card (list, as before) and the home's tile (grid); plp.css shows one
+          h('div', { className: 'plp-item__list', 'data-plp-view-of': 'list' }, h(ProductCardFor, { product, url })),
+          h('div', { className: 'plp-item__grid', 'data-plp-view-of': 'grid' }, h(TileFor, { product, url })))),
         wantlist
           ? h('div', { className: 'search-message plp-list__empty', hidden: true, 'data-plp-empty': '' },
             h('p', { className: 'body-medium', 'data-wantlist-empty': '' }, 'None of the records on your wantlist are here right now.'),

@@ -926,6 +926,8 @@ export declare function FiltersLayer(props: FiltersLayerProps): JSX.Element;
 export interface PlpHeaderProps extends HTMLAttributes<HTMLDivElement> {
   /** The filters trigger: Button secondary small "Filter" with the applied count as `suffix`. */
   filters?: ReactNode;
+  /** grid | list: ViewToggle buttons, placed left of the sort (decision 0313). */
+  view?: ReactNode;
   /** The sort: a SelectButton. */
   sort?: ReactNode;
 }
@@ -1692,7 +1694,7 @@ export declare function GalleryCounter(props: GalleryCounterProps): JSX.Element;
 
 /** Figma `view toggle` (page Home, view grid | list): a secondary Button that switches a list between tiles and cards. Its label names the other view. */
 export interface ViewToggleProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-  /** The view shown now: grid → "List view" (icon bars-three); list → "Grid view" (icon: TODO in Figma). @default "grid" */
+  /** The view shown now: grid → "List view" (icon view-list); list → "Grid view" (icon view-grid). Home shelves and every PLP (0313). @default "grid" */
   view?: 'grid' | 'list';
 }
 export declare function ViewToggle(props: ViewToggleProps): JSX.Element;

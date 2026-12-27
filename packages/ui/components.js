@@ -1816,8 +1816,10 @@
           suffix: props.applyCount, 'data-layer-apply': '' }, props.applyLabel || 'Apply')));
   }
   function PlpHeader(props) {
-    return h('div', Object.assign({ className: cx('hm-plp-header', props.className) }, omit(props, ['filters', 'sort', 'className'])),
-      h('div', { className: 'hm-plp-header__controls' }, props.filters, props.sort),
+    return h('div', Object.assign({ className: cx('hm-plp-header', props.className) }, omit(props, ['filters', 'view', 'sort', 'className'])),
+      h('div', { className: 'hm-plp-header__controls' }, props.filters,
+        // grid | list left of the sort (decision 0313); without it the sort sits alone at the end, as before
+        props.view ? h('div', { className: 'hm-plp-header__end' }, props.view, props.sort) : props.sort),
       h('div', { className: 'hm-plp-header__rule', 'aria-hidden': 'true' }));
   }
   /* ── MenuItem / MenuGroup / MenuLayer (mobile menu, Figma page `menu`, proposal 2026-11-12) ──

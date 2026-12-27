@@ -2585,6 +2585,7 @@
       initOfferPay();
       initContact();
       initHome();
+      initPlpView();
       initShelvesRow();
       if (window.HighmuzikAccount) window.HighmuzikAccount.init();   // customer account (scripts/account.js, decision 0101)
       if (player && audio) render();
@@ -2632,6 +2633,29 @@
     try { window.localStorage.setItem(HOME_VIEW_KEY, view); } catch (err) { /* storage blocked */ }
     // the pressed button is now hidden: keep the keyboard on the toggle that replaced it, in the same shelf (0126)
     var other = (t.closest('.home-view-toggle') || home).querySelector('[data-home-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
+    if (other) other.focus();
+  });
+  // PLP grid | list (decision 0313): the same toggle on every PLP, left of the sort (desktop column and mobile header).
+  // It flips .hm-page[data-plp-view] (plp.css shows the cards or the tiles); remembered in this browser apart from the
+  // home, since the PLP starts in list and the home in grid.
+  var PLP_VIEW_KEY = 'hm-plp-view';
+  function initPlpView() {
+    var page = document.querySelector('.hm-page[data-plp-view]');
+    if (!page) return;
+    var saved = null;
+    try { saved = window.localStorage.getItem(PLP_VIEW_KEY); } catch (e) { /* storage blocked */ }
+    if (saved === 'grid' || saved === 'list') page.setAttribute('data-plp-view', saved);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-plp-toggle]');
+    if (!t) return;
+    var page = t.closest('.hm-page[data-plp-view]');
+    if (!page) return;
+    var view = t.getAttribute('data-plp-toggle');
+    page.setAttribute('data-plp-view', view);
+    try { window.localStorage.setItem(PLP_VIEW_KEY, view); } catch (err) { /* storage blocked */ }
+    // the pressed button is now hidden: keep the keyboard on the one that replaced it, next to it
+    var other = t.parentNode.querySelector('[data-plp-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
     if (other) other.focus();
   });
   // ProductTile mobile gallery: the counter follows the photo snapped in view ("2/3"). Scroll does not bubble: one
@@ -2720,6 +2744,7 @@
   initOfferPay();
   initContact();
   initHome();
+  initPlpView();
   initShelvesRow();
   if (window.HighmuzikAccount) window.HighmuzikAccount.init();
   initSelectFocus();
