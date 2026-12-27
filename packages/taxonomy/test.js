@@ -339,4 +339,17 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
   assert.deepStrictEqual(only, { genres: {}, tags: { r9: ['t'] } });
 }
 
+// the main view (decision 0295): kept by every change to the views, gone with its view
+{
+  let v = S.views(null);
+  v = S.addView(v, 'B').views;
+  assert.strictEqual('main' in v, false);
+  v = S.setMain(v, 'v2'); assert.strictEqual(v.main, 'v2');
+  assert.strictEqual(S.views(JSON.parse(JSON.stringify(v))).main, 'v2');
+  assert.strictEqual(S.renameView(v, 'v2', 'C').main, 'v2'); assert.strictEqual(S.showView(v, 'v1').main, 'v2');
+  assert.strictEqual(S.addView(v, '').views.main, 'v2');
+  assert.strictEqual('main' in S.removeView(v, 'v2'), false);
+  assert.strictEqual('main' in S.setMain(v, null), false); assert.strictEqual('main' in S.setMain(v, 'nope'), false);
+}
+
 console.log('taxonomy: ok');

@@ -248,24 +248,28 @@
     });
     if (!seen[FIRST]) list.unshift({ id: FIRST, name: 'View 1' });
     var current = v && seen[v.current] ? String(v.current) : FIRST;
-    return { n: Math.max(Number(v && v.n) || 2, 2), current: current, list: list };
+    return keepMain({ n: Math.max(Number(v && v.n) || 2, 2), current: current, list: list }, v);
   }
+  // the main view (decision 0295): the one whose shelves write the shop's genres and records by themselves. `main` =
+  // its id, stored only when there is one; it goes when its view goes.
+  function keepMain(next, from) { if (from && from.main && viewOf(next, String(from.main))) next.main = String(from.main); return next; }
+  function setMain(v, id) { var next = { n: v.n, current: v.current, list: v.list }; if (id && viewOf(v, id)) next.main = id; return next; }
   function viewRow(id) { return id === FIRST ? 'shelves' : 'shelves:' + id; }
   function viewOf(v, id) { return v.list.filter(function (x) { return x.id === id; })[0] || null; }
   function addView(v, name) {
     var id = 'v' + v.n, text = String(name || '').trim() || 'View ' + (v.list.length + 1);
-    return { views: { n: v.n + 1, current: id, list: v.list.concat([{ id: id, name: text }]) }, id: id };
+    return { views: keepMain({ n: v.n + 1, current: id, list: v.list.concat([{ id: id, name: text }]) }, v), id: id };
   }
   function renameView(v, id, name) {
     var text = String(name || '').trim();
     if (!text) return v;
-    return { n: v.n, current: v.current, list: v.list.map(function (x) { return x.id === id ? { id: x.id, name: text } : x; }) };
+    return keepMain({ n: v.n, current: v.current, list: v.list.map(function (x) { return x.id === id ? { id: x.id, name: text } : x; }) }, v);
   }
-  function showView(v, id) { return viewOf(v, id) ? { n: v.n, current: id, list: v.list } : v; }
+  function showView(v, id) { return viewOf(v, id) ? keepMain({ n: v.n, current: id, list: v.list }, v) : v; }
   // the first view stays; removing the current one goes back to it
   function removeView(v, id) {
     if (id === FIRST || !viewOf(v, id)) return v;
-    return { n: v.n, current: v.current === id ? FIRST : v.current, list: v.list.filter(function (x) { return x.id !== id; }) };
+    return keepMain({ n: v.n, current: v.current === id ? FIRST : v.current, list: v.list.filter(function (x) { return x.id !== id; }) }, v);
   }
   // the placements of a view worth keeping in a copy: records on a shelf that exists
   function copyPlaced(store, placed, ids) {
@@ -348,7 +352,7 @@
     return { genres: genres, tags: tags };
   }
 
-  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, genreParents: genreParents, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, genreParents: genreParents, setMain: setMain, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
