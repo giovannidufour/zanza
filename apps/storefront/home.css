@@ -46,6 +46,7 @@ body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--smal
 .home-mix__illustration { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; image-rendering: pixelated; }   /* black on transparent: the white of the Figma image is cut out, as multiply does there */
 /* desktop: the newsletter is the compact box in the side; the dashed one between the shelves stays for mobile */
 .home-newsletter--mobile { display: none; }
+.home-shelf__insert { display: none; }   /* decision 0324: the mobile newsletter inside a shelf; nothing on desktop */
 .home-mix > * { align-self: stretch; }
 .home-mix__player { display: block; width: 100%; height: 166px; border: 0; }
 /* decision 0315 (replaces 0312): the illustration never scrolls. Its slot keeps the square in the column; once
@@ -87,6 +88,9 @@ body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-
      so the actions wrap under it (gap 8, the head's gap) */
   .home-shelf .hm-section-head__row { flex-wrap: wrap; }
   .home-newsletter--mobile { display: block; }
+  .home-shelf__insert { display: block; grid-column: 1 / -1; }
+  /* decision 0324: the mobile newsletter box spans the whole viewport, no page margins */
+  .home-newsletter--mobile { margin-left: calc(-1 * var(--page-margin-mobile)); margin-right: calc(-1 * var(--page-margin-mobile)); }
   /* tile swipe galleries bleed into the page margins, as the PDP gallery (decision 0121) */
   .home-shelf__grid { --hm-gallery-bleed: var(--page-margin-mobile); }
   .home-shelf__grid, .home-main--full .home-shelf__grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--medium-small); }

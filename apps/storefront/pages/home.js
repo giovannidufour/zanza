@@ -72,7 +72,7 @@ function TileFor({ product, url }) {
   });
 }
 
-function Shelf({ id, title, meta, items, url, divider, viewAll }) {
+function Shelf({ id, title, meta, items, url, divider, viewAll, insert }) {
   const hasSamples = items.some((p) => (p.samples || []).some((s) => s.audio_url));
   const btn = (label, props) => h(Z.Button, Object.assign({ hierarchy: 'secondary' }, props), label);
   return h('section', { className: 'home-shelf', 'aria-labelledby': id, 'data-play-scope': '' },
@@ -83,13 +83,22 @@ function Shelf({ id, title, meta, items, url, divider, viewAll }) {
         h(Z.ViewToggle, { view: 'grid', 'data-home-toggle': 'list', 'aria-controls': 'home-main' }),
         h(Z.ViewToggle, { view: 'list', 'data-home-toggle': 'grid', 'aria-controls': 'home-main' })),
       btn('See all', { href: url('/sale/') })) }),
+    // insert = { at, node }: a block shown after the record `at` of this shelf (the mobile newsletter, decision 0324);
+    // only one of the two views is visible, so it is rendered in both
     h('div', { className: 'home-shelf__grid', 'data-home-view': 'grid' },
-      items.map((product) => h(TileFor, { key: product.listing.slug, product, url }))),
+      withInsert(items.map((product) => h(TileFor, { key: product.listing.slug, product, url })), insert, 'g')),
     h('div', { className: 'home-shelf__list', 'data-home-view': 'list' },
-      items.map((product) => h(ProductCardFor, { key: product.listing.slug, product, url, headingLevel: 3 }))),
+      withInsert(items.map((product) => h(ProductCardFor, { key: product.listing.slug, product, url, headingLevel: 3 })), insert, 'l')),
     // Figma `home shelf` → view all (decision 0167): the PDP's "View all for sale", full width under both views · primary on the home (decision 0322, Gio)
     viewAll ? h('div', { className: 'home-shelf__action' },
       h(Z.Button, { hierarchy: 'primary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
+}
+
+function withInsert(nodes, insert, k) {
+  if (!insert) return nodes;
+  const out = nodes.slice();
+  out.splice(insert.at, 0, h('div', { key: 'insert-' + k, className: 'home-shelf__insert' }, insert.node(k)));
+  return out;
 }
 
 // SoundCloud's classic player for a track page, 166 high (decision 0305, Gio chose it over the square visual one):
@@ -100,7 +109,7 @@ function mixSrc(url) {
   return `https://w.soundcloud.com/player/?${q}`;
 }
 
-function Home({ products, site, url, collections = [], homeLinks = [], now = Date.now() }) {
+function Home({ products, site, url, collections = [], homeLinks = [], newsletterAfter = null, now = Date.now() }) {
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean
   const sale = products.filter((p) => p.listing.section === 'sale' && !p.listing.bargain);
   // the shelves follow Gio's order of admin → Listings → Live (decision 0232, replaces 0129's "home stays by date"):
@@ -117,8 +126,14 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   // side (decision 0306)
   // decision 0323: on mobile that box is the green compact one too (Figma `home newsletter compact` placement=inline),
   // same place between the shelves
-  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', compact: !!mix, className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
-    h(Z.FooterNewsletter, { id: 'home-newsletter', layout: mix ? 'stacked' : undefined, action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
+  // decision 0324: Gio sets after how many records it comes (admin → Settings, `newsletterAfter`; null = after New in);
+  // `k` keeps the ids unique when the box is rendered in both views of a shelf (grid and list)
+  const nlBox = (k) => h(Z.HomeNewsletter, { id: k && k !== 'g' ? 'newsletter-' + k : 'newsletter', compact: !!mix, className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
+    h(Z.FooterNewsletter, { id: k ? 'home-newsletter-' + k : 'home-newsletter', layout: mix ? 'stacked' : undefined, action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note }));
+  const after = mix && newsletterAfter !== null ? Math.min(newsletterAfter, newIn.length + recent.length) : newIn.length;
+  const inNewIn = nl.action && after < newIn.length ? { at: after, node: nlBox } : null;
+  const inRecent = nl.action && after > newIn.length && after < newIn.length + recent.length ? { at: after - newIn.length, node: nlBox } : null;
+  const newsletter = nl.action && !inNewIn && !inRecent ? nlBox('') : null;
   const sideNewsletter = mix && nl.action ? h(Z.HomeNewsletter, { id: 'newsletter-side', compact: true, className: 'home-side-newsletter' },
     h(Z.FooterNewsletter, { id: 'home-newsletter-side', layout: 'stacked', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
 
@@ -138,9 +153,10 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
           allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
         sideNewsletter) : null,
       h('div', { className: mix ? 'home-main' : 'home-main home-main--full', id: 'home-main' },
-        newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length }) : null,
-        newsletter,
-        recent.length ? h(Shelf, { id: 'home-recent', title: 'Recent', items: recent, url, viewAll: true }) : null,
+        newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length, insert: inNewIn }) : null,
+        after <= newIn.length || !recent.length ? newsletter : null,
+        recent.length ? h(Shelf, { id: 'home-recent', title: 'Recent', items: recent, url, viewAll: true, insert: inRecent }) : null,
+        after > newIn.length && recent.length ? newsletter : null,
         !newIn.length ? h('p', { className: 'body-medium home-empty' }, 'No records right now.') : null)));
 }
 
