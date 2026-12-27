@@ -54,21 +54,6 @@
 
   // analytics (decision 0131, scripts/analytics.js): named events, a no-op when analytics is off
   function track(name, props) { if (window.HighmuzikAnalytics) window.HighmuzikAnalytics.track(name, props); }
-  // where on the page an element sits, for UX events (decision 0321): the same few names in every event
-  function areaOf(el) {
-    if (!el || !el.closest) return 'other';
-    if (el.closest('[data-site-menu]')) return 'menu';
-    if (el.closest('[data-newsletter-dialog]')) return 'dialog';
-    if (el.closest('.hm-header')) return 'header';
-    if (el.closest('.site-player, .hm-player')) return 'player';
-    if (el.closest('.hm-footer, footer')) return 'footer';
-    if (el.closest('.hm-home-intro')) return 'home_intro';
-    if (el.closest('.hm-home-collections')) return 'collections';
-    if (el.closest('.hm-breadcrumbs')) return 'breadcrumbs';
-    return 'page';
-  }
-  // the visible words of a link or button, short (never a field's value)
-  function labelOf(el) { return String((el && (el.getAttribute('aria-label') || el.textContent)) || '').replace(/\s+/g, ' ').trim().slice(0, 60); }
 
   /* ---------------------------------------------------------------- 1. header */
 
@@ -380,7 +365,6 @@
     if (!btn || !menu || !menu.showModal) return;
     btn.addEventListener('click', function () {
       menu.showModal();
-      track('menu_opened', {});
       btn.setAttribute('aria-expanded', 'true');
       menu.focus();   // as the filters layer (decision 0043): the dialog takes focus, screen readers hear "Menu"
     });
@@ -1293,10 +1277,10 @@
     window.setTimeout(function () { bagStatus.textContent = text; }, 50);
   }
 
-  function addToBag(id, from) {
+  function addToBag(id) {
     if (!id) return;
     var ids = readBag();
-    if (ids.indexOf(id) === -1) { ids.push(id); writeBag(ids); track('bag_add', { listing_id: id, bag_size: ids.length, from: from || 'other', view: currentView() }); }
+    if (ids.indexOf(id) === -1) { ids.push(id); writeBag(ids); track('bag_add', { listing_id: id, bag_size: ids.length }); }
     // a toast too (owner, decision 0050), even if the button and the header count already change: View bag = the header
     // Bag link (soft navigation keeps the player), so the toast closes after 6 s like a text-only one
     if (window.HighmuzikToast) {
@@ -1734,14 +1718,14 @@
   // does the opening, so the soft navigation keeps the player; no toast (decision 0050)
   // offerHref: the button of a Best offer copy (0189): open → its offer page; reserved → Notify me, or for the buyer of
   // the accepted offer Add to bag / open the bag (0190)
-  function addOrOpen(id, offerHref, from) {
+  function addOrOpen(id, offerHref) {
     if (!id) return;
     var st = statusFor(id);
     if (st === 'sold' || st === 'traded') return;
     if (offerHref && st === 'available') { location.href = offerHref; return; }
     if (st === 'reserved' && !(offerHref && heldOffer(id))) { openNotify(id, !!offerHref); return; }
     if (offerHref && st !== 'reserved') return;
-    if (readBag().indexOf(id) === -1) { addToBag(id, from); return; }
+    if (readBag().indexOf(id) === -1) { addToBag(id); return; }
     var link = document.querySelector('a[data-bag-count]');
     if (link) link.click();
   }
@@ -2007,13 +1991,13 @@
       var holder = card.closest('[data-listing-id]');
       if (holder && holder.getAttribute('data-listing-section') === 'trade') return;   // offer link, or a reserved/traded state (0068)
       if (holder && holder.getAttribute('data-price-mode') === 'offers' && card.tagName === 'A') return;   // Make an offer (0158)
-      if (holder) addOrOpen(holder.getAttribute('data-listing-id'), card.getAttribute('data-offer-href'), 'card');
+      if (holder) addOrOpen(holder.getAttribute('data-listing-id'), card.getAttribute('data-offer-href'));
       return;
     }
     var cta = t.closest('[data-add-to-bag]');
-    if (cta) { addOrOpen(cta.getAttribute('data-add-to-bag'), cta.getAttribute('data-offer-href'), cta.closest('.hm-product-tile') ? 'tile' : 'cta'); return; }
+    if (cta) { addOrOpen(cta.getAttribute('data-add-to-bag'), cta.getAttribute('data-offer-href')); return; }
     var padd = t.closest('.site-player__add');
-    if (padd) { var cur = typeof current === 'function' ? current() : null; if (cur && cur.section !== 'trade') addOrOpen(cur.listing, padd.getAttribute('data-offer-href'), 'player'); return; }
+    if (padd) { var cur = typeof current === 'function' ? current() : null; if (cur && cur.section !== 'trade') addOrOpen(cur.listing, padd.getAttribute('data-offer-href')); return; }
     var checkoutBtn = t.closest('[data-bag-checkout]');
     if (checkoutBtn) { if (!checkoutBtn.disabled) startCheckout(checkoutBtn); return; }
     var remove = t.closest('.hm-bag-item__remove');
@@ -2662,7 +2646,6 @@
     var home = t.closest('.home-content');
     if (!home) return;
     var view = t.getAttribute('data-home-toggle');
-    if (home.getAttribute('data-view') !== view) track('view_toggled', { area: 'home', view: view });
     home.setAttribute('data-view', view);
     try { window.localStorage.setItem(HOME_VIEW_KEY, view); } catch (err) { /* storage blocked */ }
     // the pressed button is now hidden: keep the keyboard on the toggle that replaced it, in the same shelf (0126)
@@ -2673,11 +2656,6 @@
   // It flips .hm-page[data-plp-view] (plp.css shows the cards or the tiles); remembered in this browser apart from the
   // home, since the PLP starts in list and the home in grid.
   var PLP_VIEW_KEY = 'hm-plp-view';
-  // the grid | list view the visitor is looking at, for analytics (decision 0321): '' where the page has no toggle
-  function currentView() {
-    var el = document.querySelector('.hm-page[data-plp-view]') || document.querySelector('.home-content[data-view]');
-    return el ? (el.getAttribute('data-plp-view') || el.getAttribute('data-view') || '') : '';
-  }
   function initPlpView() {
     var page = document.querySelector('.hm-page[data-plp-view]');
     if (!page) return;
@@ -2691,7 +2669,6 @@
     var page = t.closest('.hm-page[data-plp-view]');
     if (!page) return;
     var view = t.getAttribute('data-plp-toggle');
-    if (page.getAttribute('data-plp-view') !== view) track('view_toggled', { area: 'plp', view: view });
     page.setAttribute('data-plp-view', view);
     try { window.localStorage.setItem(PLP_VIEW_KEY, view); } catch (err) { /* storage blocked */ }
     // the pressed button is now hidden: keep the keyboard on the one that replaced it, next to it
@@ -2709,50 +2686,6 @@
     var i = Math.min(total, Math.max(1, Math.round(g.scrollLeft / Math.max(1, g.clientWidth)) + 1));
     counter.textContent = i + '/' + total;
   }, true);
-
-  /* ---------------------------------------------------------------- 7b2. UX analytics (decision 0321) */
-
-  // Which ways in people use and how they reach a record. Cookieless (0131): every question is answered within one
-  // visit, never across days. Only names, places and positions are sent, never what people type.
-  document.addEventListener('click', function (e) {
-    var t = e.target;
-    if (!t || !t.closest) return;
-    var link = t.closest('a[href]');
-    if (!link) return;
-    var card = link.closest('.hm-product-card, .hm-product-tile');
-    if (card && /\/products\/[^/]+\/?$/.test(link.pathname || '')) {
-      var kind = card.classList.contains('hm-product-tile') ? 'tile' : 'card';   // grid and list are both in the page: count the kind clicked
-      var all = Array.prototype.slice.call(document.querySelectorAll('.hm-page .hm-product-' + kind));
-      track('listing_opened', { listing_id: (card.closest('[data-listing-id]') || card).getAttribute('data-listing-id') || '', kind: kind,
-        position: all.indexOf(card) + 1, view: currentView(), area: areaOf(card) });
-      return;
-    }
-    if (link.closest('.hm-product-card, .hm-product-tile, [data-newsletter-dialog]') || /#newsletter$/.test(link.getAttribute('href'))) return;
-    var area = areaOf(link);
-    if (area === 'page') return;   // in-page links: autocapture has them
-    track('nav_click', { area: area, label: labelOf(link), to: link.pathname || '' });
-  }, true);
-
-  // the newsletter: which form people start filling and which they send (newsletter.js tracks the signup with the same name)
-  function newsletterFormName(form) {
-    if (!form) return '';
-    if (form.closest('[data-newsletter-dialog]')) return 'dialog';
-    if (form.closest('.home-side-newsletter')) return 'home_side';
-    if (form.closest('.home-newsletter--mobile')) return 'home_mobile';
-    if (form.closest('.home-newsletter')) return 'home';
-    if (form.closest('.hm-footer, footer')) return 'footer';
-    return 'other';
-  }
-  var newsletterStarted = [];
-  document.addEventListener('focusin', function (e) {
-    var t = e.target;
-    if (!t || !t.matches || !t.matches('form[data-newsletter-endpoint] input[type="email"]')) return;
-    var form = t.form;
-    if (newsletterStarted.indexOf(form) !== -1) return;
-    newsletterStarted.push(form);
-    track('newsletter_started', { form: newsletterFormName(form) });
-  });
-  window.HighmuzikNewsletterForm = newsletterFormName;
 
   /* ---------------------------------------------------------------- 7c. newsletter dialog (decision 0121) */
 
@@ -2775,7 +2708,7 @@
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       e.preventDefault();
       newsletterReturn = opener;
-      if (!d.open) { d.showModal(); track('newsletter_opened', { from: areaOf(opener), label: labelOf(opener) }); }
+      if (!d.open) d.showModal();
       var email = d.querySelector('input[type="email"]');
       if (email && !email.closest('[hidden]')) email.focus();
       return;
