@@ -321,7 +321,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0326](0326-test-records-switch.md) | Settings (temporary): Toggle that shows or hides every Test import record in the shop, as a build filter | 2026-12-27 |
 | [0327](0327-landscape-4x3-video.md) | 4:3 landscape record videos / images (1440×1080, label full height on its grooves, suffix `_4x3`): admin Format select, Scanner clip tick + Images tab, Rips Videos 4x3 / Photos 4x3 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
-| [0329](0329-widescreen-16x9-video.md) | 16:9 video (1920×1080): label full height + grooves left and right, as 4:3; admin, server, Scanner, Images, A+B | accepted |
+| [0330](0330-widescreen-16x9-video.md) | 16:9 video (1920×1080): label full height + grooves left and right, as 4:3; admin, server, Scanner, Images, A+B | accepted |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |
 | [0322](0322-home-view-all-primary.md) | Home: "View all for sale" is a primary button (PDP's stays secondary) | 2026-12-27 |
 | [0320](0320-home-illustration-above-mix.md) | Home: illustration above the mix again (pinned), the mix scrolls over it (order of 0319 swapped) | 2026-12-27 |

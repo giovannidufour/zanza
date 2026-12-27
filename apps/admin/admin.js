@@ -179,7 +179,7 @@
     '9:16': { width: 1080, height: 1920, photo: 1368, minSeconds: 0, suffix: '_9x16', label: '9:16 (Reels, Stories)', grooves: true },
     // 0327 (Gio 2026-12-28): landscape, the label as tall as the frame, its grooves to the left and right
     '4:3': { width: 1440, height: 1080, photo: 1080, minSeconds: 0, suffix: '_4x3', label: '4:3 (landscape)', grooves: true },
-    // 0329: 16:9 as 4:3, wider (the label as tall as the frame, grooves left and right)
+    // 0330: 16:9 as 4:3, wider (the label as tall as the frame, grooves left and right)
     '16:9': { width: 1920, height: 1080, photo: 1080, minSeconds: 0, suffix: '_16x9', label: '16:9 (widescreen)', grooves: true }
   };
   // label side ÷ whole-record side of the scans we make: 3.8" label in the 180 mm square of a 7" (Scanner and Take photo),

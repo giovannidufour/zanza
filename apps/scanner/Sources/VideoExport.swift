@@ -9,7 +9,7 @@ import ImageIO
 /// Instagram's 3:4 profile grid shows) centred, sides cut, on the grooves of the side's whole-record scan (black without one),
 /// as long as the clip (reels over 3 minutes are not recommended).
 enum VideoFormat: String, CaseIterable, Identifiable {
-    case square = "1:1", portrait = "3:4", vertical = "9:16", landscape = "4:3", wide = "16:9"   // 4:3 = 0327, 16:9 = 0329
+    case square = "1:1", portrait = "3:4", vertical = "9:16", landscape = "4:3", wide = "16:9"   // 4:3 = 0327, 16:9 = 0330
     var id: String { rawValue }
     var width: Int { self == .landscape ? 1440 : self == .wide ? 1920 : 1080 }
     var height: Int {

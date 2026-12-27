@@ -1,4 +1,4 @@
-# 0329 · Widescreen 16:9 video
+# 0330 · Widescreen 16:9 video
 
 - Status: accepted
 - Date: 2026-12-28
