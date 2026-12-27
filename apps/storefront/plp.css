@@ -62,6 +62,26 @@ html[data-header-revealing] .plp-filters { transition: top 200ms ease-out, max-h
 .plp-layer::backdrop { background: var(--surface-accent); }
 .plp-layer__facets { display: flex; flex-direction: column; }
 .plp-filters__sort { align-self: flex-start; }   /* Figma: hug, at the top of the column */
+/* grid | list left of the sort (decision 0313): one row, hug, gap 4 as the PLP header controls */
+.plp-filters__tools { display: flex; align-items: center; gap: 4px; align-self: flex-start; }
+
+/* grid | list (decision 0313): every record carries its card (list) and its tile (grid, as the home); .hm-page
+   [data-plp-view] (scripts/site.js) shows one, and the toggle names the other view. Grid = 3 tiles per row in the
+   9 list columns (gap as the home grid); headings, empty message and pagination take the whole row. */
+.hm-page[data-plp-view="list"] [data-plp-view-of="grid"],
+.hm-page[data-plp-view="grid"] [data-plp-view-of="list"],
+.hm-page[data-plp-view="list"] [data-plp-toggle="list"],
+.hm-page[data-plp-view="grid"] [data-plp-toggle="grid"] { display: none; }
+.hm-page[data-plp-view="grid"] .plp-list {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--gutter-small); row-gap: var(--medium-small);
+}
+.hm-page[data-plp-view="grid"] .plp-list > :not(.plp-item) { grid-column: 1 / -1; }
+.plp-item, .plp-item__grid { min-width: 0; }
+@media (--mobile) {
+  /* grid on mobile = the home's mobile tiles: one per row, swipe gallery bleeding into the page margins (0121) */
+  .hm-page[data-plp-view="grid"] .plp-list { grid-template-columns: minmax(0, 1fr); --hm-gallery-bleed: var(--page-margin-mobile); }
+}
 
 /* Search results (Figma page `Search`, 2026-11-12): the same page as the PLP, plus on top `search field` (mobile only:
    on desktop the field is in the header), `search heading` (body/large, padding medium-small × small, as in Figma) and
