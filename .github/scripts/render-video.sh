@@ -33,6 +33,7 @@ W=1080; H=1080; PHOTO=1080; MIN_SECONDS=181; GROOVES=0
 case "$(jq -r '.name // ""' <<<"$start")" in
   *_3x4.mp4) H=1440; PHOTO=1368; MIN_SECONDS=0; GROOVES=1 ;;
   *_9x16.mp4) H=1920; PHOTO=1368; MIN_SECONDS=0; GROOVES=1 ;;
+  *_4x3.mp4) W=1440; H=1080; PHOTO=1080; MIN_SECONDS=0; GROOVES=1 ;;   # 0327: landscape, grooves left and right
 esac
 CROP=$((PHOTO < W ? PHOTO : W))
 # label side ÷ whole-record side: 3.8" in 180 mm (7"), 4" in 216 mm (Scanner 10"/12"), 3.8" in 260 / 310 mm (Take photo)

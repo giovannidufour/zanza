@@ -319,6 +319,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
 | [0324](0324-home-newsletter-position-setting.md) | Home mobile: newsletter after N records (admin → Settings), edge to edge | 2026-12-27 |
 | [0326](0326-test-records-switch.md) | Settings (temporary): Toggle that shows or hides every Test import record in the shop, as a build filter | 2026-12-27 |
+| [0327](0327-landscape-4x3-video.md) | 4:3 landscape record videos / images (1440×1080, label full height on its grooves, suffix `_4x3`): admin Format select, Scanner clip tick + Images tab, Rips Videos 4x3 / Photos 4x3 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |
 | [0322](0322-home-view-all-primary.md) | Home: "View all for sale" is a primary button (PDP's stays secondary) | 2026-12-27 |
 | [0320](0320-home-illustration-above-mix.md) | Home: illustration above the mix again (pinned), the mix scrolls over it (order of 0319 swapped) | 2026-12-27 |
