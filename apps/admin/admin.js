@@ -4772,6 +4772,57 @@
       });
       return err;
     }
+    // A bound shelf changes kind (decision 0300): its genre becomes a tag, or its tag a genre, on every record that has
+    // it (not only the ones on the shelf); the old one is deleted, collections that used it follow. Container, or a
+    // shelf with no tie or several: only the shelf changes.
+    var mv = useState(false), moving = mv[0], setMoving = mv[1];
+    async function changeKind(sh, kind) {
+      var b = boundTo(sh);
+      if (!b || !attrs || kind === 'container' || b.kind === kind) { saveStore(SH.setKind(dataRef.current.store, sh.id, kind)); return; }
+      var T = { genre: { list: 'genres', link: 'release_genres', col: 'genre_id', ids: 'genre_ids' }, tag: { list: 'tags', link: 'release_tags', col: 'tag_id', ids: 'tag_ids' } };
+      var from = T[b.kind], to = T[kind], was = attrs[from.list].filter(function (x) { return x.id === b.id; })[0];
+      if (!was) { saveStore(SH.setKind(dataRef.current.store, sh.id, kind)); return; }
+      setMoving(true);
+      try {
+        var ok = function (res) { if (res.error) throw new Error(res.error.message); return res.data; };
+        var same = attrs[to.list].filter(function (x) { return x.name.toLowerCase() === was.name.toLowerCase(); })[0];
+        var id = same ? same.id : ok(await sb.rpc('admin_save_entity', { p_kind: kind, p_id: null, p: { name: was.name } }));
+        var rel = [];
+        for (var f = 0; ; f += 1000) {
+          var part = ok(await sb.from(from.link).select('release_id').eq(from.col, b.id).order('release_id').range(f, f + 999));
+          rel = rel.concat(part.map(function (x) { return x.release_id; }));
+          if (part.length < 1000) break;
+        }
+        for (var i = 0; i < rel.length; i += 100) {
+          var chunk = rel.slice(i, i + 100), last = {}, has = {};
+          ok(await sb.from(to.link).select('release_id,' + to.col + ',position').in('release_id', chunk)).forEach(function (x) {
+            last[x.release_id] = Math.max(last[x.release_id] || 0, x.position || 0); if (x[to.col] === id) has[x.release_id] = true;
+          });
+          var add = chunk.filter(function (r) { return !has[r]; }).map(function (r) { var row = { release_id: r, position: (last[r] || 0) + 1 }; row[to.col] = id; return row; });
+          if (add.length) ok(await sb.from(to.link).insert(add));
+        }
+        if (rel.length) ok(await sb.from(from.link).delete().eq(from.col, b.id));
+        for (var j = 0; j < rel.length; j += 100) ok(await sb.rpc('sync_genres', { p_release_ids: rel.slice(j, j + 100) }));
+        // collections that used it keep working; hidden in the shop stays hidden
+        var cols = ok(await sb.from('collections').select('id,genre_ids,tag_ids'));
+        for (var c = 0; c < cols.length; c++) {
+          if ((cols[c][from.ids] || []).indexOf(b.id) < 0) continue;
+          var patch = {};
+          patch[from.ids] = cols[c][from.ids].filter(function (x) { return x !== b.id; });
+          patch[to.ids] = (cols[c][to.ids] || []).filter(function (x) { return x !== id; }).concat([id]);
+          ok(await sb.from('collections').update(patch).eq('id', cols[c].id));
+        }
+        var hid = ok(await sb.from(from.list).select('hidden').eq('id', b.id).maybeSingle());
+        if (hid && hid.hidden) ok(await sb.from(to.list).update({ hidden: true }).eq('id', id));
+        ok(await sb.rpc('admin_delete_entities', { p_kind: b.kind, p_ids: [b.id] }));
+        await sb.rpc('mark_site_build');
+        saveStore(SH.setLinks(SH.setKind(dataRef.current.store, sh.id, kind), sh.id, [{ kind: kind, id: id }]));
+        var fresh = await Promise.all([sb.from('genres').select('id,name,parent_id').order('name'), sb.from('tags').select('id,name').order('name')]);
+        if (!fresh[0].error && !fresh[1].error) setAttrs({ genres: fresh[0].data || [], tags: fresh[1].data || [] });
+        toast('“' + was.name + '” is now a ' + kind + ' on ' + plural(rel.length, 'record') + '. The shop updates in about 2 minutes.');
+      } catch (e) { setError('Not fully changed: ' + e.message + ' Pick the kind again to finish.'); }
+      setMoving(false);
+    }
     // ── the main view (decision 0295): one view writes the shop's genres, genre families and the records' genres and
     // tags by itself, a few seconds after each change. The other views stay free trials, with the button.
     var isMain = !!(data && data.views.main && data.views.main === data.view);
@@ -5227,8 +5278,8 @@
             h(Z.Input, { id: 'shelf-name', label: 'Name', value: name, autoFocus: !!open.fresh, onChange: function (e) { setName(e.target.value); } }),
             h(Z.Button, { type: 'submit', hierarchy: 'secondary', disabled: !name.trim() || name.trim() === sh.name }, 'Save')),
           h(Z.Input, { variant: 'select', id: 'shelf-kind', label: 'This is a', value: SH.kindOf(sh),
-            supportText: SH.kindOf(sh) === 'container' ? 'A container only groups what is under it.' : SH.kindOf(sh) === 'tag' ? 'A tag: a label next to the genre of a record.' : 'A genre: the label a record is filed under.',
-            onChange: function (e) { saveStore(SH.setKind(dataRef.current.store, sh.id, e.target.value)); } },
+            supportText: SH.kindOf(sh) === 'container' ? 'A container only groups what is under it.' : (SH.kindOf(sh) === 'tag' ? 'A tag: a label next to the genre of a record.' : 'A genre: the label a record is filed under.') + (boundTo(sh) ? ' Changing it turns the ' + boundTo(sh).kind + ' “' + sh.name + '” into a ' + (boundTo(sh).kind === 'genre' ? 'tag' : 'genre') + ' on every record that has it.' : ''),
+            disabled: moving, onChange: function (e) { changeKind(sh, e.target.value); } },
             SH.KINDS.map(function (k) { return h('option', { key: k, value: k }, KIND_LABEL[k]); })),
           // the shop genres and tags this shelf stands for (decision 0282): a pointer, no record changes
           attrs ? h(Z.EntityField, { id: 'shelf-links', label: 'Shop genres and tags', optional: true, allowCreate: false,
