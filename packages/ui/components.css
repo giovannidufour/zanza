@@ -325,12 +325,16 @@ a.hm-header__home:focus-visible { outline: auto; }   /* browser ring: no focus t
 .hm-header[data-device="mobile"] .hm-header__logo { height: 48px; }
 .hm-header__logo > svg,
 .hm-header__logo > img { display: block; height: 100%; width: auto; max-width: 100%; }
-.hm-header__logo > .hm-logo[data-type="raster"] { height: 100%; max-width: 100%; }
+.hm-header__logo > .hm-logo[data-type="raster"],
+.hm-header__logo > .hm-logo[data-type="mega-raster"] { height: 100%; max-width: 100%; }
 /* Logo type=raster (decision 0309): the PNG as a mask over currentColor, box at the image ratio (355 × 107) */
-.hm-logo[data-type="raster"] {
+.hm-logo[data-type="raster"],
+.hm-logo[data-type="mega-raster"] {
   display: block; aspect-ratio: 355 / 107; background-color: currentColor;
   -webkit-mask: var(--hm-logo-src) no-repeat left top / contain; mask: var(--hm-logo-src) no-repeat left top / contain;
 }
+/* type=mega-raster (decision 0311): Figma box 288 × 86 */
+.hm-logo[data-type="mega-raster"] { aspect-ratio: 288 / 86; }
 
 /* store name: 1px border divider/strong, padding 8, label/medium */
 .hm-header__name {

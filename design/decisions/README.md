@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0311](0311-header-lofi-logo.md) | Header: the low-fi logo (Logo type=mega-raster, pixels upscaled nearest) (a try) | 2026-12-27 |
 | [0310](0310-home-newsletter-sticky-and-card-tint.md) | Home: compact newsletter sticky bottom left; collection card hover = dashes + surface/hover (a try) | 2026-12-27 |
 | [0309](0309-header-raster-logo.md) | Header: the raster variant of the logo (Logo type=raster, PNG as mask over currentColor) | 2026-12-27 |
 | [0308](0308-compact-newsletter-on-support-1.md) | Compact newsletter: box on surface/support-1 without border, no outer padding (a try) | 2026-12-27 |
