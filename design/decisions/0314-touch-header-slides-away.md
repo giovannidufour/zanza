@@ -1,4 +1,4 @@
-# 0313 — Touch screens: the header slides away animated instead of following the page 1:1
+# 0314 — Touch screens: the header slides away animated instead of following the page 1:1
 
 **Date.** 2026-12-27 · **Status.** accepted · **Asked by.** Gio ("adesso l'header su mobile quando scrollo in basso e si nasconde è scattoso, sto usando Mobile Chrome su iPhone") · **Changes.** [0010](0010-sticky-header-is-site-behaviour.md) (scroll-down part, touch only)
 

@@ -2,7 +2,7 @@
 
    1. Header (desktop and mobile)
       - scroll down: it follows the page 1:1 (moves up by exactly the scrolled amount until it is out), no delay;
-        on touch screens it slides away animated instead (decision 0313: a 1:1 follow judders on iOS)
+        on touch screens it slides away animated instead (decision 0314: a 1:1 follow judders on iOS)
       - scroll up: it comes back sticky at the top (animated reveal, see base.css [data-revealing])
    2. Player (packages/ui Player, rendered once per page outside .hm-page)
       - a PlayerButton with data-sample-src plays its sample; the PlayerButtons of the same product are the queue
@@ -68,7 +68,7 @@
 
     var REVEAL_AFTER = 4;         // px of upward scroll before revealing, so trackpad / iOS bounce jitter doesn't flicker it
     var HIDE_AFTER = 4;           // touch: px of downward scroll before the animated hide, same idea
-    // Touch screens (decision 0313): the page scrolls on the compositor and scroll events arrive late, so a header moved
+    // Touch screens (decision 0314): the page scrolls on the compositor and scroll events arrive late, so a header moved
     // 1:1 by script lags a frame behind and judders (iPhone, 2026-12-27). There it hides with the same animated slide
     // as the reveal; mouse / trackpad keep the 1:1 follow.
     var touch = window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)');
