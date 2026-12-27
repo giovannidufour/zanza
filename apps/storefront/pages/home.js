@@ -92,10 +92,11 @@ function Shelf({ id, title, meta, items, url, divider, viewAll }) {
       h(Z.Button, { hierarchy: 'secondary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
 }
 
-// SoundCloud's visual player for a track page (decision 0305): artwork big, no comments / reposts / related tracks
+// SoundCloud's classic player for a track page, 166 high (decision 0305, Gio chose it over the square visual one):
+// no comments / reposts / related tracks
 function mixSrc(url) {
   const q = new URLSearchParams({ url, color: '#000000', auto_play: 'false', hide_related: 'true', show_comments: 'false',
-    show_user: 'true', show_reposts: 'false', show_teaser: 'false', visual: 'true' });
+    show_user: 'true', show_reposts: 'false', show_teaser: 'false', visual: 'false' });
   return `https://w.soundcloud.com/player/?${q}`;
 }
 
