@@ -329,6 +329,11 @@ assert.deepStrictEqual(S.clean({ n: 9, list: [{ id: 'a', name: 'A', row: 0 }, { 
   assert.deepStrictEqual(nl.store.list.map((s) => S.linksOf(s).map((l) => l.id).join()), ['', 'g3', 't1', 'new:genre:brand new', 'gX']);
   assert.deepStrictEqual(nl.missing, [{ kind: 'genre', name: 'Brand New', id: 'new:genre:brand new' }]);
   assert.deepStrictEqual(S.linkPlan(nl.store, { r1: { shelf: 'a', sub: 'a2' } }, ['r1']), { r1: { genres: ['g3'], tags: ['t1'] } });
+  // the genre families of the tree: nearest genre shelf above, containers and tags stepped over
+  const fam = { n: 9, list: [{ id: 'a', name: 'Dancehall', row: 0, links: [{ kind: 'genre', id: 'gD' }] }, { id: 'b', name: 'Box', row: 0, parent: 'a', kind: 'container' },
+    { id: 'c', name: 'Late', row: 0, parent: 'b', links: [{ kind: 'genre', id: 'gL' }] }, { id: 'd', name: 'Pick', row: 0, parent: 'c', kind: 'tag', links: [{ kind: 'tag', id: 't1' }] },
+    { id: 'e', name: '00s', row: 0, parent: 'd', links: [{ kind: 'genre', id: 'g0' }] }, { id: 'f', name: 'Loose', row: 1 }, { id: 'g', name: 'Late again', row: 1, links: [{ kind: 'genre', id: 'gL' }] }] };
+  assert.deepStrictEqual(S.genreParents(fam), { gD: null, gL: 'gD', g0: 'gL' });
   // a line with tags only leaves the genres alone
   const only = S.linkChanges({ r9: { genres: [], tags: ['t'] } }, { r9: ['keep'] }, {});
   assert.deepStrictEqual(only, { genres: {}, tags: { r9: ['t'] } });

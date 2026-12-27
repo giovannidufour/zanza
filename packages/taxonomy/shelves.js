@@ -319,6 +319,22 @@
     });
     return { store: { n: store.n, list: list }, missing: missing };
   }
+  // Bound parents (decision 0294): the genre families the tree stands for. A shelf tied to exactly one genre is that
+  // genre; its parent is the genre of the nearest shelf above it that is tied to exactly one genre (containers, tags
+  // and shelves with several ties are stepped over), or none at the top. { genreId: parentId | null }. A genre on two
+  // shelves keeps the first one met; a genre under itself is left out.
+  function genreParents(store) {
+    var out = {};
+    function genreOf(s) { var l = linksOf(s); return l.length === 1 && l[0].kind === 'genre' ? l[0].id : null; }
+    store.list.forEach(function (s) {
+      var id = genreOf(s), line = id ? path(store, s.id) : null;
+      if (!line || id in out) return;
+      var parent = null;
+      for (var i = line.length - 2; i >= 0 && !parent; i--) parent = genreOf(line[i]);
+      if (parent !== id) out[id] = parent;
+    });
+    return out;
+  }
   // the plan against what the records have now ({ releaseId: [ids in order] }): genres are replaced when the plan has
   // some and they differ (same ids in the same order = nothing to do), tags are only added.
   function linkChanges(plan, haveGenres, haveTags) {
@@ -332,7 +348,7 @@
     return { genres: genres, tags: tags };
   }
 
-  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
+  return { KINDS: KINDS, kindOf: kindOf, setKind: setKind, linksOf: linksOf, setLinks: setLinks, linkPlan: linkPlan, linkChanges: linkChanges, nameLinks: nameLinks, genreParents: genreParents, ROWS: ROWS, TRAY: TRAY, empty: empty, valid: valid, clean: clean, find: find, rows: rows, add: add, rename: rename, remove: remove,
     move: move, moveRow: moveRow, place: place, step: step, children: children, shelfOf: shelfOf, subOf: subOf, on: on, inSub: inSub, loose: loose, looseIn: looseIn, draw: draw,
     held: held, targets: targets, nest: nest, pour: pour, path: path, label: label, below: below, at: at, nodeOf: nodeOf, within: within,
     FIRST: FIRST, views: views, viewRow: viewRow, viewOf: viewOf, addView: addView, renameView: renameView, showView: showView, removeView: removeView, copyPlaced: copyPlaced };
