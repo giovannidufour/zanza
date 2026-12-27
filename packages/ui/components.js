@@ -206,8 +206,9 @@
   function Logo(props) {
     // Figma `logo` type=raster (decision 0309): Gio's raster wordmark, a PNG (black on transparent) used as a mask over
     // currentColor, so it keeps text/strong in every colour mode. `src` = the PNG's URL (the page knows its asset path).
-    if (props.type === 'raster') {
-      return h('span', Object.assign({ className: cx('hm-logo', props.className), 'data-type': 'raster', 'aria-hidden': 'true',
+    // type=mega-raster (decision 0311): the same mask, Gio's low-fi pixel wordmark (100 × 30 px source, upscaled ×8 nearest).
+    if (props.type === 'raster' || props.type === 'mega-raster') {
+      return h('span', Object.assign({ className: cx('hm-logo', props.className), 'data-type': props.type, 'aria-hidden': 'true',
         style: Object.assign({ '--hm-logo-src': 'url("' + props.src + '")' }, props.style) }, omit(props, ['className', 'type', 'src', 'style'])));
     }
     return h('svg', Object.assign({
