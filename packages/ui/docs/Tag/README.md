@@ -1,6 +1,6 @@
 # Tag
 
-A static label chip (`Tag`, Figma `tag item`) and a wrapping list of them (`TagGroup`, Figma `tag group`). Non-interactive: no states. Figma's `orientation` axis is not ported (both variants are horizontal).
+A static label chip (`Tag`, Figma `tag item`) and a wrapping list of them (`TagGroup`, Figma `tag group`). A tag with `href` is a link and has hover / pressed / focus states (decision 0292); without `href` it never shows a state. Figma's `orientation` axis is not ported (both variants are horizontal).
 
 ## API
 
@@ -11,7 +11,8 @@ A static label chip (`Tag`, Figma `tag item`) and a wrapping list of them (`TagG
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `kind` | `"genre" \| "tag"` | `genre` | Figma: `kind`. genre = a genre (surface-support-1), tag = one of the shop's own tags (surface-support-2, decision 0278). |
-| `href` | `string` |  | Renders the tag as a link (&lt;a>). Same look; hover/focus states are not designed yet. |
+| `state` | `"default" \| "hover" \| "pressed" \| "focus"` | `default` | Figma: `state`. Forces an interaction state for docs; in the page hover / pressed / focus come from :hover / :active / :focus-visible on a tag with `href` (decision 0292). |
+| `href` | `string` |  | Renders the tag as a link (&lt;a>). Hover = tag-overlay-hover, pressed = tag-overlay-pressed over the kind colour, keyboard focus = 2px tag-border-focus ring inside (decision 0292). |
 | `size` | `"extra-small" \| "small" \| "medium" \| "large"` | `small` | Figma: `size`. extra-small = 18px, small = 22px, medium = 24px, large = 28px. |
 | `children` * | `ReactNode` |  | Label text. Figma: `Label`. |
 
@@ -26,7 +27,7 @@ A static label chip (`Tag`, Figma `tag item`) and a wrapping list of them (`TagG
 
 ## Tokens
 
-Background `surface-support-1` · text `text-strong`.
+Background `surface-support-1` (kind genre) / `surface-support-2` (kind tag) · text `text-strong` · state layer over the background `tag-overlay-default` / `tag-overlay-hover` / `tag-overlay-pressed` · focus ring (2px inside) `tag-border-focus`.
 
 ## Dimensions (Figma)
 

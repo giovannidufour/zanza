@@ -293,13 +293,15 @@
   var TAG_TYPE = { 'extra-small': 'body-extra-small', small: 'body-extra-small', medium: 'body-small', large: 'body-medium' };   // Figma text style per size
   function Tag(props) {
     var size = props.size || 'small';
-    // href: the tag is a link (shop: the PLP filtered by it). Interaction states not designed yet (Gio 2026-11-10: ignore for now).
+    // href: the tag is a link (shop: the PLP filtered by it). Hover / pressed / focus come from the pseudo-classes (decision 0292);
+    // `state` forces one for docs (0009).
     return h(props.href ? 'a' : 'span', Object.assign({
       className: cx('hm-tag', props.className),
       'data-size': size,
       // kind (decision 0278): a shop tag is on surface/support-2, a genre (default) on surface/support-1
-      'data-kind': props.kind === 'tag' ? 'tag' : undefined
-    }, omit(props, ['size', 'kind', 'children', 'className', '_typeClass'])),
+      'data-kind': props.kind === 'tag' ? 'tag' : undefined,
+      'data-state': props.state && props.state !== 'default' ? props.state : undefined
+    }, omit(props, ['size', 'kind', 'state', 'children', 'className', '_typeClass'])),
       h('span', { className: cx('hm-tag__label', props._typeClass || TAG_TYPE[size]) }, props.children));
   }
 

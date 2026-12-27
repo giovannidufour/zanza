@@ -422,13 +422,22 @@ a.hm-header__home:focus-visible { outline: auto; }   /* browser ring: no focus t
   justify-content: center;
   box-sizing: border-box;
   border-radius: 0;
-  background: var(--surface-support-1);
+  background-color: var(--surface-support-1);
   color: var(--text-strong);
   white-space: nowrap;
 }
 /* kind=tag (decision 0278): the shop's own tags, apart from the genres */
-.hm-tag[data-kind="tag"] { background: var(--surface-support-2); }
-a.hm-tag { text-decoration: none; }   /* a tag with href: same look, no interaction states yet (open.md) */
+.hm-tag[data-kind="tag"] { background-color: var(--surface-support-2); }   /* -color: keeps the state layer (0292) */
+/* state (decision 0292, Figma tag item `state`): a tag with href. Hover / pressed = a second layer over the kind colour
+   (tag-overlay-*), so one token works for genre and tag; focus = 2px ring inside, the tag does not grow. */
+.hm-tag { background-image: linear-gradient(var(--tag-overlay-default), var(--tag-overlay-default)); }
+a.hm-tag { text-decoration: none; }
+.hm-tag[data-state="hover"] { background-image: linear-gradient(var(--tag-overlay-hover), var(--tag-overlay-hover)); }
+@media (hover: hover) { a.hm-tag:hover { background-image: linear-gradient(var(--tag-overlay-hover), var(--tag-overlay-hover)); } }   /* 0043 */
+a.hm-tag:active,
+.hm-tag[data-state="pressed"] { background-image: linear-gradient(var(--tag-overlay-pressed), var(--tag-overlay-pressed)); }
+a.hm-tag:focus-visible,
+.hm-tag[data-state="focus"] { outline: 2px solid var(--tag-border-focus); outline-offset: -2px; }
 /* type: the label carries body-extra-small (extra-small, small) | body-small (medium) | body-medium (large) */
 .hm-tag[data-size="extra-small"] { padding: 2px 4px; }
 .hm-tag[data-size="small"]       { padding: 4px 8px; }
