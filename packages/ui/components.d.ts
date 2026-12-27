@@ -642,6 +642,20 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
 }
 export declare function Checkbox(props: CheckboxProps): JSX.Element;
 
+/** Mirrors the Figma component `toggle` (page `controls`, state off | on). An on / off setting that applies at once
+ *  (decision 0298). A native checkbox with role="switch": every prop that is not listed here goes to the <input>. */
+export interface ToggleProps extends Omit<InputHTMLAttributes<HTMLInputElement>, "type"> {
+  /** Text next to the track. Figma: `label text`. */
+  label?: ReactNode;
+  /** Native checked (controlled, with onChange). Figma: state=on. */
+  checked?: boolean;
+  /** Hide the label visually; it stays the accessible name (e.g. "Show <genre> in the shop" on a table row). Figma: `label` = false. */
+  hideLabel?: boolean;
+  /** Documentation only: pins the Figma state when `checked` is not given. Do not use in product code. */
+  state?: "off" | "on";
+}
+export declare function Toggle(props: ToggleProps): JSX.Element;
+
 /** Mirrors the Figma component `dialog` (page dialog). A modal confirmation on the native <dialog> (showModal):
  *  focus trapped, Esc = cancel, focus back to the opener. Admin: before every bulk action (decision 0025). */
 export interface DialogProps extends Omit<HTMLAttributes<HTMLDialogElement>, "title"> {

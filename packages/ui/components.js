@@ -1568,6 +1568,19 @@
       h('span', { className: 'hm-checkbox__label body-medium' }, props.label || props.children));
   }
 
+  /* ── Toggle (Figma: page `controls` → `toggle`, state off | on, boolean `label`; decision 0298) ──
+     An on / off setting that applies at once. A native checkbox with role="switch": the track and knob are drawn
+     by CSS from :checked. Every prop not listed goes to the <input>. */
+  function Toggle(props) {
+    var attrs = Object.assign({ type: 'checkbox', role: 'switch', className: 'hm-toggle__control' },
+      omit(props, ['label', 'state', 'className', 'style', 'children', 'hideLabel']));
+    if (props.checked === undefined && props.state) { attrs.checked = props.state === 'on'; attrs.readOnly = true; }
+    return h('label', { className: cx('hm-toggle', props.hideLabel && 'hm-toggle--hide-label', props.className), style: props.style },
+      h('input', attrs),
+      h('span', { className: 'hm-toggle__track', 'aria-hidden': 'true' }, h('span', { className: 'hm-toggle__knob' })),
+      h('span', { className: 'hm-toggle__label body-medium' }, props.label || props.children));
+  }
+
   /* ── Dialog ────────────────────────────────────────────────────────────
      Figma: page `dialog` → `dialog` (2026-11-10): surface/base (opaque white in every mode), 1px border-divider-strong,
      padding 16, gap 24; content = title (label/large, uppercase) + body (body/medium), gap 8; actions right-aligned,
@@ -2333,7 +2346,7 @@
   return { Button: Button, Pagination: Pagination, Tabs: Tabs, Tab: Tab, Header: Header, Logo: Logo, Breadcrumbs: Breadcrumbs, ActiveFilter: ActiveFilter, Tag: Tag, TagGroup: TagGroup,
            PlayerButton: PlayerButton, IconButton: IconButton, Player: Player, ProductInfo: ProductInfo, ProductCard: ProductCard, BagItem: BagItem, OrderItem: OrderItem, OrderRow: OrderRow, BagSummary: BagSummary, RelatedProducts: RelatedProducts, ProductReturnCard: ProductReturnCard, Gallery: Gallery, HamburgerIcon: HamburgerIcon, PlayIcon: PlayIcon, PauseIcon: PauseIcon, PreviousIcon: PreviousIcon, NextIcon: NextIcon, CloseIcon: CloseIcon,
            Input: Input, DropZone: DropZone, FileList: FileList, FileItem: FileItem, SearchIcon: SearchIcon, ChevronDownIcon: ChevronDownIcon, ChevronDownLargeIcon: ChevronDownLargeIcon, DragHandleIcon: DragHandleIcon,
-           Checkbox: Checkbox, Alert: Alert, Divider: Divider, ActionPanel: ActionPanel, ListingStatus: ListingStatus, ListingLine: ListingLine, SquareIcon: SquareIcon, SquareTickIcon: SquareTickIcon, SquareMinusIcon: SquareMinusIcon, Dialog: Dialog, Toast: Toast, ToastRegion: ToastRegion,
+           Checkbox: Checkbox, Toggle: Toggle, Alert: Alert, Divider: Divider, ActionPanel: ActionPanel, ListingStatus: ListingStatus, ListingLine: ListingLine, SquareIcon: SquareIcon, SquareTickIcon: SquareTickIcon, SquareMinusIcon: SquareMinusIcon, Dialog: Dialog, Toast: Toast, ToastRegion: ToastRegion,
            EntityField: EntityField, EntityChip: EntityChip, LinkedInput: LinkedInput, XThinIcon: XThinIcon, PlusSmallThinIcon: PlusSmallThinIcon, TickLargeThinIcon: TickLargeThinIcon, ClockCounterClockwiseIcon: ClockCounterClockwiseIcon, EnvelopeIcon: EnvelopeIcon,
            Radio: Radio, RadioGroup: RadioGroup, RadioEmptyIcon: RadioEmptyIcon, RadioDotIcon: RadioDotIcon,
            Filter: Filter, FilterBlock: FilterBlock, FilterChildren: FilterChildren, Filters: Filters,

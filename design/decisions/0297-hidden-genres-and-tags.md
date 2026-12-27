@@ -10,4 +10,4 @@
 
 **Rule.** Hidden = never visible to a buyer, still usable by Gio.
 
-**Not in Figma (design/open.md).** The "In the shop" column and the row hover are not drawn.
+**Figma.** Page Attributes, screens genres and tags: columns "Inside" and "In the shop", first row in hover. The checkbox became a toggle the same day ([0298](0298-toggle.md)), on phone rows too.
