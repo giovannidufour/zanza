@@ -1763,6 +1763,14 @@ button.hm-capture-slot { cursor: pointer; }
 /* the field row wraps under 200px of email (Figma footer newsletter, email minWidth 200) */
 .hm-home-newsletter .hm-footer-newsletter__row { flex-wrap: wrap; }
 .hm-home-newsletter .hm-footer-newsletter__input { min-width: 200px; }
+/* compact (Figma `home newsletter compact`, decision 0306): a solid 1px divider/strong box on surface/base, gap small;
+   the field over a primary Subscribe that fills the width. The field on surface/base is an instance override in Figma
+   (Gio: "poi decideremo", design/open.md) */
+.hm-home-newsletter[data-compact] .hm-home-newsletter__box { border: 1px solid var(--border-divider-strong); background: var(--surface-base); }
+.hm-footer-newsletter[data-layout="stacked"] .hm-footer-newsletter__row { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+.hm-footer-newsletter[data-layout="stacked"] .hm-footer-newsletter__input { min-width: 0; }
+.hm-footer-newsletter[data-layout="stacked"] .hm-footer-newsletter__row > .hm-button { width: 100%; }
+.hm-home-newsletter[data-compact] .hm-input__field { background: var(--surface-base); }
 
 /* product tile: media, title block, price row, button; gap small. Hover = surface/hover on the whole tile (as the
    product card, decision 0088), pointer devices only. */

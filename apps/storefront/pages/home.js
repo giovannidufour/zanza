@@ -5,8 +5,8 @@
      width under the intro; none → no row
    - no side column (decision 0304, Gio 2026-12-27: "alla fine i miei entry points sono i collections"): the genre and tag
      links of 0266 / 0302 are off the home; genresOf and Gio's saved list (`home.links`) stay, to bring them back
-   - mix (TRY, decision 0305): with site.json → homeMix.url, the first column (3 of 12, desktop) holds Gio's SoundCloud
-     mix in SoundCloud's player and the main goes back to 9 columns, 3 tiles per row; mobile leaves it out
+   - mix (TRY, decision 0305): with site.json → homeMix.url, the first column (3 of 12, desktop) holds a decorative
+     illustration, Gio's SoundCloud mix in SoundCloud's player and the compact newsletter (decision 0306) and the main goes back to 9 columns, 3 tiles per row; mobile leaves it out
    - main (all 12 columns, 4 tiles per row on desktop, decision 0304): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
      in the same order (decision 0167).
@@ -112,9 +112,13 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
   const intro = textOf(site, 'short.home', 'intro');
   const mix = (site.homeMix || {}).url;
 
-  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', className: 'home-newsletter' },
-    h(Z.FooterNewsletter, { id: 'home-newsletter', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true,
-      note: ['Get them in your inbox as they’re listed. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] })) : null;
+  const note = ['Get them in your inbox as they’re listed. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')];
+  // with the mix column (0305) the dashed box between the shelves is for mobile only; desktop has the compact one in the
+  // side (decision 0306)
+  const newsletter = nl.action ? h(Z.HomeNewsletter, { id: 'newsletter', className: mix ? 'home-newsletter home-newsletter--mobile' : 'home-newsletter' },
+    h(Z.FooterNewsletter, { id: 'home-newsletter', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
+  const sideNewsletter = mix && nl.action ? h(Z.HomeNewsletter, { id: 'newsletter-side', compact: true, className: 'home-side-newsletter' },
+    h(Z.FooterNewsletter, { id: 'home-newsletter-side', layout: 'stacked', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true, note })) : null;
 
   return h('div', { className: 'hm-page' },
     h(SiteHeader, { site, url, current: 'home' }),
@@ -123,9 +127,12 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
       h('div', { className: 'home-intro' },
         h(Z.HomeIntro, null, intro, nl.action ? h(React.Fragment, null, ' ', h('a', { href: '#newsletter' }, 'Subscribe to newsletter')) : null)),
       collections.length ? h(Z.HomeCollections, { className: 'home-collections', collections }) : null,
-      mix ? h('aside', { className: 'home-side home-mix', 'aria-label': 'Mix' },
+      mix ? h('aside', { className: 'home-side home-mix' },
+        // decorative (Gio 2026-12-27, Figma `zanza logo` in the side, multiply): no alt text
+        h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 }),
         h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
-          allow: 'autoplay', scrolling: 'no', frameBorder: '0' })) : null,
+          allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
+        sideNewsletter) : null,
       h('div', { className: mix ? 'home-main' : 'home-main home-main--full', id: 'home-main' },
         newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length }) : null,
         newsletter,

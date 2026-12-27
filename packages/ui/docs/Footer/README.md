@@ -46,6 +46,7 @@ The site footer, the same on every shop page, after `<main>` ([0076](../../../..
 | `name` | `string` | `email` | Name of the email field sent to the provider. |
 | `submitLabel` | `ReactNode` | `Subscribe` | Button text (secondary). |
 | `note` | `ReactNode` |  | Figma `note`: what you get and how double opt-in works, ending with the Privacy link (underlined). Describes the field. |
+| `layout` | `'row' \| 'stacked'` | `row` | stacked (Figma `home newsletter compact`, decision 0306): the field over a primary Subscribe that fills the width. |
 
 `*` required.
 <!-- /api -->
