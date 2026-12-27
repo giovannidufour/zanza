@@ -71,10 +71,16 @@ function titleLinksOf(row, artists) {
   });
 }
 
-function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = []) {
+function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = [], hiddenTags = new Set()) {
   const r = row.release;
   const lines = (r.lines || []).slice().sort((a, b) => a.position - b.position);
   const photos = row.photo_keys.map(mediaUrl);
+  // hidden in the shop (decision 0297): a hidden genre / tag is left out of everything the shop prints or filters by;
+  // `genres_full` / `tags_full` keep every name, for the collections only
+  const hiddenGenres = new Set(genreRows.filter((g) => g.hidden).map((g) => g.name));
+  const shownG = (names) => names.filter((n) => !hiddenGenres.has(n));
+  const genresFull = Collections.withParents(r.genres || [], genreRows);
+  const tagsFull = (r.tag_rows || []).slice().sort((a, b) => a.position - b.position).map((t) => t.tag.name);
   return {
     listing: {
       id: row.id,
@@ -115,12 +121,14 @@ function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = []) {
       country: r.country,
       format: r.format,
       macro_genre: r.macro_genre,   // Discogs genre (Reggae), not shown as a filter (0048)
-      genres: r.genres,             // genres (Discogs styles), in order
+      genres: r.genres && shownG(r.genres),   // genres (Discogs styles), in order
       // + the genres that contain them (decision 0282): what filters, collections and the search match; not printed
-      genres_all: Collections.withParents(r.genres || [], genreRows),
+      genres_all: shownG(genresFull),
+      genres_full: genresFull,
       // name → name of the genre it is inside, for the genres above: the PLP filter nests them (decision 0296)
-      genre_parents: genreParentNames(Collections.withParents(r.genres || [], genreRows), genreRows),
-      tags: (r.tag_rows || []).slice().sort((a, b) => a.position - b.position).map((t) => t.tag.name),   // the shop's own tags
+      genre_parents: genreParentNames(shownG(genresFull), genreRows, hiddenGenres),
+      tags: tagsFull.filter((n) => !hiddenTags.has(n)),   // the shop's own tags
+      tags_full: tagsFull,
       tracklist: r.tracklist,
       // Discogs credits (decision 0148): every role, in Discogs order; not shown, the search uses the producers
       // (pages/plp.js searchTextOf). aliases = the person's other spellings ("C.S. Dodd", "Coxsone").
@@ -186,24 +194,41 @@ async function fromSupabase(env, site, fetchImpl = fetch) {
   }
   const families = await labelFamilies(env, fetchImpl);
   const genreRows = await genreParents(env, fetchImpl);
-  return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists, families, genreRows));
+  const hiddenTags = await hiddenTagNames(env, fetchImpl);
+  return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists, families, genreRows, hiddenTags));
 }
 
-function genreParentNames(names, genreRows) {
+function genreParentNames(names, genreRows, hidden = new Set()) {
   const byId = new Map(genreRows.map((g) => [g.id, g])), byName = new Map(genreRows.map((g) => [g.name, g])), out = {};
-  for (const n of names) { const g = byName.get(n), par = g && g.parent_id && byId.get(g.parent_id); if (par) out[n] = par.name; }
+  for (const n of names) {
+    let par = byName.get(n), steps = 0;
+    do { par = par && par.parent_id && byId.get(par.parent_id); } while (par && hidden.has(par.name) && ++steps < 20);   // a hidden parent is stepped over
+    if (par && !hidden.has(par.name)) out[n] = par.name;
+  }
   return out;
 }
 
 // genre families (migration 0056, decision 0282): [{ id, name, parent_id }]. A database before 0056 has no parent_id
 // (PostgREST answers 400): no families, every genre stands alone.
 async function genreParents(env, fetchImpl = fetch) {
-  const res = await fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/genres?select=id,name,parent_id`, {
+  const get = (cols) => fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/genres?select=${cols}`, {
     headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' }
   });
+  let res = await get('id,name,parent_id,hidden');
+  if (res.status === 400) res = await get('id,name,parent_id');   // before migration 0062: nothing is hidden
   if (res.status === 400) return [];
   if (!res.ok) throw new Error(`Supabase genres: ${res.status} ${await res.text()}`);
   return res.json();
+}
+
+// the tags hidden in the shop (migration 0062, decision 0297); a database before it has none
+async function hiddenTagNames(env, fetchImpl = fetch) {
+  const res = await fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/tags?select=name&hidden=is.true`, {
+    headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' }
+  });
+  if (res.status === 400) return new Set();
+  if (!res.ok) throw new Error(`Supabase tags: ${res.status} ${await res.text()}`);
+  return new Set((await res.json()).map((t) => t.name));
 }
 
 // label families (migration 0053, decision 0238): slug → the other labels of its family [{ slug, name }], i.e. every

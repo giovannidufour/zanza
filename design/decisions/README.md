@@ -317,3 +317,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0297](0297-hidden-genres-and-tags.md) | Attributes: each genre / tag shown or hidden in the shop (migration 0062); hover state on admin table rows | 2026-12-27 |

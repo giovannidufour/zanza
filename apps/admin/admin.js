@@ -2812,6 +2812,24 @@
     function load() {
       return sb.rpc('admin_attributes').then(function (res) { if (res.error) setError(res.error.message); else setData(res.data); });
     }
+    // hidden in the shop (decision 0297, migration 0062): genres and tags only; a failed read only hides the column
+    var hd = useState(null), hiddenIds = hd[0], setHiddenIds = hd[1];
+    useEffect(function () {
+      Promise.all([sb.from('genres').select('id,hidden'), sb.from('tags').select('id,hidden')]).then(function (res) {
+        if (res[0].error || res[1].error) return;
+        var o = {}; res[0].data.concat(res[1].data).forEach(function (x) { if (x.hidden) o[x.id] = true; });
+        setHiddenIds(o);
+      });
+    }, []);
+    function setShown(r, shown) {
+      var was = hiddenIds, next = Object.assign({}, hiddenIds); if (shown) delete next[r.id]; else next[r.id] = true;
+      setHiddenIds(next);
+      sb.from(kind.list).update({ hidden: !shown }).eq('id', r.id).then(function (res) {
+        if (res.error) { setHiddenIds(was); setMessage({ error: true, text: 'Not changed: ' + res.error.message }); return; }
+        sb.rpc('mark_site_build');
+        toast('“' + r.name + '” is ' + (shown ? 'shown' : 'hidden') + ' in the shop. Live in about 2 minutes.');
+      });
+    }
     useEffect(function () { load(); }, []);
     if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not load the attributes: ' + error);
     if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
@@ -2902,7 +2920,9 @@
     var nameById = {};
     rows.forEach(function (r) { nameById[r.id] = r.name; });
     var insideOf = function (r) { return kind.key === 'genre' && r.parent_id ? nameById[r.parent_id] || null : null; };
-    var cols = kind.aliases ? ['Name', 'Also written as', 'Discogs', 'Records'] : kind.key === 'genre' ? ['Name', 'Inside', 'Records'] : ['Name', 'Records'];
+    var canHide = !kind.aliases && !!hiddenIds;
+    var shopBox = function (r) { return h(Z.Checkbox, { id: 'shop-' + r.id, hideLabel: !mobile, label: mobile ? 'In the shop' : 'Show ' + r.name + ' in the shop', checked: !hiddenIds[r.id], onChange: function (e) { setShown(r, e.target.checked); } }); };
+    var cols = kind.aliases ? ['Name', 'Also written as', 'Discogs', 'Records'] : (kind.key === 'genre' ? ['Name', 'Inside'] : ['Name']).concat(canHide ? ['In the shop'] : [], ['Records']);
     return h('div', { className: 'admin-section admin-listings' },
       h('h1', { className: 'label-extra-large' }, 'Attributes'),
       h(Z.Tabs, { value: kind.key, onValueChange: pickTab, 'aria-label': 'Attribute type' },
@@ -2913,7 +2933,7 @@
         h(Z.Button, { hierarchy: 'secondary', href: '#attributes/' + kind.key + '/new' }, 'New ' + kind.one)),
       mobile ? h('ul', { id: 'attributes-table', className: 'admin-rows' }, visible.length ? visible.map(function (r) {
         var meta = (kind.aliases ? [(r.aliases || []).length ? 'Also ' + r.aliases.join(', ') : null, r.discogs_id ? 'Discogs ' + r.discogs_id : null] : [])
-          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record')]).filter(Boolean).join(' · ');
+          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record'), canHide && hiddenIds[r.id] ? 'Hidden in the shop' : null]).filter(Boolean).join(' · ');
         return h(Z.ListingRow, { key: r.id, href: '#attributes/' + kind.key + '/' + r.id, title: r.name, meta: meta,
           select: h(Z.Checkbox, { id: 'select-' + r.id, hideLabel: true, label: 'Select ' + r.name,
             checked: selected.indexOf(r.id) >= 0, onChange: function (e) { toggle(r.id, e.target.checked); } }) });
@@ -2931,6 +2951,7 @@
               kind.aliases ? h('td', null, (r.aliases || []).join(', ') || '—') : null,
               kind.aliases ? h('td', { className: 'num' }, r.discogs_id || '—') : null,
               kind.key === 'genre' ? h('td', null, insideOf(r) || '—') : null,
+              canHide ? h('td', null, shopBox(r)) : null,
               h('td', { className: 'num price' }, r.records));
           }) : h('tr', null, h('td', { colSpan: cols.length + 1 }, q ? 'Nothing matches “' + query.trim() + '”.' : 'No ' + kind.list + ' yet.'))))),
       dialog);
