@@ -594,6 +594,55 @@ final class AppModel: ObservableObject {
         }
     }
 
+    // MARK: A+B video (0328, Gio 2026-12-28: "un'opzione A+B come su admin", the admin's 0191)
+    /// The clips that can go in an A+B video: assigned (session clip) or already written, with the label scan of their side
+    func combinedCandidates() -> [ClipTarget] { drafts.clips.filter { combinedPart($0) != nil } }
+    /// A clip slot as a part of the A+B video: the session clip (its trim, boosted as the MP3) or the written file (levelled),
+    /// on the label of its side, with that side's whole-record scan for the grooves
+    func combinedPart(_ slot: ClipTarget) -> VideoExport.Part? {
+        guard let id = drafts.draft?.id, let c = drafts.cache[id] else { return nil }
+        let role = slot.role.lowercased().first == "b" ? 2 : 1
+        guard let n = c.names.first(where: { $0.role == role }), let label = drafts.file(named: n.name, in: drafts.labelsFolder(id)) else { return nil }
+        let whole = drafts.file(named: n.name, in: ArchiveRecord.isArchive(id) ? drafts.archive.fullScans : originalsFolder)
+        if let clip = session.clip(assignedTo: slot.name) {
+            return VideoExport.Part(source: clip.url, trimStart: clip.trimStart, trimEnd: clip.trimEnd, levelled: false, label: label, whole: whole)
+        }
+        return writtenClip(slot.name).map { VideoExport.Part(source: $0, levelled: true, label: label, whole: whole) }
+    }
+    /// Defaults as the admin: the first clip of side A, then the first of side B (typically vocal, then version)
+    func combinedDefaults() -> (first: String?, then: String?) {
+        let all = combinedCandidates()
+        let first = (all.first { $0.role.lowercased().first == "a" } ?? all.first)?.name
+        let then = (all.first { $0.role.lowercased().first == "b" && $0.name != first } ?? all.first { $0.name != first })?.name
+        return (first, then)
+    }
+    /// Shop: <sku>_<role>-<role>_<slug of the first>[_3x4…].mp4 (as the admin's A+B download); Rips: "<first name> (A+B)"
+    func combinedURL(_ first: ClipTarget, _ then: ClipTarget, _ f: VideoFormat) -> URL {
+        let bits = first.name.split(separator: "_", maxSplits: 2).map(String.init)
+        let name: String
+        if isShopName(first.name), bits.count == 3 {
+            let other = then.name.split(separator: "_", maxSplits: 2).map(String.init)
+            name = [bits[0], bits[1] + "-" + (other.count == 3 ? other[1] : then.role.lowercased()), bits[2]].joined(separator: "_")
+        } else {
+            name = "\(first.name) (\(first.role.uppercased())+\(then.role.uppercased()))"
+        }
+        return formatDir(first.name, f, image: false).appendingPathComponent(name + f.suffix).appendingPathExtension("mp4")
+    }
+    /// Made once on request (not kept in sync, as the admin's A+B): a second click remakes it over the old file
+    func makeCombinedVideo(first: String, then: String, format f: VideoFormat) {
+        guard let id = drafts.draft?.id, let c = drafts.cache[id],
+              let a = drafts.clips.first(where: { $0.name == first }), let b = drafts.clips.first(where: { $0.name == then }), a.name != b.name,
+              let pa = combinedPart(a), let pb = combinedPart(b) else { return }
+        let out = combinedURL(a, b, f)
+        if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
+        let jobName = ArchiveRecord.isArchive(id) ? c.draft.title : c.draft.skuText
+        jobs.enqueue(draftID: id, sku: jobName, kind: .export, files: []) { progress in
+            progress(0, "A+B video \(f.rawValue)")
+            try VideoExport.write(parts: [pa, pb], to: out, format: f)
+            return ("Made A+B video \(f.rawValue) · \(out.lastPathComponent)", out.deletingLastPathComponent())
+        }
+    }
+
     /// x on a clip slot: unassign, and its exported files go to the Trash; Undo puts both back (0149)
     func unassignClip(_ name: String) {
         var t = Trashed()
