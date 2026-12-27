@@ -129,7 +129,7 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
       collections.length ? h(Z.HomeCollections, { className: 'home-collections', collections }) : null,
       mix ? h('aside', { className: 'home-side home-mix' },
         // decorative (Gio 2026-12-27, Figma `zanza logo` in the side, multiply): no alt text
-        h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 }),
+        h('div', { className: 'home-mix__backdrop' }, h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 })),   // pinned in place by scripts/site.js (decision 0313)
         h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
           allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
         sideNewsletter) : null,

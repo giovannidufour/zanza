@@ -2615,8 +2615,25 @@
 
   // grid | list: the view toggle flips .home-content[data-view] (home.css shows one view); the choice is remembered in
   // this browser (a convenience: storage may be blocked, then every visit starts in grid). Desktop only (mobile = tiles).
+  // Decision 0313: the home side illustration stays where it is at the top of the page, whatever the scroll.
+  // Measured in page coordinates (independent of the current scroll), again on resize.
+  function pinHomeBackdrop() {
+    var slot = document.querySelector('.home-mix__backdrop');
+    if (!slot) return;
+    slot.removeAttribute('data-pinned');
+    var r = slot.getBoundingClientRect();
+    if (!r.width) return;   // column hidden (mobile)
+    var top = r.top + window.scrollY;
+    slot.style.setProperty('--hm-backdrop-top', top + 'px');
+    slot.style.setProperty('--hm-backdrop-left', r.left + 'px');
+    slot.style.setProperty('--hm-backdrop-width', r.width + 'px');
+    slot.setAttribute('data-pinned', '');
+  }
+  window.addEventListener('resize', pinHomeBackdrop);
+
   var HOME_VIEW_KEY = 'hm-home-view';
   function initHome() {
+    pinHomeBackdrop();
     var home = document.querySelector('.home-content[data-view]');
     if (!home) return;
     var saved = null;
