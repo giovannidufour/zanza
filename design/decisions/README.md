@@ -318,6 +318,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
 | [0312](0312-home-illustration-sticky.md) | Home: side illustration sticky, mix and newsletter scroll over it (a try) | 2026-12-27 |
+| [0313](0313-touch-header-slides-away.md) | Touch screens: header slides away animated on scroll down, no 1:1 follow | 2026-12-27 |
 | [0311](0311-header-lofi-logo.md) | Header: the low-fi logo (Logo type=mega-raster, pixels upscaled nearest) (a try) | 2026-12-27 |
 | [0310](0310-home-newsletter-sticky-and-card-tint.md) | Home: compact newsletter sticky bottom left; collection card hover = dashes + surface/hover (a try) | 2026-12-27 |
 | [0309](0309-header-raster-logo.md) | Header: the raster variant of the logo (Logo type=raster, PNG as mask over currentColor) | 2026-12-27 |

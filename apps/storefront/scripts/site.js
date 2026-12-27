@@ -1,7 +1,8 @@
 /* apps/storefront/scripts/site.js - site-level behaviour (no framework, runs on the static pages). ASCII only.
 
    1. Header (desktop and mobile)
-      - scroll down: it follows the page 1:1 (moves up by exactly the scrolled amount until it is out), no delay
+      - scroll down: it follows the page 1:1 (moves up by exactly the scrolled amount until it is out), no delay;
+        on touch screens it slides away animated instead (decision 0313: a 1:1 follow judders on iOS)
       - scroll up: it comes back sticky at the top (animated reveal, see base.css [data-revealing])
    2. Player (packages/ui Player, rendered once per page outside .hm-page)
       - a PlayerButton with data-sample-src plays its sample; the PlayerButtons of the same product are the queue
@@ -66,27 +67,47 @@
     if (!header) return;
 
     var REVEAL_AFTER = 4;         // px of upward scroll before revealing, so trackpad / iOS bounce jitter doesn't flicker it
+    var HIDE_AFTER = 4;           // touch: px of downward scroll before the animated hide, same idea
+    // Touch screens (decision 0313): the page scrolls on the compositor and scroll events arrive late, so a header moved
+    // 1:1 by script lags a frame behind and judders (iPhone, 2026-12-27). There it hides with the same animated slide
+    // as the reveal; mouse / trackpad keep the 1:1 follow.
+    var touch = window.matchMedia && window.matchMedia('(hover: none) and (pointer: coarse)');
     var lastY = Math.max(window.scrollY, 0);
     var offset = 0;               // how far the header is pushed up, 0 ... header height
     var upwards = 0;              // upward scroll accumulated since the last downward move
+    var downwards = 0;            // downward scroll accumulated since the last upward move (touch)
+    var height = header.offsetHeight;   // read on resize / font load, never inside the scroll handler (no forced layout)
+    var visible = -1;             // last --site-header-visible written, so unchanged values don't restyle the page
 
     var root = document.documentElement;
 
     // --site-header-visible: how much of the header is on screen, so sticky page parts (PLP filters) sit below it.
-    // data-header-revealing on <html> lets them follow the animated reveal with the same transition.
+    // data-header-revealing on <html> lets them follow the animated reveal / hide with the same transition.
     function setRevealing(on) {
       if (on) { header.setAttribute('data-revealing', ''); root.setAttribute('data-header-revealing', ''); }
       else { header.removeAttribute('data-revealing'); root.removeAttribute('data-header-revealing'); }
     }
     function apply() {
       header.style.transform = offset ? 'translateY(' + (-offset) + 'px)' : '';
-      if (offset >= header.offsetHeight) header.setAttribute('data-hidden', ''); else header.removeAttribute('data-hidden');
-      root.style.setProperty('--site-header-visible', Math.max(0, header.offsetHeight - offset) + 'px');
+      if (offset && offset >= height) header.setAttribute('data-hidden', ''); else header.removeAttribute('data-hidden');
+      var v = Math.max(0, height - offset);
+      if (v !== visible) { visible = v; root.style.setProperty('--site-header-visible', v + 'px'); }
+    }
+    function measure() {
+      height = header.offsetHeight;
+      if (offset) offset = height;   // offset is only ever 0 or the full height outside a 1:1 follow
+      apply();
     }
     function reveal() {
       if (!offset) return;
       setRevealing(true);
       offset = 0;
+      apply();
+    }
+    function hide() {
+      if (offset >= height) return;
+      setRevealing(true);
+      offset = height;
       apply();
     }
     function onScroll() {
@@ -96,10 +117,16 @@
       if (delta > 0) {
         upwards = 0;
         if (header.contains(document.activeElement)) return;   // never push it away while keyboard focus is inside
+        if (touch && touch.matches) {
+          downwards += delta;
+          if (downwards >= HIDE_AFTER && y > height) hide();
+          return;
+        }
         setRevealing(false);                                    // follow the page: no transition
-        offset = Math.min(header.offsetHeight, offset + delta);
+        offset = Math.min(height, offset + delta);
         apply();
       } else if (delta < 0) {
+        downwards = 0;
         upwards -= delta;
         if (upwards >= REVEAL_AFTER || y === 0) reveal();
       }
@@ -108,10 +135,11 @@
 
     apply();
     window.addEventListener('scroll', onScroll, { passive: true });
-    window.addEventListener('resize', apply);
+    window.addEventListener('resize', measure);
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(measure);   // web fonts can change its height
     header.addEventListener('focusin', reveal);   // keyboard: tabbing into a hidden header brings it back
     header.addEventListener('transitionend', onTransitionEnd);
-    headerCleanup = function () { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', apply); };
+    headerCleanup = function () { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', measure); };
   }
 
 
