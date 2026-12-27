@@ -23,11 +23,40 @@ const ROOT = '/shelves/';
 const hrefOf = (url, id) => url(id ? `${ROOT}${id}/` : ROOT);
 
 // what was saved → { name, store, placed } or null when there is nothing to show
-function read(value) {
+function read(value, hidden) {
   if (!value || !Array.isArray(value.list) || !value.list.length) return null;
-  const store = SH.clean({ n: value.n || 0, list: value.list });
-  return store.list.length ? { name: String(value.name || ''), store, placed: value.placed || {} } : null;
+  const all = SH.clean({ n: value.n || 0, list: value.list });
+  const { store, placed } = withoutHidden(all, value.placed || {}, hidden);
+  return store.list.length ? { name: String(value.name || ''), store, placed } : null;
 }
+// Hidden in the shop (decision 0299): a shelf that stands only for hidden genres / tags (its ties, or its own name when
+// it has none) is not shown. Its sub-shelves move up to the shelf it was in; the records put straight on it too
+// (on a top shelf they are on no shelf any more: they stay in "all").
+function withoutHidden(store, placed, hidden) {
+  if (!hidden) return { store, placed };
+  const gone = new Set(store.list.filter((s) => {
+    const kind = SH.kindOf(s), links = SH.linksOf(s);
+    if (kind === 'container') return false;
+    return links.length ? links.every((l) => hidden.ids.has(l.id)) : hidden.names[kind].has(s.name.toLowerCase());
+  }).map((s) => s.id));
+  if (!gone.size) return { store, placed };
+  const byId = new Map(store.list.map((s) => [s.id, s]));
+  const up = (id) => { let p = id, n = 0; while (p && gone.has(p) && n++ < 50) p = (byId.get(p) || {}).parent; return p && byId.has(p) ? p : null; };   // nearest shown shelf, itself included
+  const list = store.list.filter((s) => !gone.has(s.id)).map((s) => {
+    const o = Object.assign({}, s), par = s.parent ? up(s.parent) : null;
+    if (par) o.parent = par; else { delete o.parent; if (s.parent) o.row = (byId.get(topOf(byId, s.id)) || s).row; }
+    return o;
+  });
+  const next = { n: store.n, list }, kept = new Map(list.map((s) => [s.id, s])), out = {};
+  Object.keys(placed).forEach((r) => {
+    const at = placed[r] || {}, node = up(at.sub && byId.has(at.sub) ? at.sub : at.shelf);
+    if (!node) return;
+    const top = topOf(kept, node);
+    out[r] = top === node ? { shelf: top } : { shelf: top, sub: node };
+  });
+  return { store: next, placed: out };
+}
+function topOf(byId, id) { let p = id, n = 0; while (byId.get(p) && byId.get(p).parent && n++ < 50) p = byId.get(p).parent; return p; }
 // the shelves of one level in the order of the board: row after row, left to right
 const level = (store, parent) => SH.rows(store, parent).reduce((all, r) => all.concat(r), []);
 // the shop's records under a shelf, everything below it included, in the shop's order

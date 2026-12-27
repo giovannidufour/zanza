@@ -201,7 +201,7 @@ function write(rel, content) {
 }
 
 // products, in listing order
-const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, readEnv } = require('./data/products.js');
+const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, loadHidden, readEnv } = require('./data/products.js');
 const CollectionRules = require('../../packages/collections/collections.js');
 const shippingData = require('./data/shipping.js');
 const sourceArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
@@ -257,7 +257,7 @@ const homeLinks = await loadHomeLinks({ source, texts: textRows });
 // The local JSON build reads the example in content/shelves-preview.json, where a record is named by its listing slug.
 const shelfRow = source === 'supabase' ? textRows.find(r => r.key === Shelves.KEY)
   : { value: JSON.parse(fs.readFileSync(path.join(APP, 'content/shelves-preview.json'), 'utf8')) };
-const shelfView = Shelves.read(shelfRow && shelfRow.value);
+const shelfView = Shelves.read(shelfRow && shelfRow.value, await loadHidden({ source }));   // hidden genres / tags hide their shelves (decision 0299)
 site.shelvesPreview = !!shelfView;
 site.shelvesMenu = shelfView ? Shelves.menuTree(shelfView, products.filter(p => !p.listing.bargain)) : null;   // the mobile menu's nested levels (decision 0271)
 console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'automatic'}`);
