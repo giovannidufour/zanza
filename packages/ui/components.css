@@ -325,8 +325,12 @@ a.hm-header__home:focus-visible { outline: auto; }   /* browser ring: no focus t
 .hm-header[data-device="mobile"] .hm-header__logo { height: 48px; }
 .hm-header__logo > svg,
 .hm-header__logo > img { display: block; height: 100%; width: auto; max-width: 100%; }
+/* raster logos: the link itself gets the ratio, so its width never depends on a percentage height inside it (iOS Safari
+   sized it 0 wide and the logo vanished, 2026-12-27); the mask fills the link */
+.hm-header__logo:has(> .hm-logo[data-type="raster"]) { aspect-ratio: 355 / 107; }
+.hm-header__logo:has(> .hm-logo[data-type="mega-raster"]) { aspect-ratio: 288 / 86; }
 .hm-header__logo > .hm-logo[data-type="raster"],
-.hm-header__logo > .hm-logo[data-type="mega-raster"] { height: 100%; max-width: 100%; }
+.hm-header__logo > .hm-logo[data-type="mega-raster"] { width: 100%; height: 100%; aspect-ratio: auto; }
 /* Logo type=raster (decision 0309): the PNG as a mask over currentColor, box at the image ratio (355 × 107) */
 .hm-logo[data-type="raster"],
 .hm-logo[data-type="mega-raster"] {
