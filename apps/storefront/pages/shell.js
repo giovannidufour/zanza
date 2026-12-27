@@ -75,7 +75,11 @@ function artistRefs(r) {
   linesOf(r).forEach((l) => lineArtists(l).forEach((a) => { if (!seen.has(a.slug)) seen.set(a.slug, a); }));
   return [...seen.values()];
 }
-const entityLink = (url, key, ref, text, k) => h('a', { key: k, className: 'site-inline-link', href: plpHref(url, key, ref.slug) }, text);
+// artist, label and genre pages (decision 0331): /artists/<slug>/, /labels/<slug>/, /genres/<slug>/, one static PLP
+// each (build.js), in place of the sale PLP filtered by ?artist= / ?label= / ?genre= (those filters still work)
+const ENTITY_DIR = { artist: 'artists', label: 'labels', genre: 'genres' };
+const entityHref = (url, key, slug) => url(`/${ENTITY_DIR[key]}/${slug}/`);
+const entityLink = (url, key, ref, text, k) => h('a', { key: k, className: 'site-inline-link', href: entityHref(url, key, ref.slug) }, text);
 // the printed credit of a line ("Little Meeky & Kesta") with each artist as a link: the credit is cut at the
 // join texts of its artists, in order. If it does not cut cleanly, the whole credit links to the first artist.
 function creditNodes(text, artists, url, k) {
@@ -359,7 +363,7 @@ function tagLinksOf(release, url) {
   [['genre', release.genres || []], ['tag', release.tags || []]].forEach(([key, names]) => names.forEach((name) => {
     if (seen.has(name)) return;
     seen.add(name);
-    out.push({ label: name, href: plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
+    out.push({ label: name, href: key === 'genre' ? entityHref(url, 'genre', slugText(name)) : plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
   }));
   return out;
 }
@@ -399,4 +403,4 @@ function ProductCardFor({ product, url, headingLevel }) {
   });
 }
 
-module.exports = { isOffers, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };
+module.exports = { slugText, entityHref, isOffers, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };

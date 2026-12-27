@@ -62,6 +62,8 @@
       ] },
     { key: 'page.shipping', path: '/shipping/',  group: 'pages', title: 'Shipping', page: 'shipping', where: '/shipping/ · linked from the footer and the Bag',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
+    { key: 'page.grading', path: '/grading/',  group: 'pages', title: 'Grading', page: 'grading', where: '/grading/ · linked from the footer and the menu',
+      fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
     { key: 'page.terms', path: '/terms/',  group: 'pages', title: 'Terms', page: 'terms', where: '/terms/ · linked from the footer',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
     { key: 'page.privacy', path: '/privacy/',  group: 'pages', title: 'Privacy', page: 'privacy', where: '/privacy/ · linked from the footer and the forms',
