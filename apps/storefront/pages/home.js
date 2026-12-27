@@ -128,11 +128,12 @@ function Home({ products, site, url, collections = [], homeLinks = [], now = Dat
         h(Z.HomeIntro, null, intro, nl.action ? h(React.Fragment, null, ' ', h('a', { href: '#newsletter' }, 'Subscribe to newsletter')) : null)),
       collections.length ? h(Z.HomeCollections, { className: 'home-collections', collections }) : null,
       mix ? h('aside', { className: 'home-side home-mix' },
-        // decision 0319 (replaces 0316): the mix on top, scrolling with the page; under it the illustration, pinned
+        // decision 0320 (Gio swapped 0319's order): the illustration on top, pinned in the window (0315); under it the
+        // mix, which scrolls with the page and over the illustration
+        // decorative (Gio 2026-12-27, Figma `zanza logo` in the side, multiply): no alt text
+        h('div', { className: 'home-mix__backdrop' }, h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 })),
         h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
           allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
-        // decorative (Gio 2026-12-27, Figma `zanza logo` in the side, multiply): no alt text
-        h('div', { className: 'home-mix__backdrop' }, h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 })),   // pinned in place by scripts/site.js (decision 0315)
         sideNewsletter) : null,
       h('div', { className: mix ? 'home-main' : 'home-main home-main--full', id: 'home-main' },
         newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length }) : null,
