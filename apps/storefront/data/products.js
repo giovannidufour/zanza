@@ -118,6 +118,8 @@ function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = []) {
       genres: r.genres,             // genres (Discogs styles), in order
       // + the genres that contain them (decision 0282): what filters, collections and the search match; not printed
       genres_all: Collections.withParents(r.genres || [], genreRows),
+      // name → name of the genre it is inside, for the genres above: the PLP filter nests them (decision 0296)
+      genre_parents: genreParentNames(Collections.withParents(r.genres || [], genreRows), genreRows),
       tags: (r.tag_rows || []).slice().sort((a, b) => a.position - b.position).map((t) => t.tag.name),   // the shop's own tags
       tracklist: r.tracklist,
       // Discogs credits (decision 0148): every role, in Discogs order; not shown, the search uses the producers
@@ -185,6 +187,12 @@ async function fromSupabase(env, site, fetchImpl = fetch) {
   const families = await labelFamilies(env, fetchImpl);
   const genreRows = await genreParents(env, fetchImpl);
   return rows.sort(byListingOrder).map((row) => toProduct(row, mediaUrl, artists, families, genreRows));
+}
+
+function genreParentNames(names, genreRows) {
+  const byId = new Map(genreRows.map((g) => [g.id, g])), byName = new Map(genreRows.map((g) => [g.name, g])), out = {};
+  for (const n of names) { const g = byName.get(n), par = g && g.parent_id && byId.get(g.parent_id); if (par) out[n] = par.name; }
+  return out;
 }
 
 // genre families (migration 0056, decision 0282): [{ id, name, parent_id }]. A database before 0056 has no parent_id

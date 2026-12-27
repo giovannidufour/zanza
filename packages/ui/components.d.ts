@@ -850,6 +850,12 @@ export interface FilterBlockProps extends HTMLAttributes<HTMLFieldSetElement> {
 }
 export declare function FilterBlock(props: FilterBlockProps): JSX.Element;
 
+/** Mirrors the Figma component `filter children`: the options inside the option above it (genres inside a genre), indented medium-small + small, gap small. Nests at any depth. Decision 0296. */
+export interface FilterChildrenProps extends HTMLAttributes<HTMLDivElement> {
+  children?: ReactNode;
+}
+export declare function FilterChildren(props: FilterChildrenProps): JSX.Element;
+
 /** Mirrors the Figma component `filters`: the PLP filter column, one FilterBlock per facet, gap 24, padding 0 8. */
 export interface FiltersProps extends HTMLAttributes<HTMLDivElement> {
   /** <FilterBlock> elements. */
