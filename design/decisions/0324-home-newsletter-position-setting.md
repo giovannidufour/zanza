@@ -8,4 +8,4 @@
 
 **Where.** `apps/admin/admin.js` (`HomeNewsletterAfter`), `apps/storefront/build.js`, `apps/storefront/pages/home.js` (`Shelf` insert), `apps/storefront/home.css`.
 
-**Open (design/open.md).** Not drawn in Figma: the Settings field, and the edge-to-edge box (Home - mobile has 8 px padding on the screen frame, so a child can't go past it).
+**Figma.** Settings field = `number setting` instance 2849:312 (Settings - desktop · records per page). **Open (design/open.md).** Not drawn: the edge-to-edge box (Home - mobile has 8 px padding on the screen frame, so a child can't go past it).
