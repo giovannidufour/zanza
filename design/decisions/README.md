@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0320](0320-home-illustration-above-mix.md) | Home: illustration above the mix again (pinned), the mix scrolls over it (order of 0319 swapped) | 2026-12-27 |
 | [0319](0319-home-mix-over-pinned-illustration.md) | Home: mix on top of the side column, scrolling; illustration pinned under it; Promotion block removed (replaces 0316) | 2026-12-27 |
 | [0318](0318-home-newsletter-docked.md) | Home: compact newsletter flush with the window's bottom left corner, margin + column wide (a try) | 2026-12-27 |
 | [0317](0317-home-view-toggle-on-mobile.md) | Home: grid / list toggle on mobile too (amends 0126); on mobile the shelf head actions wrap under the title | 2026-12-27 |
