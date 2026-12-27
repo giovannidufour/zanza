@@ -301,6 +301,7 @@ struct ExportPanel: View {
                 Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video 1:1 / 3:4 / 9:16 / 4:3 ticked: also <name>.mp4 / <name>_3x4.mp4 / <name>_9x16.mp4 / <name>_4x3.mp4, the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
+            CombinedVideoBox(drafts: drafts)
             if AudioExport.lame == nil {
                 Text("LAME is not installed, so no MP3: install it with Homebrew (brew install lame).").bodyStyle(12, color: Theme.alert)
             }
@@ -320,6 +321,30 @@ struct ExportPanel: View {
             return missing.map { $0.replacingOccurrences(of: " needs the ", with: " exported without cover: scan ") }.joined(separator: " · ")
         }
         return "Up to date · \(assigned.count) clip\(assigned.count == 1 ? "" : "s")"
+    }
+}
+
+/// `combined video` (0328, as the admin's A+B, 0191): First + Then clip in one video, each on the label of its side, hard cut.
+/// Made on request, in one shape, next to the other videos; not kept in sync.
+struct CombinedVideoBox: View {
+    @EnvironmentObject var model: AppModel
+    @ObservedObject var drafts: DraftSession
+    @State private var first = "", then = "", format = VideoFormat.square
+    var body: some View {
+        let all = model.combinedCandidates(), d = model.combinedDefaults()
+        let a = all.contains { $0.name == first } ? first : d.first ?? ""
+        let b = all.contains { $0.name == then } && then != a ? then : (a == d.first ? d.then : all.first { $0.name != a }?.name) ?? ""
+        if all.count >= 2 {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("A+B video").labelStyle(12)
+                Picker("First", selection: Binding(get: { a }, set: { first = $0 })) { ForEach(all, id: \.name) { Text("\($0.label) · \(clipFileName($0.name))").tag($0.name) } }
+                Picker("Then", selection: Binding(get: { b }, set: { then = $0 })) { ForEach(all.filter { $0.name != a }, id: \.name) { Text("\($0.label) · \(clipFileName($0.name))").tag($0.name) } }
+                Picker("Format", selection: $format) { ForEach(VideoFormat.allCases) { Text($0.menuTitle).tag($0) } }
+                Button("Make A+B video") { model.makeCombinedVideo(first: a, then: b, format: format) }
+                    .disabled(a.isEmpty || b.isEmpty || a == b)
+                    .help("One video: the first clip on its label, then the second on its own, hard cut. Made once (click again to remake it), next to the other videos")
+            }
+        }
     }
 }
 
