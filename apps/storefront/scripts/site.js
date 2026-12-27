@@ -889,7 +889,7 @@
           a.setAttribute('href', it.page === 1 ? base.replace(/[?&]$/, '') : base + 'page=' + it.page);   // page 1 = no ?page=
           if (it.kind === 'page' || it.kind === 'current') {
             a.setAttribute('aria-label', 'Page ' + it.page);
-            var label = a.querySelector('.hm-button__label');
+            var label = a.querySelector('.hm-pagination__number');
             if (label) label.textContent = String(it.page);
           }
         }

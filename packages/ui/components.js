@@ -99,13 +99,14 @@
   }
 
   /* ── Pagination ─────────────────────────────────────────────────────────
-     Figma: page `pagination` → `pagination` (device desktop | mobile × position first | middle | last) + `_pagination gap`
-     (decision 0179). Built from Buttons: a page = secondary, the current page = secondary state="active" (0045: a link
-     with aria-current="page", never disabled). Previous / Next only when there is a page to go to (disabled = sold out
-     in this system). `items` comes from packages/pagination (pagination.js → items): one list for both devices, each
-     item tagged with the devices it shows on (components.css hides the others). Desktop is fluid: pages and gaps share
-     the width, Previous / Next hug their label (Gio 2026-11-24). Mobile: 38 × 38 squares, arrows without label.
-     The gap "…" is not interactive and hidden from screen readers. */
+     Figma: page `pagination` → `pagination` (device desktop | mobile × position first | middle | last), building blocks
+     `_pagination page` (state default | hover | pressed | current) and `_pagination gap` (decisions 0179, 0293).
+     A page number is its own round link, not a Button (Gio 2026-12-27); the current page = state current (a link with
+     aria-current="page", never disabled, 0045). Previous / Next stay secondary Buttons, only when there is a page to go
+     to (disabled = sold out in this system). `items` comes from packages/pagination (pagination.js → items): one list
+     for both devices, each item tagged with the devices it shows on (components.css hides the others). The nav fills
+     its column, every item hugs and the space between them is auto (Figma: space between). Mobile: arrows without
+     label. The gap "…" is not interactive and hidden from screen readers. */
   function Pagination(props) {
     var href = props.href || function (n) { return '?page=' + n; };
     var devicesOf = function (it) { return it.devices && it.devices.length === 1 ? it.devices[0] : undefined; };
@@ -124,8 +125,10 @@
             leadingIcon: prev ? icon('icon-chevron-left-small-thin') : undefined,
             trailingIcon: prev ? undefined : icon('icon-chevron-right-small-thin') }, prev ? 'Previous' : 'Next'));
         }
-        return li(it, i, h(Button, { hierarchy: 'secondary', href: href(it.page), 'aria-label': 'Page ' + it.page,
-          state: it.kind === 'current' ? 'active' : undefined }, String(it.page)));
+        var current = it.kind === 'current';
+        return li(it, i, h('a', { className: 'hm-pagination__page', href: href(it.page), 'aria-label': 'Page ' + it.page,
+          'aria-current': current ? 'page' : undefined },
+          h('span', { className: 'hm-pagination__number label-medium' }, String(it.page))));
       })));
   }
 
