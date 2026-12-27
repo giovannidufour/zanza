@@ -3339,7 +3339,7 @@
   }
 
   /* Collections → Genres and tags on the home (decision 0266): which links the home's side column shows (Figma
-     `genre links`), genres and tags mixed, in the order of the chips. Saved as the site_texts row `home.links`
+     `genre links`), genres and tags mixed, in the order of the list (a sortable list since decision 0302). Saved as the site_texts row `home.links`
      = { items: [{ kind: 'genre' | 'tag', id }] } with admin_set_text (no migration; it rebuilds the shop). Empty =
      automatic: every genre with a record for sale, A–Z, as before. The shop skips a picked one with no record for sale. */
   var HOME_LINKS_KEY = 'home.links';
@@ -3358,22 +3358,49 @@
           .map(function (o) { return { id: o.id, name: o.name }; }));
       });
     }, []);
-    async function save() {
-      setBusy(true);
-      var items = value.filter(function (c) { return c.id; }).map(function (c) { var p = c.id.split(':'); return { kind: p[0], id: p[1] }; });
-      var res = await sb.rpc('admin_set_text', { p_key: HOME_LINKS_KEY, p_value: { items: items } });
-      setBusy(false);
-      setMessage(res.error ? { error: true, text: 'Not saved: ' + res.error.message }
-        : { error: false, text: (items.length ? 'Saved.' : 'Saved: the home picks its genres by itself.') + ' The shop updates in about 2 minutes.' });
+    // every change saves at once, like the order of the collections above (decision 0302)
+    function save(next, what) {
+      setValue(next); setBusy(true);
+      var items = next.map(function (c) { var p = c.id.split(':'); return { kind: p[0], id: p[1] }; });
+      sb.rpc('admin_set_text', { p_key: HOME_LINKS_KEY, p_value: { items: items } }).then(function (res) {
+        setBusy(false);
+        setMessage(res.error ? { error: true, text: 'Not saved: ' + res.error.message }
+          : { error: false, text: (items.length ? what : 'Saved: the home picks its genres by itself.') + ' The shop updates in about 2 minutes.' });
+      });
     }
+    var rows = value || [];
+    function move(from, to) { var next = rows.slice(); var it = next.splice(from, 1)[0]; next.splice(to, 0, it); save(next, 'Order saved.'); }
+    var d = Z.useDragOrder({ count: rows.length, onMove: move, keyOf: function (i) { return rows[i].id; }, nameOf: function (i) { return rows[i].name; } });
+    var mobile = useIsMobile();
+    function handle(r, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: rows.length, onMove: d.keyboardMove, name: r.name }); }
+    function kindOf(r) { return r.id.indexOf('tag:') === 0 ? 'Tag' : 'Genre'; }
+    function nameOf(r) { return r.name.replace(/ \(tag\)$/, ''); }
+    function remove(r) { return h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-label': 'Remove ' + r.name, onClick: function () { save(rows.filter(function (x) { return x.id !== r.id; }), 'Removed.'); } }, 'Remove'); }
+    var left = options.filter(function (o) { return !rows.some(function (r) { return r.id === o.id; }); });
+    var list = !rows.length ? null : mobile
+      ? h('ul', Object.assign({ className: 'admin-rows admin-sortable', id: 'home-links-list' }, d.listProps), rows.map(function (r, i) {
+          return h(Z.ListingRow, Object.assign({ key: r.id, title: nameOf(r), meta: kindOf(r), handle: handle(r, i), status: remove(r) }, d.rowProps(i)));
+        }))
+      : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-collections body-small', id: 'home-links-list' },
+          h('thead', null, h('tr', null,
+            h('th', { className: 'handle' }, h('span', { className: 'hm-visually-hidden' }, 'Order')),
+            h('th', { className: 'name' }, 'Name'), h('th', null, 'Kind'), h('th', { className: 'num price' }, h('span', { className: 'hm-visually-hidden' }, 'Remove')))),
+          h('tbody', Object.assign({ className: 'admin-sortable' }, d.listProps), rows.map(function (r, i) {
+            return h('tr', d.rowProps(i),
+              h('td', { className: 'handle' }, handle(r, i)),
+              h('td', { className: 'name' }, nameOf(r)),
+              h('td', null, kindOf(r)),
+              h('td', { className: 'num price' }, remove(r)));
+          }))));
     return h('section', { className: 'admin-shipping__section admin-home-links', 'aria-labelledby': 'home-links-title' },
       h('h2', { id: 'home-links-title', className: 'label-medium' }, 'Genres and tags on the home'),
       value === null ? h('p', { className: 'body-small' }, 'Loading…') : h(React.Fragment, null,
-        h(Z.EntityField, { id: 'home-links', label: 'Links in the side column', placeholder: 'Type a genre or a tag', options: options, allowCreate: false,
-          value: value, onChange: function (chips) { setValue(chips); setMessage(null); },
-          supportText: value.length ? 'Shown in this order. One without records for sale stays hidden until it has one.'
-            : 'Empty: every genre with a record for sale, A–Z.' }),
-        h('div', null, h(Z.Button, { hierarchy: 'secondary', 'aria-busy': busy || undefined, onClick: busy ? undefined : save }, 'Save'))),
+        h('p', { className: 'body-small' }, rows.length ? 'The links in the home’s side column, in this order. Drag to reorder. One without records for sale stays hidden until it has one.'
+          : 'No link picked: the home shows every genre with a record for sale, A–Z.'),
+        list,
+        h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
+        h(Z.EntityField, { id: 'home-links', label: 'Add a genre or a tag', placeholder: 'Type a genre or a tag', options: left, allowCreate: false, value: [],
+          onChange: function (chips) { var add = chips.filter(function (c) { return c.id; }); if (add.length) save(rows.concat(add.map(function (c) { return { id: c.id, name: c.name }; })), 'Added.'); } })),
       h('p', { className: 'admin-status body-small' + (message && message.error ? ' admin-status--error' : ''), role: 'status' }, message ? message.text : ''));
   }
 
