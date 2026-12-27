@@ -87,9 +87,9 @@ function Shelf({ id, title, meta, items, url, divider, viewAll }) {
       items.map((product) => h(TileFor, { key: product.listing.slug, product, url }))),
     h('div', { className: 'home-shelf__list', 'data-home-view': 'list' },
       items.map((product) => h(ProductCardFor, { key: product.listing.slug, product, url, headingLevel: 3 }))),
-    // Figma `home shelf` → view all (decision 0167): the PDP's "View all for sale", full width under both views
+    // Figma `home shelf` → view all (decision 0167): the PDP's "View all for sale", full width under both views · primary on the home (decision 0322, Gio)
     viewAll ? h('div', { className: 'home-shelf__action' },
-      h(Z.Button, { hierarchy: 'secondary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
+      h(Z.Button, { hierarchy: 'primary', size: 'large', href: url('/sale/') }, 'View all for sale')) : null);
 }
 
 // SoundCloud's classic player for a track page, 166 high (decision 0305, Gio chose it over the square visual one):
