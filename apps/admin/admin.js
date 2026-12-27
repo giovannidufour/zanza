@@ -1982,6 +1982,7 @@
   var UNDO = { publish: 'unpublish', unpublish: 'publish', archive: 'restore' };
   var DONE_VERB = { publish: 'published', unpublish: 'unpublished', archive: 'archived', restore: 'restored', delete: 'deleted', bargain: 'moved to the Bargain crate', sale: 'moved to the shop', copy: 'copied to the shop', personal: 'moved to the Personal collection' };
   var purgeAsked = false;
+  var TEST_RECORDS_KEY = 'test.records';   // Settings → Test records (decision 0326)
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
   // a live Stripe checkout holds the copy (reserved with an expiry; a manual hold has none)
   function inCheckout(r) { return r.eff === 'reserved' && !!r.reserved_until; }
@@ -2037,11 +2038,17 @@
     var focusAfter = useRef(null);
 
     function load() {
-      return sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,original_keys,bargain,created_at,sort_order,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+      // Settings → Test records off (decision 0326): the Test import records are left out here too
+      var hidden = sb.from('site_texts').select('value').eq('key', TEST_RECORDS_KEY).maybeSingle();
+      return Promise.all([sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,original_keys,bargain,created_at,sort_order,import_source,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
         [personal ? 'eq' : 'neq']('section', 'personal')
         // decision 0129: one global order, Gio's (sort_order, lower = first); each tab shows it filtered
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
-        .then(function (res) { if (res.error) setError(res.error.message); else setRows(res.data); });
+        , hidden]).then(function (all) {
+          var res = all[0], v = !all[1].error && all[1].data && all[1].data.value, hide = !!(v && v.hidden === true);
+          if (res.error) setError(res.error.message);
+          else setRows(hide ? res.data.filter(function (r) { return !(r.import_source && r.import_source.tool === 'test-import'); }) : res.data);
+        });
     }
     useEffect(function () {
       load();
@@ -3842,7 +3849,6 @@
      Test import batches (listings.import_source.tool = 'test-import'), without touching the listings. Applied at once
      (a Toggle, 0298): the site_texts row `test.records` = { hidden: true } (admin_set_text, which rebuilds the shop);
      shown = { hidden: false }. Hidden while there is no test record and the row says shown. */
-  var TEST_RECORDS_KEY = 'test.records';
   function TestRecordsInShop() {
     var st = useState(null), data = st[0], setData = st[1];   // { count, hidden }
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
@@ -3865,7 +3871,7 @@
     }
     return h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-test-records' },
       h('h2', { id: 'settings-test-records', className: 'label-medium' }, 'Test records'),
-      h('p', { className: 'body-small', id: 'settings-test-records-help' }, plural(data.count, 'record') + ' from Test import batches. Off: the shop leaves them out everywhere (home, lists, collections, search, shelves, their pages, bag and wantlist). They stay here in the admin and in Play as they are. Applied at once, without Save; the shop updates in about 2 minutes.'),
+      h('p', { className: 'body-small', id: 'settings-test-records-help' }, plural(data.count, 'record') + ' from Test import batches. Off: the shop leaves them out everywhere (home, lists, collections, search, shelves, their pages, bag and wantlist) and so does Listings here. They stay in Play and in the database as they are. Applied at once, without Save; the shop updates in about 2 minutes.'),
       h('div', null, h(Z.Toggle, { id: 'settings-test-records-toggle', label: 'Show test records in the shop', checked: !data.hidden, disabled: busy,
         'aria-describedby': 'settings-test-records-help', onChange: function (e) { set(e.target.checked); } })));
   }
