@@ -36,9 +36,10 @@ export interface PaginationItem {
   /** Where the item shows: both, or one device (desktop shows the current page's neighbours, mobile does not). */
   devices: Array<"desktop" | "mobile">;
 }
-/** Mirrors the Figma component `pagination` (device × position) + `_pagination gap` (decision 0179). A <nav> of
- *  secondary Buttons: the current page is state="active" (aria-current="page", 0045); Previous / Next only when there
- *  is a page to go to, never disabled. Desktop fluid (pages and gaps share the width), mobile 38 × 38 squares. */
+/** Mirrors the Figma component `pagination` (device × position) + building blocks `_pagination page` and
+ *  `_pagination gap` (decisions 0179, 0293). A <nav> that fills its column: items hug, space between them auto.
+ *  A page number is a round link (not a Button); the current page has aria-current="page" (0045). Previous / Next
+ *  are secondary Buttons, only when there is a page to go to, never disabled; on mobile without label. */
 export interface PaginationProps extends HTMLAttributes<HTMLElement> {
   /** The items to show, from packages/pagination `items(current, total)`. */
   items: PaginationItem[];

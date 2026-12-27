@@ -313,3 +313,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0290](0290-playlist-track-overrides.md) | Playlists: a "Plays for" override per clip (cassette mixtape), used for start times, total and markers; `playlists.play_seconds` | 2026-12-26 |
 | [0291](0291-markers-inside-the-track.md) | Playlists: markers and ghosts drawn as a line across the track row at the share of the track where they fire | 2026-12-26 |
 | [0292](0292-tag-interaction-states.md) | Tag as a link: `state` default / hover / pressed / focus; hover and pressed = a black overlay fill (tag/overlay/*) over the kind colour, focus = 2px inside ring tag/border/focus | 2026-12-27 |
+| [0293](0293-pagination-page-building-block.md) | Pagination: page numbers = round building block `_pagination page` (dashed hover), not Button; the bar fills its column, items hug, space between auto (replaces "fluid" of 0179) | 2026-12-27 |
