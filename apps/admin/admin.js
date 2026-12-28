@@ -178,7 +178,9 @@
     '3:4': { width: 1080, height: 1440, photo: 1368, minSeconds: 0, suffix: '_3x4', label: '3:4 (Instagram grid)', grooves: true },
     '9:16': { width: 1080, height: 1920, photo: 1368, minSeconds: 0, suffix: '_9x16', label: '9:16 (Reels, Stories)', grooves: true },
     // 0327 (Gio 2026-12-28): landscape, the label as tall as the frame, its grooves to the left and right
-    '4:3': { width: 1440, height: 1080, photo: 1080, minSeconds: 0, suffix: '_4x3', label: '4:3 (landscape)', grooves: true }
+    '4:3': { width: 1440, height: 1080, photo: 1080, minSeconds: 0, suffix: '_4x3', label: '4:3 (landscape)', grooves: true },
+    // 0330: 16:9 as 4:3, wider (the label as tall as the frame, grooves left and right)
+    '16:9': { width: 1920, height: 1080, photo: 1080, minSeconds: 0, suffix: '_16x9', label: '16:9 (widescreen)', grooves: true }
   };
   // label side ÷ whole-record side of the scans we make: 3.8" label in the 180 mm square of a 7" (Scanner and Take photo),
   // 4" in the 216 mm of a 10" / 12" on the Scanner (0153), 3.8" in Take photo's 260 / 310 mm (0220). Both photos are
@@ -204,7 +206,7 @@
     return best;
   }
   function videoFormatOfName(name) {
-    var m = /_(3x4|9x16|4x3)\.mp4$/.exec(String(name || ''));
+    var m = /_(3x4|9x16|4x3|16x9)\.mp4$/.exec(String(name || ''));
     return m ? m[1].replace('x', ':') : '1:1';
   }
   var muxerLoading = null;

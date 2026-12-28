@@ -31,7 +31,7 @@ struct ImagesPanel: View {
             HStack(alignment: .bottom, spacing: 16) {
                 ForEach(VideoFormat.allCases) { f in
                     VStack(alignment: .leading, spacing: 8) {
-                        let w: CGFloat = 120, h = w * CGFloat(f.height) / CGFloat(f.width)
+                        let w: CGFloat = 104, h = w * CGFloat(f.height) / CGFloat(f.width)
                         ZStack {
                             if let label = s.label, let img = previews.image(label: label, whole: s.whole, format: f) {
                                 Image(decorative: img, scale: 1).resizable().scaledToFit()
@@ -66,13 +66,13 @@ struct ImagesColumn: View {
         VStack(alignment: .leading, spacing: 24) {
             DraftHead(drafts: drafts)
             VStack(alignment: .leading, spacing: 16) {
-                Text("Images · automatic").labelStyle(12)
+                Text("Images: automatic").labelStyle(12)
                 if drafts.isArchive {
                     FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
                 } else {
                     FolderField(title: "Images to (same folder as the videos)", url: model.videoFolder) { model.chooseExportFolder(.video) }
                 }
-                Text("Each ticked shape is a JPG of that side's label, the same picture as the video in that shape: 1:1 the label full frame, 3:4 and 9:16 the label big on the record's grooves, 4:3 the label as tall as the image with the grooves left and right (grooves from the whole-record scan). Named as the label: <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg, <name>_4x3.jpg\(drafts.isArchive ? ", in \(drafts.archive.folder.lastPathComponent)/Video/Photos 1x1, Photos 3x4, Photos 9x16, Photos 4x3" : ""). Rescanning a label remakes its images; unticking moves the image to the Trash.")
+                Text("Each ticked shape is a JPG of that side's label, the same picture as the video in that shape: 1:1 the label full frame, 3:4 and 9:16 the label big on the record's grooves, 4:3 and 16:9 the label as tall as the image with the grooves left and right (grooves from the whole-record scan). Named as the label: <name>.jpg, <name>_3x4.jpg, <name>_9x16.jpg, <name>_4x3.jpg, <name>_16x9.jpg\(drafts.isArchive ? ", in \(drafts.archive.folder.lastPathComponent)/Video/Photos 1x1, Photos 3x4, Photos 9x16, Photos 4x3, Photos 16x9" : ""). Rescanning a label remakes its images; unticking moves the image to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

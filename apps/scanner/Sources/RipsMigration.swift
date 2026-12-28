@@ -129,7 +129,7 @@ extension AppModel {
         let model = AppModel()
         let report = model.migrateRips()
         print(report.isEmpty ? "Rips: renamed, nothing kept" : report.joined(separator: "\n"))
-        print(model.drafts.archive.records.map { "\($0.displayTitle) · naming \($0.naming ?? 1) · copy \($0.copy ?? 1)" }.joined(separator: "\n"))
+        print(model.drafts.archive.records.map { "\($0.displayTitle), naming \($0.naming ?? 1), copy \($0.copy ?? 1)" }.joined(separator: "\n"))
         exit(0)
     }
 }

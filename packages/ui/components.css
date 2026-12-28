@@ -469,6 +469,9 @@ a.hm-tag:focus-visible,
   width: 100%;
 }
 .hm-tag-group__item { display: contents; }
+/* A tag longer than its column (e.g. "Early Digital Dancehall (circa 88-94)" in a ProductCard) wraps inside the tag
+   instead of running over the next column. Short tags are unchanged: they still hug on one line. */
+.hm-tag-group .hm-tag { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; justify-content: flex-start; }
 
 /* ═══════════════════════════════════════════════════════════════════════
    PlayerButton (Figma: player button · state default | hover | pressed | disabled)

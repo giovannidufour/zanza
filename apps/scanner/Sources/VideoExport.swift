@@ -9,14 +9,14 @@ import ImageIO
 /// Instagram's 3:4 profile grid shows) centred, sides cut, on the grooves of the side's whole-record scan (black without one),
 /// as long as the clip (reels over 3 minutes are not recommended).
 enum VideoFormat: String, CaseIterable, Identifiable {
-    case square = "1:1", portrait = "3:4", vertical = "9:16", landscape = "4:3"   // 4:3 = 0327
+    case square = "1:1", portrait = "3:4", vertical = "9:16", landscape = "4:3", wide = "16:9"   // 4:3 = 0327, 16:9 = 0330
     var id: String { rawValue }
-    var width: Int { self == .landscape ? 1440 : 1080 }
+    var width: Int { self == .landscape ? 1440 : self == .wide ? 1920 : 1080 }
     var height: Int {
-        switch self { case .square, .landscape: return 1080; case .portrait: return 1440; case .vertical: return 1920 }
+        switch self { case .square, .landscape, .wide: return 1080; case .portrait: return 1440; case .vertical: return 1920 }
     }
     /// the label's side in pixels (4:3, 0327: as tall as the frame, the grooves left and right)
-    var photo: Int { self == .square || self == .landscape ? 1080 : 1368 }
+    var photo: Int { self == .square || self == .landscape || self == .wide ? 1080 : 1368 }
     /// Gio 2026-12-23: around the label, the record's grooves instead of black, from the whole-record scan of that side
     /// (Full scan / originals), at the label's scale; black when there is none
     var grooves: Bool { self != .square }
@@ -25,13 +25,13 @@ enum VideoFormat: String, CaseIterable, Identifiable {
     var minSeconds: Double { self == .square ? 181 : 0 }
     /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads); side images: <label name>.jpg… (0254)
     var suffix: String {
-        switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16"; case .landscape: return "_4x3" }
+        switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16"; case .landscape: return "_4x3"; case .wide: return "_16x9" }
     }
     /// Rips (0255, Gio 2026-12-23): each shape has its own folder inside Rips/Video, names keep the shape suffix;
     /// the 1:1 videos stay in Video itself (as before). Shop: one flat videos folder.
     func ripsFolder(image: Bool) -> String? {
         let tag: String
-        switch self { case .square: tag = "1x1"; case .portrait: tag = "3x4"; case .vertical: tag = "9x16"; case .landscape: tag = "4x3" }
+        switch self { case .square: tag = "1x1"; case .portrait: tag = "3x4"; case .vertical: tag = "9x16"; case .landscape: tag = "4x3"; case .wide: tag = "16x9" }
         if !image && self == .square { return nil }
         return (image ? "Photos " : "Videos ") + tag
     }
@@ -43,6 +43,7 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .portrait: return "3:4 video for the Instagram grid: the label big, on the record's grooves"
         case .vertical: return "9:16 video for Reels and Stories: the label big, on the record's grooves"
         case .landscape: return "4:3 landscape video: the label as tall as the frame, the record's grooves left and right"
+        case .wide: return "16:9 widescreen video: the label as tall as the frame, the record's grooves left and right"
         }
     }
     /// tooltip of the format's tick on a side image (0254)
@@ -52,6 +53,7 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .portrait: return "3:4 JPG for the Instagram grid or a reel cover: the label big, on the record's grooves"
         case .vertical: return "9:16 JPG for Stories: the label big, on the record's grooves"
         case .landscape: return "4:3 landscape JPG: the label as tall as the image, the record's grooves left and right"
+        case .wide: return "16:9 widescreen JPG: the label as tall as the image, the record's grooves left and right"
         }
     }
     var menuTitle: String {
@@ -60,6 +62,7 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .portrait: return "3:4 (Instagram grid)"
         case .vertical: return "9:16 (Reels, Stories)"
         case .landscape: return "4:3 (landscape)"
+        case .wide: return "16:9 (widescreen)"
         }
     }
 }
