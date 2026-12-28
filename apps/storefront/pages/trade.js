@@ -53,6 +53,12 @@ function OfferTarget({ product, url, label = 'You want' }) {
       h('a', { className: 'trade-link body-small', href: productHref(product, url) }, 'Back to the record')));
 }
 
+// Figma `offer column head` (decision 0339): "You get" (arrow down) over the record they want, "You give" (arrow up) over
+// their records. The circle and title are page layout (trade.css); the arrow is the DS icon
+const OfferHead = ({ give }) => h('h2', { className: 'offer-head body-large' },
+  h('span', { className: 'offer-head__icon', 'aria-hidden': 'true' }, h(give ? Z.ArrowUpIcon : Z.ArrowDownIcon)),
+  give ? 'You give' : 'You get');
+
 // Figma `offered record`: one record of the offer. `n` = its number; the first one has no Remove.
 // scripts/site.js clones the template for "Add another record" and renumbers.
 // "Which record" (Figma `which record`, decision 0069): with site.json → trade.searchEndpoint set, scripts/site.js turns
@@ -94,14 +100,14 @@ function Offer({ product, site, url }) {
     h(SiteHeader, { site, url, section: 'trade' }),
     h('main', { className: 'trade-content', 'data-offer-page': '' },
       h('h1', { className: 'trade-content__title body-large', 'data-offer-title': '' }, 'Make an offer'),
-      h('div', { className: 'trade-col trade-col--1' }, h(Z.Divider), h(OfferTarget, { product, url })),
+      h('div', { className: 'trade-col trade-col--1' }, h(Z.Divider), h(OfferHead, {}), h(OfferTarget, { product, url })),
       h('form', { className: 'trade-form', noValidate: true, 'data-offer-form': '', 'data-listing-slug': product.listing.slug,
         'data-endpoint': (site.trade || {}).offerEndpoint || '', 'data-search-endpoint': search },
-        h('div', { className: 'trade-col trade-col--2' }, h(Z.Divider),
+        h('div', { className: 'trade-col trade-col--2' }, h(Z.Divider), h(OfferHead, { give: true }),
           h('div', { className: 'offer-records', 'data-offer-records': '' }, h(OfferedRecord, { n: 1, search })),
           h('template', { 'data-offer-record-template': '' }, h(OfferedRecord, { n: 2, search })),
           h(Z.Button, { type: 'button', hierarchy: 'secondary', className: 'trade-form__add', 'data-offer-add': '' }, 'Add another record'),
-          h(Z.Input, { variant: 'text-area', label: 'Your pitch', optional: true, name: 'pitch', maxLength: 2000,
+          h(Z.Input, { variant: 'text-area', label: 'Notes', optional: true, name: 'pitch', maxLength: 2000,
             placeholder: 'Why should I take your record? Extras, a cash top-up, what makes it special…' })),
         // Figma `contact block` → "Introduce yourself" (Gio 2026-11-12/13): the trader has to earn trust. Discogs is
         // required, plus Instagram or Facebook (checked by site.js and the function); after sending, the trader proves
@@ -110,11 +116,12 @@ function Offer({ product, site, url }) {
           h('h2', { id: 'offer-intro-title', className: 'label-small' }, 'Introduce yourself'),
           h('p', { className: 'body-small' }, T(site, 'introduce')),
           h(Z.Input, { variant: 'text-area', label: 'About you', name: 'about', required: true, maxLength: 2000,
-            placeholder: 'Who you are, what you collect, trades you\u2019ve done\u2026' }),
+            placeholder: 'Who are you?' }),
           h(Z.Input, { label: 'Discogs username', name: 'discogs', required: true, autoComplete: 'off', placeholder: 'username' }),
-          h(Z.Input, { label: 'Instagram', name: 'instagram', autoComplete: 'off', placeholder: '@username', 'data-offer-social': '' }),
+          // Gio 2026-12-28: the @ is already there, the trader types only the name
+          h(Z.Input, { label: 'Instagram', name: 'instagram', autoComplete: 'off', prefix: '@', placeholder: 'username', 'data-offer-social': '' }),
           h(Z.Input, { label: 'Facebook', name: 'facebook', autoComplete: 'off', placeholder: 'Profile link or username', 'data-offer-social': '',
-            supportText: 'Instagram or Facebook, at least one. I look at your profiles before answering.' }),
+            supportText: 'Instagram or Facebook, at least one.' }),
           h(Z.Input, { label: 'Email', name: 'email', type: 'email', required: true, autoComplete: 'email', placeholder: 'you@example.com',
             supportText: 'This is where I answer you.' }),
           h(Z.Checkbox, { name: 'inPerson', value: 'yes', label: 'I\u2019d rather meet in person' }),
@@ -137,7 +144,11 @@ function Offer({ product, site, url }) {
         h('p', { className: 'body-medium' }, 'Then I read your offer myself and answer you by email within ', String(days),
           ' days. If it\u2019s a yes, we work out the details together.'),
         h('p', { className: 'trade-sent__signature body-small' }, `— ${owner.name || ''}`),
-        h(Z.Button, { hierarchy: 'secondary', href: url('/trade/') }, 'More records for trade'))));
+        h(Z.Button, { hierarchy: 'secondary', href: url('/trade/') }, 'More records for trade')),
+      // "You give" recap (Gio's sketch 2026-12-28, decision 0339): filled and shown by site.js after a successful send
+      h('div', { className: 'trade-col trade-col--3 trade-given', hidden: true, 'data-offer-given': '' }, h(Z.Divider),
+        h(OfferHead, { give: true }),
+        h('div', { className: 'trade-given__list', 'data-offer-given-list': '' }))));
 }
 
 // Gio 2026-11-12: generic, no shipping rule: trust comes from introductions and the conversation.

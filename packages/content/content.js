@@ -88,7 +88,7 @@
         { name: 'pitch', kind: 'textarea', label: 'Under “Make an offer”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
         { name: 'reserved', kind: 'textarea', label: 'Record reserved', default: 'I’ve accepted an offer for this record. If it falls through, it’s open again.' },
         { name: 'traded', kind: 'textarea', label: 'Record traded', default: 'This one found a new home.' },
-        { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'I don’t trade with strangers. Tell me who you are and where I can see your records and your trades: that’s how I learn to trust you.' },
+        { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'Tell me who you are and where I can see your music activity: I’ll share mine with you, and that’s how we learn to trust each other.' },
         { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' },
         { name: 'replyDays', kind: 'number', label: 'Reply within (days)', help: 'After sending: “I answer you by email within N days.”', default: 3 }
       ] }

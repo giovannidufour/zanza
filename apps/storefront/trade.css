@@ -25,12 +25,19 @@
 .trade-sent__phrase { margin: 0; color: var(--text-strong); }
 .trade-sent__verify { display: flex; flex-direction: column; gap: var(--small); }
 .trade-sent__verify > [hidden] { display: none; }
+/* Figma `offer column head` (decision 0339): arrow in a 1px circle (padding 8 + icon 24 + stroke = 42) + body/large title, gap small */
+.offer-head { display: flex; align-items: center; gap: var(--small); margin: 0; color: var(--text-strong); font-weight: inherit; }
+.offer-head__icon { flex: none; display: flex; padding: var(--small); border: 1px solid var(--border-divider-strong); border-radius: 50%; color: var(--icon-strong); }
+.offer-head__icon > svg { display: block; width: 24px; height: 24px; }
 /* Figma `offer target`: cover 80 + text, gap small */
 .offer-target { display: flex; gap: var(--small); align-items: flex-start; }
 .offer-target__image { flex: none; width: 80px; height: 80px; object-fit: cover; }
 .offer-target__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--text-strong); }
 .offer-target__text p { margin: 0; }
 .offer-target__text .offer-target__label { color: var(--text-moderate); }
+/* "You give" recap after sending (0339): one offer target per record, no back link; no Discogs thumbnail = the empty media square */
+.offer-target__image--empty { display: block; background: var(--surface-media); }
+.trade-given__list { display: flex; flex-direction: column; gap: var(--medium-small); }
 
 /* Figma `offered record`: head (title + Remove), record, two grade selects side by side; gap small */
 .offer-records { display: flex; flex-direction: column; gap: var(--medium-small); }

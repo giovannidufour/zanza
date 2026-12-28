@@ -2100,6 +2100,9 @@
     }
     function choose(r) {
       hidden.value = String(r.id);
+      // kept for the "You give" recap after sending (0339)
+      hidden.setAttribute('data-title', r.title || '');
+      if (r.thumb) hidden.setAttribute('data-thumb', r.thumb); else hidden.removeAttribute('data-thumb');
       input.value = r.title + (r.meta ? ' (' + r.meta + ')' : '');
       close();
       chosenBox.textContent = '';
@@ -2120,6 +2123,7 @@
       change.setAttribute('aria-label', 'Change record: ' + r.title);
       change.addEventListener('click', function () {
         hidden.value = ''; input.value = '';
+        hidden.removeAttribute('data-title'); hidden.removeAttribute('data-thumb');
         chosenBox.hidden = true; chosenBox.textContent = '';
         inputBox.hidden = false;
         input.focus();
@@ -2249,6 +2253,31 @@
       if (bad) { fail('Fill in the marked fields: each record and its condition, a few words about you, your Discogs, your Instagram or Facebook, and your email.', bad); return; }
       var endpoint = form.getAttribute('data-endpoint');
       if (!endpoint) { fail('Offers aren’t switched on yet. Try again soon.'); return; }
+      // "You give" (decision 0339): after sending, the third column lists the records offered, as Figma `offer target`
+      // without the back link: the Discogs thumbnail when a release was chosen, else the empty media square
+      function showGiven() {
+        var col = document.querySelector('[data-offer-given]');
+        var list = col && col.querySelector('[data-offer-given-list]');
+        if (!list) return;
+        var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+        list.textContent = '';
+        records().forEach(function (r, i) {
+          var rel = r.querySelector('[data-release-id]');
+          var name = (rel && rel.value && rel.getAttribute('data-title')) || val(r, 'record');
+          var thumbSrc = rel && rel.value ? rel.getAttribute('data-thumb') : '';
+          var media = val(r, 'media'), sleeve = val(r, 'sleeve');
+          var item = el('div', 'offer-target');
+          if (thumbSrc) { var img = el('img', 'offer-target__image'); img.src = thumbSrc; img.alt = ''; img.width = 80; img.height = 80; item.appendChild(img); }
+          else { var ph = el('span', 'offer-target__image offer-target__image--empty'); ph.setAttribute('aria-hidden', 'true'); item.appendChild(ph); }
+          var text = el('div', 'offer-target__text');
+          text.appendChild(el('p', 'offer-target__label body-small', 'Record ' + (i + 1)));
+          text.appendChild(el('p', 'body-large', name));
+          text.appendChild(el('p', 'body-small', ['Record ' + media, sleeve === 'none' ? 'No cover' : sleeve ? 'Cover ' + sleeve : ''].filter(Boolean).join(' \u00b7 ')));
+          item.appendChild(text);
+          list.appendChild(item);
+        });
+        col.hidden = false;
+      }
       var payload = {
         listing: form.getAttribute('data-listing-slug'),
         records: recs, pitch: val(form, 'pitch'), about: val(form, 'about'),
@@ -2272,6 +2301,7 @@
             var k = b.getAttribute('data-verify');
             b.hidden = k !== 'discogs' && !payload[k];
           });
+          showGiven();
           form.hidden = true;
           if (sent) sent.hidden = false;
           var title = document.querySelector('[data-offer-title]');

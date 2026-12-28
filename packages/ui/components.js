@@ -33,6 +33,10 @@
   var ICONS = {
     'icon-image': [24, 24, '<rect x="3" y="4" width="18" height="16" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M3 17L9 11L14 16L17 13L21 17" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/><path d="M16 8.5A1 1 0 1 0 18 8.5A1 1 0 1 0 16 8.5Z" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>'],
     'icon-waveform': [24, 24, '<path d="M4 9V15" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M8 6V18" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M12 3V21" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M16 7V17" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/><path d="M20 10V14" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="round"/>'],
+    // Gio's arrows (Figma icons page, 2026-12-28): a straight shaft and a 90° head, miter join; used by the trade offer
+    // column heads (0339)
+    'icon-arrow-up': [24, 24, '<path d="M12 1V24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M0.516 12.516L12 1.031L23.484 12.516" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linejoin="miter"/>'],
+    'icon-arrow-down': [24, 24, '<path d="M12 23V0" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M23.484 11.484L12 22.969L0.516 11.484" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linejoin="miter"/>'],
     'icon-bars-three': [24, 24, '<path d="M0 8H24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M0 12H24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/><path d="M0 16H24" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke"/>'],
     'icon-check-circle': [24, 24, '<defs><clipPath id="hm-icon-check-circle-clip"><path d="M0 12A12 12 0 1 0 24 12A12 12 0 1 0 0 12Z"/></clipPath></defs><path d="M0 12A12 12 0 1 0 24 12A12 12 0 1 0 0 12Z" clip-path="url(#hm-icon-check-circle-clip)" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/><path transform="translate(4 5.875)" d="M 0 6.857 L 5.1 12 L 17 0" stroke="currentColor" stroke-width="1" vector-effect="non-scaling-stroke" stroke-linecap="square"/>'],
     // ViewToggle (0126): Gio's drawings 2026-12-27 (Figma icons page). Inside strokes = 2px masked (not clipped) and
@@ -229,6 +233,8 @@
      Figma: `header` (device=desktop | mobile). Composition: logo (wordmark, 0183), Tabs (desktop), actions, menu (mobile), 1px rule.
      `device` omitted → responsive: both the menu button and the tabs are rendered and CSS shows one of them (see components.css). */
   function HamburgerIcon() { return icon('icon-bars-three'); }
+  function ArrowUpIcon() { return icon('icon-arrow-up'); }
+  function ArrowDownIcon() { return icon('icon-arrow-down'); }
 
   function Header(props) {
     var device = props.device || 'responsive';
@@ -2383,7 +2389,7 @@
   }
 
   return { Button: Button, Pagination: Pagination, Tabs: Tabs, Tab: Tab, Header: Header, Logo: Logo, Breadcrumbs: Breadcrumbs, ActiveFilter: ActiveFilter, Tag: Tag, TagGroup: TagGroup,
-           PlayerButton: PlayerButton, IconButton: IconButton, Player: Player, ProductInfo: ProductInfo, ProductCard: ProductCard, BagItem: BagItem, OrderItem: OrderItem, OrderRow: OrderRow, BagSummary: BagSummary, RelatedProducts: RelatedProducts, ProductReturnCard: ProductReturnCard, Gallery: Gallery, HamburgerIcon: HamburgerIcon, PlayIcon: PlayIcon, PauseIcon: PauseIcon, PreviousIcon: PreviousIcon, NextIcon: NextIcon, CloseIcon: CloseIcon,
+           PlayerButton: PlayerButton, IconButton: IconButton, Player: Player, ProductInfo: ProductInfo, ProductCard: ProductCard, BagItem: BagItem, OrderItem: OrderItem, OrderRow: OrderRow, BagSummary: BagSummary, RelatedProducts: RelatedProducts, ProductReturnCard: ProductReturnCard, Gallery: Gallery, HamburgerIcon: HamburgerIcon, ArrowUpIcon: ArrowUpIcon, ArrowDownIcon: ArrowDownIcon, PlayIcon: PlayIcon, PauseIcon: PauseIcon, PreviousIcon: PreviousIcon, NextIcon: NextIcon, CloseIcon: CloseIcon,
            Input: Input, DropZone: DropZone, FileList: FileList, FileItem: FileItem, SearchIcon: SearchIcon, ChevronDownIcon: ChevronDownIcon, ChevronDownLargeIcon: ChevronDownLargeIcon, DragHandleIcon: DragHandleIcon,
            Checkbox: Checkbox, Toggle: Toggle, Alert: Alert, Divider: Divider, ActionPanel: ActionPanel, ListingStatus: ListingStatus, ListingLine: ListingLine, SquareIcon: SquareIcon, SquareTickIcon: SquareTickIcon, SquareMinusIcon: SquareMinusIcon, Dialog: Dialog, Toast: Toast, ToastRegion: ToastRegion,
            EntityField: EntityField, EntityChip: EntityChip, LinkedInput: LinkedInput, XThinIcon: XThinIcon, PlusSmallThinIcon: PlusSmallThinIcon, TickLargeThinIcon: TickLargeThinIcon, ClockCounterClockwiseIcon: ClockCounterClockwiseIcon, EnvelopeIcon: EnvelopeIcon,
