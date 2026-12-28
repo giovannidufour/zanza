@@ -143,8 +143,8 @@ const footerCache = {};
 const footerHtml = (newsletter = true) => footerCache[newsletter] || (footerCache[newsletter] = renderToStaticMarkup(React.createElement(require('./pages/shell.js').SiteFooter, { site, url, newsletter })));
 const withFooter = (body, newsletter) => (body.startsWith('<div class="hm-page"') && body.endsWith('</div>') ? body.slice(0, -6) + footerHtml(newsletter) + '</div>' : body);
 
-// Favicon = the logo illustration (decision 0097) on a ground that names the environment (decision 0127, Figma
-// component `favicon` on page assets): live = white, staging = acid-green. One build serves both hosts (the same Pages
+// Favicon = the logo illustration on grey (decision 0329; environments from 0127, Figma component `favicon` on page
+// assets): live and staging = grey ground, admin = negative. One build serves both hosts (the same Pages
 // deployment answers on staging.highmuzik.com, the pages.dev URLs and, at launch, highmuzik.com), so the choice is
 // made in the browser: the HTML carries the live icon (what crawlers and no-JS clients see) and a one-line script
 // switches to the staging icon on any host not listed in site.json → liveHosts.
