@@ -783,9 +783,11 @@
       var group = function (el) { return el.getAttribute('data-want') === 'other' ? 1 : 0; };
       var sorted = items.slice().sort(function (a, b) {
         if (wantPage && group(a) !== group(b)) return group(a) - group(b);
-        // every sort: for sale first, sold at the end (Gio 2026-11-24, decision 0174)
+        // every sort: for sale first, sold at the end (Gio 2026-11-24, decision 0174). OFF for now (decision 0334):
+        // SOLD_LAST mirrors pages/plp.js
+        var SOLD_LAST = false;
         var sa = soldEl(a), sb = soldEl(b);
-        if (sa !== sb) return sa - sb;
+        if (SOLD_LAST && sa !== sb) return sa - sb;
         var pa = +a.getAttribute('data-price'), pb = +b.getAttribute('data-price');
         var oa = +a.getAttribute('data-order'), ob = +b.getAttribute('data-order');
         if (sort === 'price-asc') return (pa - pb) || (oa - ob);

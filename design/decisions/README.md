@@ -194,7 +194,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0171](0171-memo-removed-drafts-are-the-reminder.md) | Memo removed: a draft is the reminder; photo with no Discogs match titles line 1; leftover memos become drafts on Listings | accepted |
 | [0172](0172-bulk-create-removed.md) | Admin Bulk create removed (the Scanner makes drafts and pushes files, 0142/0145): no #bulk, BulkRecord / BulkHelp dropped, ListingsHead without Bulk create | accepted |
 | [0173](0173-scanner-waveform-peak-differences.md) | Scanner waveform: one tone, 480 thin bars, height = (bar peak / clip peak)² so differences between peaks show; display only | accepted |
-| [0174](0174-curated-collections.md) | Curated collections: cards under the home intro → /collections/<slug>/ (rules Years / Genres / Tags, AND between, OR inside), admin → Collections with drag order; every PLP lists sold records last | accepted |
+| [0174](0174-curated-collections.md) | Curated collections: cards under the home intro → /collections/<slug>/ (rules Years / Genres / Tags, AND between, OR inside), admin → Collections with drag order; every PLP lists sold records last (off for now, 0334) | accepted |
 | [0175](0175-header-home-link.md) | Header: logo + store name = one link to the home; a link to the current page (the home too) reloads it softly, the player keeps playing | accepted |
 | [0176](0176-collection-cards-fill-the-row.md) | Home collection cards share the full row (1 = whole, 2 = halves…), as many per row as fit at min width 200 desktop / 144 mobile; wrapped cards keep the column width | accepted |
 | [0177](0177-scanner-clip-videos.md) | Scanner: Video tick per clip → <name>.mp4, square 1080, label crop of that side still + the clip (same trim and boost), for Instagram feed and Reels; automatic like MP3/WAV, no label = no video | accepted |
@@ -322,6 +322,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0327](0327-landscape-4x3-video.md) | 4:3 landscape record videos / images (1440×1080, label full height on its grooves, suffix `_4x3`): admin Format select, Scanner clip tick + Images tab, Rips Videos 4x3 / Photos 4x3 |
 | [0331](0331-seo-foundation.md) | SEO: meta, Product JSON-LD (sold = SoldOut, still indexed), artist / label / genre pages indexable from 2 records, 404, sitemap, /grading/; hidden until launch | 2026-12-28 |
 | [0332](0332-coming-soon-illustration.md) | Coming soon: illustration beside the intro (under it on mobile), logo type=mega-raster, new text and newsletter note; illustration never smoothed | 2026-12-28 |
+| [0334](0334-sold-records-not-last.md) | Sold records keep their place in every PLP for now (amends 0174's sold last; flag `SOLD_LAST`) | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
 | [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live/staging grey, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |
