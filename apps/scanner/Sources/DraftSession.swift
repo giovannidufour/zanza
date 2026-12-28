@@ -165,7 +165,7 @@ final class DraftSession: ObservableObject {
                 self.archive.clearNames()
                 self.info = RecordForm(new); self.infoSaved = self.info
                 self.infoStatus = old.listingId == nil ? "Saved on this Mac (not in the admin yet)" : "Saved, in the admin too"
-                if !report.isEmpty { self.infoError = report.joined(separator: " · ") }
+                if !report.isEmpty { self.infoError = report.joined(separator: ", ") }
                 self.results = self.archive.search(self.query).map(\.summary)
                 if let fresh = self.results.first(where: { $0.id == d.id }) { self.draft = fresh }
                 self.cache[d.id] = nil
@@ -470,7 +470,7 @@ final class DraftSession: ObservableObject {
                 if self.draft?.id == d.id { self.deselect() }
                 try self.archive.remove(r.id)
                 self.search()
-                self.app?.caption = "Deleted \(r.displayTitle.isEmpty ? "the record" : r.displayTitle) · files in Rips kept"
+                self.app?.caption = "Deleted \(r.displayTitle.isEmpty ? "the record" : r.displayTitle), files in Rips kept"
                 self.app?.refreshDisk()
             } catch {
                 self.error = "Not deleted: \(error.localizedDescription)"
@@ -630,7 +630,7 @@ final class DraftSession: ObservableObject {
         }
         guard let listing = r.listingId else { return }
         guard Backend.shared.signedIn else {
-            app?.caption = "Order changed: files renamed · signed out: the admin keeps the old order (sign in under Shop, then Push and Replace)"
+            app?.caption = "Order changed: files renamed, signed out: the admin keeps the old order (sign in under Shop, then Push and Replace)"
             return
         }
         let before = old.filter(\.scanned).map(\.id), after = new.filter(\.scanned).map(\.id)
@@ -639,8 +639,8 @@ final class DraftSession: ObservableObject {
         Task { @MainActor in
             do {
                 let n = try await Backend.shared.reorderPhotos(listing, order: perm)
-                self.app?.caption = n ? "Order changed: files renamed · admin photos reordered"
-                                      : "Order changed: files renamed · the admin has other photos than this Mac: Push and Replace to send this order"
+                self.app?.caption = n ? "Order changed: files renamed, admin photos reordered"
+                                      : "Order changed: files renamed, the admin has other photos than this Mac: Push and Replace to send this order"
             } catch {
                 self.error = "Admin photos not reordered: \(error.localizedDescription)"
             }

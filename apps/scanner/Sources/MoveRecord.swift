@@ -40,7 +40,7 @@ extension AppModel {
                 self.drafts.deselect()
                 self.drafts.search()
                 self.refreshDisk()
-                self.caption = "Moved to the Shop as a draft" + (r.sku.map { " · SKU " + String(format: "%05d", $0) } ?? "") + (report.isEmpty ? "" : " · " + report.joined(separator: " · "))
+                self.caption = "Moved to the Shop as a draft" + (r.sku.map { ", SKU " + String(format: "%05d", $0) } ?? "") + (report.isEmpty ? "" : ", " + report.joined(separator: ", "))
             } catch { self.drafts.infoError = "Not moved: \(error.localizedDescription)" }
         }
     }
@@ -84,7 +84,7 @@ extension AppModel {
                 self.drafts.deselect()
                 self.drafts.search()
                 self.refreshDisk()
-                self.caption = "Moved to the Archive" + (report.isEmpty ? "" : " · " + report.joined(separator: " · "))
+                self.caption = "Moved to the Archive" + (report.isEmpty ? "" : ", " + report.joined(separator: ", "))
             } catch { self.drafts.error = "Not moved: \(error.localizedDescription)" }
         }
     }

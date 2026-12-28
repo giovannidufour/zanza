@@ -2,7 +2,7 @@ import SwiftUI
 import Combine
 import UniformTypeIdentifiers
 
-/// `scanner tabs` (0141): Scans / Samples / Images (0254) / Price or Info switch the centre and right columns only (⌘1–⌘4)
+/// `scanner tabs` (0141): Scans / Samples / Images (0254) / Videos (0341) / Price or Info switch the centre and right columns only (⌘1–⌘5)
 struct ScannerTabs: View {
     @EnvironmentObject var model: AppModel
     var body: some View {
@@ -13,12 +13,14 @@ struct ScannerTabs: View {
                 .keyboardShortcut("2", modifiers: .command)
             Button("Images") { model.tab = .images }.buttonStyle(ZButtonStyle(primary: model.tab == .images))   // 0254
                 .keyboardShortcut("3", modifiers: .command)
+            Button("Videos") { model.tab = .videos }.buttonStyle(ZButtonStyle(primary: model.tab == .videos))   // 0341
+                .keyboardShortcut("4", modifiers: .command)
             if model.drafts.isArchive {   // the Archive's last tab: the record's words (0223); no Price (0218)
                 Button("Info") { model.tab = .info }.buttonStyle(ZButtonStyle(primary: model.tab == .info))
-                    .keyboardShortcut("4", modifiers: .command)
+                    .keyboardShortcut("5", modifiers: .command)
             } else {
                 Button("Price") { model.tab = .price }.buttonStyle(ZButtonStyle(primary: model.tab == .price))   // 0196
-                    .keyboardShortcut("4", modifiers: .command)
+                    .keyboardShortcut("5", modifiers: .command)
             }
             Spacer()
         }
@@ -70,7 +72,7 @@ struct SessionPanel: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Session").labelStyle(12)
                     Text(session.clips.isEmpty ? "No recordings yet"
-                         : "\(session.sourceLabel.isEmpty ? "" : session.sourceLabel + " · ")\(session.clips.count) clips · \(session.notAssignedCount) not assigned")
+                         : "\(session.sourceLabel.isEmpty ? "" : session.sourceLabel + ", ")\(session.clips.count) clips, \(session.notAssignedCount) not assigned")
                         .bodyStyle(12, color: Theme.textModerate)
                 }
                 Spacer()
@@ -127,7 +129,7 @@ struct SessionRow: View {
                 Text(timeText(clip.duration)).bodyStyle(12, color: Theme.textModerate)
                 if let a {   // the track it is assigned to: "A1 · Artist - Title" (Figma `track`)
                     let track = [a.artist, a.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
-                    Text(track.isEmpty ? a.label : "\(a.label) · \(track)").bodyStyle(12, color: Theme.textModerate)
+                    Text(track.isEmpty ? a.label : "\(a.label), \(track)").bodyStyle(12, color: Theme.textModerate)
                         .lineLimit(1).truncationMode(.tail).help(track)
                 }
             }
@@ -136,7 +138,7 @@ struct SessionRow: View {
                      cutEnd: clip.duration > 0 && clip.trimEnd > 0 ? clip.trimEnd / clip.duration : 1,
                      removed: clip.silenceRemoved, tone: true).frame(height: 24)
             if let a {
-                Text("\(a.sku) · \(a.label)").bodyStyle(12).padding(.horizontal, 4).padding(.vertical, 2).background(Color.black.opacity(0.08))
+                Text("\(a.sku), \(a.label)").bodyStyle(12).padding(.horizontal, 4).padding(.vertical, 2).background(Color.black.opacity(0.08))
             }
             Button { session.remove(clip.file); model.toasts.show("Removed from the session") { session.undo(); return nil } } label: {   // out of the list; ⌘Z restores it
                 Image(systemName: "xmark").font(.system(size: 14, weight: .light)).frame(width: 24, height: 24).contentShape(Rectangle())
@@ -169,7 +171,7 @@ struct ClipPreview: View {
             let startSil = c.soundStart ?? 0, endSil = c.soundEnd.map { c.duration - $0 } ?? 0
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("\((c.file as NSString).deletingPathExtension) · \(a.map { "\($0.sku) · \($0.label)" } ?? "not assigned")").labelStyle(12)
+                    Text("\((c.file as NSString).deletingPathExtension), \(a.map { "\($0.sku), \($0.label)" } ?? "not assigned")").labelStyle(12)
                     Spacer()
                     Text("\(timeText(session.position)) / \(timeText(c.duration))").bodyStyle(12, color: Theme.textModerate)
                 }
@@ -231,12 +233,12 @@ struct ClipSlotRow: View {
         HStack(spacing: 12) {
             Color.clear.frame(width: 24, height: 1)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(slot.label) · Side \(slot.role.prefix(1).uppercased())").labelStyle(10, color: Theme.textModerate)
+                Text("\(slot.label), Side \(slot.role.prefix(1).uppercased())").labelStyle(10, color: Theme.textModerate)
                 Text(clipFileName(slot.name)).bodyStyle(13, color: clip == nil ? Theme.textModerate : Theme.textStrong).fixedSize(horizontal: false, vertical: true)
                     .help(slot.name)
                 // 0234: no session clip but the files are written (days later): the slot says so and keeps its Video tick
                 let written = clip == nil && model.isWritten(slot.name)
-                Text(clip.map { "From \(($0.file as NSString).deletingPathExtension) · \(timeText($0.duration))" } ?? (written ? "Written · drop a clip to replace" : "Drop to assign"))
+                Text(clip.map { "From \(($0.file as NSString).deletingPathExtension), \(timeText($0.duration))" } ?? (written ? "Written, drop a clip to replace" : "Drop to assign"))
                     .bodyStyle(12, color: Theme.textModerate)
                 if written || clip != nil {   // per clip, off by default: also a WAV (archive / DJ) and videos (0177), one tick per format (0251)
                     HStack(spacing: 8) {
@@ -289,19 +291,18 @@ struct ExportPanel: View {
     @ObservedObject var jobs: JobQueue
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Export · automatic").labelStyle(12)
+            Text("Export: automatic").labelStyle(12)
             if drafts.isArchive {   // one folder for everything (0218)
                 FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
-                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked, also later on a clip already written; 1:1 in Video, 3:4, 9:16 and 4:3 in Video/Videos 3x4, Videos 9x16, Videos 4x3), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
+                Text("Every assigned clip is written by itself and kept up to date: assigning, trimming the silence or scanning the label of its side rewrites the file. \(drafts.archive.folder.lastPathComponent)/Mp3, Wav (WAV ticked) and Video (Video ticked, also later on a clip already written; 1:1 in Video, 3:4, 9:16, 4:3 and 16:9 in Video/Videos 3x4, Videos 9x16, Videos 4x3, Videos 16x9), next to Label and Full scan. Full tags, cover = label of that side, comment = the date the record was added.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             } else {
                 FolderField(title: "MP3 320 kbps to", url: model.mp3Folder) { model.chooseExportFolder(.mp3) }
                 FolderField(title: "WAV to (clips with WAV ticked)", url: model.wavFolder) { model.chooseExportFolder(.wav) }
                 FolderField(title: "Videos to (clips with Video ticked)", url: model.videoFolder) { model.chooseExportFolder(.video) }
-                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video 1:1 / 3:4 / 9:16 / 4:3 ticked: also <name>.mp4 / <name>_3x4.mp4 / <name>_9x16.mp4 / <name>_4x3.mp4, the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
+                Text("Assigned clips are written by themselves and kept up to date (trim, WAV, label scan as cover, tags). Video 1:1 / 3:4 / 9:16 / 4:3 / 16:9 ticked: also <name>.mp4 / <name>_3x4.mp4 / <name>_9x16.mp4 / <name>_4x3.mp4 / <name>_16x9.mp4, the label of that side with the clip; a clip written days ago keeps its Video tick and is made from its file. Unassigning moves their files to the Trash.")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
-            CombinedVideoBox(drafts: drafts)
             if AudioExport.lame == nil {
                 Text("LAME is not installed, so no MP3: install it with Homebrew (brew install lame).").bodyStyle(12, color: Theme.alert)
             }
@@ -318,35 +319,9 @@ struct ExportPanel: View {
         if assigned.isEmpty { return "Nothing assigned yet" }
         let missing = assigned.compactMap { model.exports[$0.name]?.missing }
         if !missing.isEmpty {
-            return missing.map { $0.replacingOccurrences(of: " needs the ", with: " exported without cover: scan ") }.joined(separator: " · ")
+            return missing.map { $0.replacingOccurrences(of: " needs the ", with: " exported without cover: scan ") }.joined(separator: ", ")
         }
-        return "Up to date · \(assigned.count) clip\(assigned.count == 1 ? "" : "s")"
-    }
-}
-
-/// `combined video` (0328, as the admin's A+B, 0191): First + Then clip in one video, each on the label of its side, hard cut.
-/// Made on request, in one shape, next to the other videos; not kept in sync.
-struct CombinedVideoBox: View {
-    @EnvironmentObject var model: AppModel
-    @ObservedObject var drafts: DraftSession
-    @State private var first = ""
-    @State private var then = ""
-    @State private var format = VideoFormat.square
-    var body: some View {
-        let all = model.combinedCandidates(), d = model.combinedDefaults()
-        let a = all.contains { $0.name == first } ? first : d.first ?? ""
-        let b = all.contains { $0.name == then } && then != a ? then : (a == d.first ? d.then : all.first { $0.name != a }?.name) ?? ""
-        if all.count >= 2 {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("A+B video").labelStyle(12)
-                Picker("First", selection: Binding(get: { a }, set: { first = $0 })) { ForEach(all, id: \.name) { Text("\($0.label) · \(clipFileName($0.name))").tag($0.name) } }
-                Picker("Then", selection: Binding(get: { b }, set: { then = $0 })) { ForEach(all.filter { $0.name != a }, id: \.name) { Text("\($0.label) · \(clipFileName($0.name))").tag($0.name) } }
-                Picker("Format", selection: $format) { ForEach(VideoFormat.allCases) { Text($0.menuTitle).tag($0) } }
-                Button("Make A+B video") { model.makeCombinedVideo(first: a, then: b, format: format) }
-                    .disabled(a.isEmpty || b.isEmpty || a == b)
-                    .help("One video: the first clip on its label, then the second on its own, hard cut. Made once (click again to remake it), next to the other videos")
-            }
-        }
+        return "Up to date, \(assigned.count) clip\(assigned.count == 1 ? "" : "s")"
     }
 }
 
@@ -394,16 +369,16 @@ struct ActivityBar: View {
         // the originals backfill (0202) has no SKU of its own; an Archive job carries the record's title (0218)
         let what = j.sku.isEmpty ? "originals" : ArchiveRecord.isArchive(j.draftID) ? j.sku : "SKU \(j.sku)"
         switch j.state {
-        case .waiting: return "Waiting · \(what)"
-        case .running: return j.sku.isEmpty ? "Uploading originals" + (j.detail.isEmpty ? "" : " · \(j.detail)") : "\(verb) \(what)" + (j.detail.isEmpty ? "" : " · \(j.detail)")
-        case .done: return (j.sku.isEmpty ? "Originals" : what) + " · \(j.result)"
-        case .failed(let m): return (j.sku.isEmpty ? "Originals" : what) + " · \(j.sku.isEmpty ? "Upload" : j.kind == .export ? "Export" : "Push") failed: \(m)"
+        case .waiting: return "Waiting: \(what)"
+        case .running: return j.sku.isEmpty ? "Uploading originals" + (j.detail.isEmpty ? "" : ", \(j.detail)") : "\(verb) \(what)" + (j.detail.isEmpty ? "" : ", \(j.detail)")
+        case .done: return (j.sku.isEmpty ? "Originals" : what) + ", \(j.result)"
+        case .failed(let m): return (j.sku.isEmpty ? "Originals" : what) + ", \(j.sku.isEmpty ? "Upload" : j.kind == .export ? "Export" : "Push") failed: \(m)"
         }
     }
 }
 
 /// `job progress` under the chips of a draft row: "Exporting 1 of 2 · 45%", "Waiting to export", "Exported 2 clips",
-/// "Export failed · retry"; gone once the done row is selected again
+/// "Export failed, retry"; gone once the done row is selected again
 struct JobLine: View {
     let job: JobQueue.Job
     @ObservedObject var jobs: JobQueue
@@ -412,9 +387,9 @@ struct JobLine: View {
         Group {
             switch job.state {
             case .waiting: Text("Waiting to \(what)")
-            case .running: Text("\(job.kind == .export ? "Exporting" : "Pushing") \(job.detail) · \(Int(job.progress * 100))%")
+            case .running: Text("\(job.kind == .export ? "Exporting" : "Pushing") \(job.detail), \(Int(job.progress * 100))%")
             case .done: Text(job.result)
-            case .failed: Button("\(what.capitalized) failed · retry") { jobs.retry(job.id) }.buttonStyle(.plain)
+            case .failed: Button("\(what.capitalized) failed, retry") { jobs.retry(job.id) }.buttonStyle(.plain)
             }
         }
         .bodyStyle(11, color: Theme.textModerate).lineLimit(2)

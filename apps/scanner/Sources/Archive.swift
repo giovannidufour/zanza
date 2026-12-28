@@ -44,7 +44,7 @@ struct ArchiveRecord: Codable, Identifiable, Equatable {
 
     var displayTitle: String { [artist, title].filter { !$0.isEmpty }.joined(separator: " - ") }
     /// "7\" · added 2026-11-02" (first line of the row and of the head)
-    var kicker: String { [format.isEmpty ? nil : format, "added \(added)", sku.map { "SKU " + String(format: "%05d", $0) }].compactMap { $0 }.joined(separator: " · ") }
+    var kicker: String { [format.isEmpty ? nil : format, "added \(added)", sku.map { "SKU " + String(format: "%05d", $0) }].compactMap { $0 }.joined(separator: ", ") }
     /// sku stays nil here: shop names and shop folders are found by SKU, a Rips record never is (0218)
     var summary: DraftSummary { DraftSummary(id: draftID, sku: nil, title: displayTitle, cat_no: catNo.isEmpty ? nil : catNo, photo_key: photoKey) }
     /// as the shop's tags (scan-targets): album = label + format, album artist "Gio"
