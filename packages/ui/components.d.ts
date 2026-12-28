@@ -1417,6 +1417,9 @@ export declare function LabelReview(props: LabelReviewProps): JSX.Element;
 export interface ListingsFilterProps extends HTMLAttributes<HTMLDivElement> {
   /** The status tabs: a <Tabs> (Live · Drafts · Sold · Archived). */
   tabs: ReactNode;
+  /** Figma boolean `option` (decision 0335): one <Checkbox> between tabs and search (mobile: under the search), e.g.
+   *  Live's "Show sold out". */
+  option?: ReactNode;
   /** The search field: an <Input variant="search"> with aria-label and placeholder. Omit → tabs only. */
   search?: ReactNode;
 }

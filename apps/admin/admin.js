@@ -2038,6 +2038,12 @@
     var bs = useState(false), busy = bs[0], setBusy = bs[1];
     var cf = useState(null), confirm = cf[0], setConfirm = cf[1];
     var focusAfter = useRef(null);
+    var ss = useState(function () { try { return localStorage.getItem('hm-listings-show-sold') === '1'; } catch (e) { return false; } }), showSold = ss[0], setShowSold = ss[1];
+    function pickShowSold(e) {
+      var on = e.target.checked;
+      setShowSold(on); setSelected([]);
+      try { localStorage.setItem('hm-listings-show-sold', on ? '1' : '0'); } catch (err) {}
+    }
 
     function load() {
       // Settings → Test records off (decision 0326): the Test import records are left out here too
@@ -2081,7 +2087,10 @@
     // the search narrows every tab, and the tab counts follow it (where the matches are)
     var withStatus = all.filter(function (r) { return matches(r, words); });
     var current = TABS.filter(function (t) { return t[0] === tab; })[0];
-    var inTab = personal ? withStatus : withStatus.filter(function (r) { return current[2](r.eff); });
+    // decision 0335: Live can show the sold records too, in their place, so Gio keeps ordering the shop (sold records
+    // stay mixed in the shop's lists, 0334). Traded stays out (not in the sale lists).
+    var withSold = tab === 'live' && !personal && showSold;
+    var inTab = personal ? withStatus : withStatus.filter(function (r) { return current[2](r.eff) || (withSold && r.eff === 'sold'); });
     // decision 0162: the filter column is on Drafts only (desktop; mobile parked in design/open.md)
     var filtering = tab === 'draft' && !mobile && !personal;
     var visible = filtering ? inTab.filter(function (r) { return passes(r, facets); }) : inTab;
@@ -2332,6 +2341,7 @@
       h(Z.ListingsFilter, {
         tabs: personal ? null : h(Z.Tabs, { value: tab, onValueChange: pickTab, 'aria-label': 'Filter by status' },
           TABS.map(function (t) { return h(Z.Tab, { key: t[0], value: t[0], suffix: String(counts[t[0]]), 'aria-controls': 'listings-table' }, t[1]); })),
+        option: tab === 'live' && !personal ? h(Z.Checkbox, { id: 'show-sold', label: 'Show sold out', checked: showSold, onChange: pickShowSold, 'aria-controls': 'listings-table' }) : null,
         search: h(Z.Input, { variant: 'search', 'aria-label': personal ? 'Search records' : 'Search listings', placeholder: 'Search SKU, artist, title, label',
           value: query, autoComplete: 'off', 'aria-controls': 'listings-table', clearLabel: 'Clear search',
           onClear: function () { setQuery(''); setSelected([]); },

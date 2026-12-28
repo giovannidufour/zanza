@@ -323,6 +323,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0331](0331-seo-foundation.md) | SEO: meta, Product JSON-LD (sold = SoldOut, still indexed), artist / label / genre pages indexable from 2 records, 404, sitemap, /grading/; hidden until launch | 2026-12-28 |
 | [0332](0332-coming-soon-illustration.md) | Coming soon: illustration beside the intro (under it on mobile), logo type=mega-raster, new text and newsletter note; illustration never smoothed | 2026-12-28 |
 | [0334](0334-sold-records-not-last.md) | Sold records keep their place in every PLP for now (amends 0174's sold last; flag `SOLD_LAST`) | 2026-12-28 |
+| [0335](0335-listings-live-show-sold.md) | Listings → Live: "Show sold out" checkbox shows sold copies in their place so they can be ordered (`ListingsFilter` option) | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
 | [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live/staging grey, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |

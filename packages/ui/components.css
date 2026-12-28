@@ -1605,10 +1605,12 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-listings-filter { display: flex; align-items: center; gap: 16px; }
 .hm-listings-filter__tabs { flex: 1 1 auto; min-width: 0; }
 .hm-listings-filter__search { flex: 0 0 280px; min-width: 0; }
+.hm-listings-filter__option { flex: none; }
 .hm-listings-filter__search .hm-input { width: 100%; }
 @media (--mobile) {
   .hm-listings-filter { flex-direction: column; align-items: stretch; }
   .hm-listings-filter__search { flex: none; }
+  .hm-listings-filter__option { order: 1; }
 }
 
 /* ── ListingRow (Figma page `admin` → `listing row`, decision 0089): an admin list row on mobile, MemoItem grammar ── */
