@@ -1,7 +1,7 @@
 /* apps/storefront/pages/trade.js — the trade side (Figma page `Trade`, proposal 2026-11-12, decision 0068).
    "This record isn't for sale, convince me": a trader makes an offer, Gio answers personally by email.
    Pure functions: data in, React tree out. scripts/site.js runs the offer form (add a record, send, sent state).
-   - TradeActions: the PDP actions of a trade listing (Make an offer, the deal in one line, note, Discogs card)
+   - TradeActions: the PDP actions of a trade listing (Propose a trade, the deal in one line, note, Discogs card)
    - Offer: /products/<slug>/offer/ — the offer form; its "sent" state is in the same page (hidden until sent)
    - HowTrading: /how-trading-works/
    - About: /about/ */
@@ -31,7 +31,7 @@ function TradeActions({ product, site, url }) {
   return h('div', { className: 'pdp-content__actions trade-actions' },
     h('div', { className: 'trade-actions__cta' },
       open
-        ? h(Z.Button, { hierarchy: 'primary', size: 'large', className: 'pdp-content__cta', href: offerHref(product, url) }, 'Make an offer')
+        ? h(Z.Button, { hierarchy: 'primary', size: 'large', className: 'pdp-content__cta', href: offerHref(product, url) }, 'Propose a trade')
         : h(Z.Button, { hierarchy: 'primary', size: 'large', className: 'pdp-content__cta', disabled: true },
             listing.status === 'traded' ? 'Traded' : 'Reserved'),
       h('p', { className: 'body-small' }, T(site, open ? 'pitch' : listing.status === 'traded' ? 'traded' : 'reserved')),
@@ -100,7 +100,7 @@ function Offer({ product, site, url }) {
   return h('div', { className: 'hm-page' },
     h(SiteHeader, { site, url, section: 'trade' }),
     h('main', { className: 'trade-content', 'data-offer-page': '' },
-      h('h1', { className: 'trade-content__title body-large', 'data-offer-title': '' }, 'Make an offer'),
+      h('h1', { className: 'trade-content__title body-large', 'data-offer-title': '' }, 'Propose a trade'),
       h('div', { className: 'trade-col trade-col--1' }, h(Z.Divider), h(OfferHead, {}), h(OfferTarget, { product, url })),
       h('form', { className: 'trade-form', noValidate: true, 'data-offer-form': '', 'data-listing-slug': product.listing.slug,
         'data-endpoint': (site.trade || {}).offerEndpoint || '', 'data-search-endpoint': search },
@@ -131,7 +131,7 @@ function Offer({ product, site, url }) {
             h('label', null, 'Website', h('input', { type: 'text', name: 'website', tabIndex: -1, autoComplete: 'off' }))),
           h('p', { className: 'body-small' }, T(site, 'agreement')),
           h('p', { className: 'trade-form__error body-small', role: 'alert', hidden: true, 'data-offer-error': '' }),
-          h(Z.Button, { type: 'submit', hierarchy: 'primary', className: 'trade-form__send', 'data-offer-send': '' }, 'Send offer'))),
+          h(Z.Button, { type: 'submit', hierarchy: 'primary', className: 'trade-form__send', 'data-offer-send': '' }, 'Send proposal'))),
       // Figma `offer sent`: shown by site.js after a successful send. First the proof (decision 0070): the phrase the
       // function made (two friendly words, Gio: “we are humans, not computers”), to send from the trader's Discogs and from their Instagram or Facebook; then the usual note.
       h('div', { className: 'trade-col trade-col--2 trade-sent', hidden: true, 'data-offer-sent': '' }, h(Z.Divider),

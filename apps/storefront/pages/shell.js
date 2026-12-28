@@ -349,7 +349,8 @@ function tagLinksOf(release, url) {
   }));
   return out;
 }
-const TRADE_CARD_LABEL = { available: 'Make an offer', reserved: 'Reserved', traded: 'Traded', sold: 'Sold out' };
+// decision 0347 (Gio): trade says "Propose a trade", a money offer (0158) keeps "Make an offer"
+const TRADE_CARD_LABEL = { available: 'Propose a trade', reserved: 'Reserved', traded: 'Traded', sold: 'Sold out' };
 // Figma labels the card samples 1, 2…; the accessible name keeps the product and the sample title.
 function ProductCardFor({ product, url, headingLevel }) {
   const { listing, release, copy, samples } = product;
@@ -374,7 +375,7 @@ function ProductCardFor({ product, url, headingLevel }) {
     addHref: (listing.section === 'trade' || isOffers(listing)) && listing.status === 'available' ? url(`/products/${listing.slug}/offer/`) : undefined,
     addLabel: listing.section === 'trade' ? TRADE_CARD_LABEL[listing.status] || TRADE_CARD_LABEL.available
       : isOffers(listing) ? (listing.status === 'sold' ? 'Sold out' : 'Make an offer') : undefined,
-    addLabelShort: listing.section === 'trade' ? (listing.status === 'available' ? 'Offer' : TRADE_CARD_LABEL[listing.status])
+    addLabelShort: listing.section === 'trade' ? (listing.status === 'available' ? 'Propose' : TRADE_CARD_LABEL[listing.status])
       : isOffers(listing) ? (listing.status === 'sold' ? 'Sold out' : 'Offer') : undefined,
     tags: tagLinksOf(release, url),
     description: copy.notes,

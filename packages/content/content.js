@@ -83,9 +83,9 @@
       fields: [
         { name: 'note', kind: 'textarea', label: 'Note', help: 'Under “Your order is confirmed”.', default: 'I pack every record by hand and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.' }
       ] },
-    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade, Make an offer',
+    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade, Propose a trade',
       fields: [
-        { name: 'pitch', kind: 'textarea', label: 'Under “Make an offer”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
+        { name: 'pitch', kind: 'textarea', label: 'Under “Propose a trade”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
         { name: 'reserved', kind: 'textarea', label: 'Record reserved', default: 'I’ve accepted an offer for this record. If it falls through, it’s open again.' },
         { name: 'traded', kind: 'textarea', label: 'Record traded', default: 'This one found a new home.' },
         { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'Tell me who you are and where I can see your music activity: I’ll share mine with you, and that’s how we learn to trust each other.' },
