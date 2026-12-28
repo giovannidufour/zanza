@@ -167,14 +167,14 @@ const { productName, slugText } = require('./pages/shell.js');
 const sitemapEntries = [];
 function page({ title: t, body, footerNewsletter = true, template, path: pagePath, description, robots, image, images, type, jsonLd, lastmod }) {
   if (!template) throw new Error(`page "${t}" has no analytics template`);
-  const seoHead = SEO.head({ title: `${t} \u00b7 ${site.storeName}`, description, path: pagePath, template, robots, image, type, jsonLd });
+  const seoHead = SEO.head({ title: `${t} | ${site.storeName}`, description, path: pagePath, template, robots, image, type, jsonLd });
   if (pagePath && SEO.indexable({ template, robots })) sitemapEntries.push({ path: pagePath, lastmod, images });
   return `<!doctype html>
 <html lang="${site.lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(t)} · ${escape(site.storeName)}</title>
+<title>${escape(t)} | ${escape(site.storeName)}</title>
 ${seoHead}${faviconLinks}
 <link rel="stylesheet" href="${siteCssHref}">
 <script src="${toastJsHref}" defer></script>
@@ -342,13 +342,13 @@ const catalog = Plp.soldLast(products.filter(p => forSale.includes(p) || forTrad
 writePage('catalog/index.html', { template: 'plp', title: Plp.title('catalog'), robots: 'noindex',   // = /sale/ + /trade/: a duplicate (0331)
   body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'catalog', products: catalog, allProducts: products, site, url })) });
 for (const product of forTrade.filter(p => p.listing.status === 'available')) {
-  writePage(`products/${product.listing.slug}/offer/index.html`, { template: 'trade_offer', title: `Make an offer · ${title(product)}`, body: renderToStaticMarkup(React.createElement(Trade.Offer, { product, site, url })) });
+  writePage(`products/${product.listing.slug}/offer/index.html`, { template: 'trade_offer', title: `Make an offer: ${title(product)}`, body: renderToStaticMarkup(React.createElement(Trade.Offer, { product, site, url })) });
 }
 // Best offer (Figma page `Offers`, decision 0158): one offer page per available best-offer copy (the same URL as a trade
 // offer: a copy is either), the email's confirmation page and the payment page of an accepted offer
 const offerCountries = shippingData.countries(shipping);
 for (const product of forSale.filter(p => p.listing.price_mode === 'offers' && p.listing.status === 'available')) {
-  writePage(`products/${product.listing.slug}/offer/index.html`, { template: 'price_offer', title: `Make an offer · ${title(product)}`, body: renderToStaticMarkup(React.createElement(Offer.PriceOffer, { product, site, url, countries: offerCountries })) });
+  writePage(`products/${product.listing.slug}/offer/index.html`, { template: 'price_offer', title: `Make an offer: ${title(product)}`, body: renderToStaticMarkup(React.createElement(Offer.PriceOffer, { product, site, url, countries: offerCountries })) });
 }
 writePage('offer/confirm/index.html', { template: 'offer_confirm', title: 'Confirm your offer', body: renderToStaticMarkup(React.createElement(Offer.OfferConfirm, { site, url })) });
 writePage('offer/pay/index.html', { template: 'offer_pay', title: 'Your offer was accepted', body: renderToStaticMarkup(React.createElement(Offer.OfferPay, { site, url })) });

@@ -878,7 +878,7 @@
       }
       if (hint) hint.hidden = !!query;
       if (results) results.hidden = !query;
-      document.title = (query ? query + ' \u00b7 ' : '') + baseTitle;
+      document.title = (query ? query + ' | ' : '') + baseTitle;
       var plpHeader = document.querySelector('.plp-header'); if (plpHeader) plpHeader.hidden = !query;
     }
     // Button suffix (packages/ui Button `suffix`): created or removed in place
@@ -1844,7 +1844,7 @@
     var o = bagOffers && bagOffers[id];
     var status = statusFor(id);
     if (status === 'sold' || status === 'traded' || status === 'gone' || (o && o.state === 'closed')) return { line: 'sold' };
-    if (o && o.state === 'ready') return { line: 'offer', cents: o.amount_cents, note: 'Your offer \u00b7 held until ' + offerWhen(o.expires_at) };
+    if (o && o.state === 'ready') return { line: 'offer', cents: o.amount_cents, note: 'Your offer, held until ' + offerWhen(o.expires_at) };
     if (o && o.state === 'expired') return { line: 'offer-expired', cents: o.amount_cents, note: 'Your offer expired on ' + offerWhen(o.expires_at) };
     return { line: 'reserved', note: bagOffers === null ? null : 'Your offer: open the link in its email to buy it at your price.' };
   }
@@ -1911,7 +1911,7 @@
     // buyer of the accepted offer while the hold runs (decision 0191), else "Offer" in the ellipse (decision 0230)
     Array.prototype.forEach.call(document.querySelectorAll('[data-offer-price]'), function (s) {
       var id = s.getAttribute('data-offer-price'), o = statusFor(id) === 'reserved' && heldOffer(id);
-      s.textContent = o && o.a ? 'Your offer \u00b7 ' + formatPrice(o.a) : 'Offer';
+      s.textContent = o && o.a ? 'Your offer: ' + formatPrice(o.a) : 'Offer';
       if (o && o.a) s.setAttribute('data-outline', 'false'); else s.removeAttribute('data-outline');   // Price outline=off (0210)
     });
     // the PDP line of a Best offer copy (Figma `offer actions`): for the buyer of the accepted offer, state=accepted (0190)

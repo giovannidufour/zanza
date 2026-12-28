@@ -66,7 +66,7 @@
     return [['Years', c.years], ['Genres', c.genres], ['Tags', c.tags]]
       .filter(function (r) { return (r[1] || []).length; })
       .map(function (r) { return r[0] + ': ' + r[1].join(', '); })
-      .concat((c.releases || []).length ? ['Added by hand: ' + c.releases.length] : []).join(' · ');
+      .concat((c.releases || []).length ? ['Added by hand: ' + c.releases.length] : []).join(', ');
   }
 
   // years as typed in the admin → the stored values, sorted (decades before the years inside them); bad ones listed

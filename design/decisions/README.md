@@ -329,6 +329,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0337](0337-home-shows-sold.md) | Home New in / Recent show sold records too, in the Live order; admin home rank counts them | 2026-12-28 |
 | [0338](0338-sold-badge-on-photo.md) | "Sold out" / "Traded" badge top right on the record photo (cards, home tiles, PDP first photo; Figma `badge`, `product image` boolean); replaces 0086's "sold only in text" | 2026-12-28 |
 | [0339](0339-trade-offer-you-get-you-give.md) | Trade offer: "You get" / "You give" heads with arrows, "You give" recap after sending, simpler copy (Notes, @ prefix, new introduction) | 2026-12-28 |
+| [0340](0340-no-middle-dot.md) | No middle dot in any text: comma for lists, bar in page titles, colon for label: value, "- " in emails | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
 | [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live grey, staging `support-1`, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |

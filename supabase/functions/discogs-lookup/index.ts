@@ -64,7 +64,7 @@ const isProducer = (role: string) => /produc/i.test(role);
 
 // one search result as { id, title: "Artist – Title", meta: "label · catno · year · country · format", thumb, uri }
 const cleanAll = (s: string) => String(s ?? "").replace(/\s+\(\d+\)(?=$|\s*[-–,])/g, "").trim();
-const metaOf = (parts: unknown[]) => parts.map((p) => String(p ?? "").trim()).filter((p) => p && p !== "0" && p.toLowerCase() !== "none").join(" · ");
+const metaOf = (parts: unknown[]) => parts.map((p) => String(p ?? "").trim()).filter((p) => p && p !== "0" && p.toLowerCase() !== "none").join(", ");
 // deno-lint-ignore no-explicit-any
 function fromSearch(r: any) {
   const formats = [...new Set<string>((r.format ?? []).filter((f: string) => f && !/^vinyl$/i.test(f)))].slice(0, 2).join(", ");

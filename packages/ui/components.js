@@ -1388,7 +1388,7 @@
      CaptureProgress (`capture progress`): the two slots in a row (gap 24) + note (body/small, moderate, boolean show note), gap 8.
      LabelReview (`label review`): a CropPreview (caption = side · angle; children: the canvas) + 90° and Retake
        (small secondary Buttons, gap 8), gap 8. */
-  var CAPTURE_STATE = { now: 'Now', taken: 'Taken \u00b7 tap to retake', next: 'Next', skipped: 'Skipped' };
+  var CAPTURE_STATE = { now: 'Now', taken: 'Taken, tap to retake', next: 'Next', skipped: 'Skipped' };
   function CaptureSlot(props) {
     var state = CAPTURE_STATE[props.state] ? props.state : 'next';
     var tag = props.onClick ? 'button' : 'div';
