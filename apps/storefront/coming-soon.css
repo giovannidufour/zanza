@@ -23,8 +23,8 @@
   gap: var(--medium-small);
   color: var(--text-strong);
 }
-/* Figma `illustration` (instance of `zanza logo`, blend multiply): black on transparent PNG, square, pixels kept sharp */
-.coming-soon__illustration { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; }
+/* Figma `illustration` (instance of `zanza logo`, blend multiply): black on transparent PNG, square; browser scaling (Gio 2026-12-28: no pixelated) */
+.coming-soon__illustration { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; }
 .coming-soon__title, .coming-soon__text { margin: 0; }
 /* links inside running text are underlined (decision 0076 rule, WCAG 1.4.1) */
 .coming-soon__intro a { color: inherit; text-decoration: underline; }
