@@ -375,7 +375,7 @@ function ProductCardFor({ product, url, headingLevel }) {
     addHref: (listing.section === 'trade' || isOffers(listing)) && listing.status === 'available' ? url(`/products/${listing.slug}/offer/`) : undefined,
     addLabel: listing.section === 'trade' ? TRADE_CARD_LABEL[listing.status] || TRADE_CARD_LABEL.available
       : isOffers(listing) ? (listing.status === 'sold' ? 'Sold out' : 'Make an offer') : undefined,
-    addLabelShort: listing.section === 'trade' ? (listing.status === 'available' ? 'Propose' : TRADE_CARD_LABEL[listing.status])
+    addLabelShort: listing.section === 'trade' ? (listing.status === 'available' ? 'Trade' : TRADE_CARD_LABEL[listing.status])
       : isOffers(listing) ? (listing.status === 'sold' ? 'Sold out' : 'Offer') : undefined,
     tags: tagLinksOf(release, url),
     description: copy.notes,
