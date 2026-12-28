@@ -480,12 +480,12 @@
     responsive: { head: 'body-large body-medium--mobile', meta: 'body-medium body-small--mobile', tag: 'large', tagType: 'body-medium body-extra-small--mobile' }
   };
   var useId = React.useId || function () { return React.useRef('hm-' + Math.random().toString(36).slice(2, 8)).current; };
-  /* ── Badge (Figma page `media` → `badge` 2867:2, decision 0338) ──
-     A short word on a record photo, top right, inset small: "Sold out". Tag anatomy (padding 4/8), body/extra-small
-     text/strong on surface/accent. Figma `product image` boolean `badge`; here the `badge` prop of ProductCard,
+  /* ── Badge (Figma page `media` → `badge` 2869:5, decision 0338) ──
+     A short word on a record photo, top right, inset small: "Sold out". Tag anatomy (padding 4/8), body/medium on
+     desktop, body/extra-small on mobile (Gio 2026-12-28, Figma device=desktop | mobile), text/strong on surface/accent. Figma `product image` boolean `badge`; here the `badge` prop of ProductCard,
      ProductTile and Gallery (first photo). */
   function Badge(props) {
-    return h('span', Object.assign({}, omit(props, ['className', 'children']), { className: cx('hm-badge body-extra-small', props.className) }), props.children);
+    return h('span', Object.assign({}, omit(props, ['className', 'children']), { className: cx('hm-badge body-medium body-extra-small--mobile', props.className) }), props.children);
   }
   function ProductCard(props) {
     var device = props.device || 'responsive';

@@ -1979,7 +1979,7 @@ button.hm-capture-slot { cursor: pointer; }
 }
 .hm-price[data-outline="false"] { height: auto; padding: 0; border: 0; border-radius: 0; }   /* Figma outline=off */
 
-/* ── Badge (Figma `badge` 2867:2, decision 0338): tag anatomy (padding 4/8), body/extra-small text/strong on
+/* ── Badge (Figma `badge`, decision 0338): tag anatomy (padding 4/8), body/medium (mobile: extra-small) text/strong on
    surface/accent. On a record photo (Figma `product image` boolean `badge`): top right, inset small. ── */
 .hm-badge { display: inline-flex; align-items: center; padding: 4px 8px; background: var(--surface-accent); color: var(--text-strong); white-space: nowrap; }
 .hm-photo-badge { position: absolute; top: var(--small); right: var(--small); pointer-events: none; }

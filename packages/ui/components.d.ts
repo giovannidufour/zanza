@@ -1692,7 +1692,7 @@ export interface PriceProps extends HTMLAttributes<HTMLSpanElement> {
 }
 export declare function Price(props: PriceProps): JSX.Element;
 
-/** Figma `badge` (page media, decision 0338): tag anatomy, body/extra-small text/strong on surface/accent. Used on record photos through the `badge` prop of ProductCard, ProductTile and Gallery. */
+/** Figma `badge` (page media, decision 0338): tag anatomy, body/medium on desktop, body/extra-small on mobile, text/strong on surface/accent. Used on record photos through the `badge` prop of ProductCard, ProductTile and Gallery. */
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
   /** Figma `label`, e.g. "Sold out". */
   children?: ReactNode;
