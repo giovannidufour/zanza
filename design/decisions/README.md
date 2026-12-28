@@ -325,7 +325,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0334](0334-sold-records-not-last.md) | Sold records keep their place in every PLP for now (amends 0174's sold last; flag `SOLD_LAST`) | 2026-12-28 |
 | [0335](0335-listings-live-show-sold.md) | Listings → Live: "Show sold out" checkbox shows sold copies in their place so they can be ordered (`ListingsFilter` option) | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
-| [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live/staging grey, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
+| [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live grey, staging `support-1`, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |
 | [0322](0322-home-view-all-primary.md) | Home: "View all for sale" is a primary button (PDP's stays secondary) | 2026-12-27 |
 | [0320](0320-home-illustration-above-mix.md) | Home: illustration above the mix again (pinned), the mix scrolls over it (order of 0319 swapped) | 2026-12-27 |
