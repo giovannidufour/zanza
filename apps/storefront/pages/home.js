@@ -74,14 +74,14 @@ function TileFor({ product, url }) {
 
 function Shelf({ id, title, meta, items, url, divider, viewAll, insert }) {
   const hasSamples = items.some((p) => (p.samples || []).some((s) => s.audio_url));
-  const btn = (label, props) => h(Z.Button, Object.assign({ hierarchy: 'secondary' }, props), label);
+  const btn = (label, props) => h(Z.Button, Object.assign({ hierarchy: 'secondary', sizeMobile: 'small' }, props), label);   // mobile: small, as the PLP (Gio 2026-12-28)
   return h('section', { className: 'home-shelf', 'aria-labelledby': id, 'data-play-scope': '' },
     h(Z.SectionHead, { title, titleId: id, meta, divider, actions: h(React.Fragment, null,
       hasSamples ? btn('Play all', { type: 'button', 'data-play-all': '' }) : null,
       // next to Play all (decision 0126): every shelf has one, all of them switch the whole page
       h('div', { className: 'home-view-toggle' },
-        h(Z.ViewToggle, { view: 'grid', 'data-home-toggle': 'list', 'aria-controls': 'home-main' }),
-        h(Z.ViewToggle, { view: 'list', 'data-home-toggle': 'grid', 'aria-controls': 'home-main' })),
+        h(Z.ViewToggle, { view: 'grid', sizeMobile: 'small', 'data-home-toggle': 'list', 'aria-controls': 'home-main' }),
+        h(Z.ViewToggle, { view: 'list', sizeMobile: 'small', 'data-home-toggle': 'grid', 'aria-controls': 'home-main' })),
       btn('See all', { href: url('/sale/') })) }),
     // insert = { at, node }: a block shown after the record `at` of this shelf (the mobile newsletter, decision 0324);
     // only one of the two views is visible, so it is rendered in both

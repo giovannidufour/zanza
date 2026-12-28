@@ -63,6 +63,19 @@
 .hm-button[data-size="extra-small"] .hm-button__label { gap: 2px; }
 .hm-button[data-size="extra-small"] .hm-button__icon { width: 14px; height: 14px; }
 
+/* sizeMobile: the same sizes below the breakpoint (data-size-mobile; the label gets the matching --mobile type class) */
+@media (--mobile) {
+  .hm-button[data-size-mobile="large"] { padding: 12px; gap: 8px; }
+  .hm-button[data-size-mobile="medium"],
+  .hm-button[data-size-mobile="small"] { padding: 8px; gap: 8px; }
+  .hm-button[data-size-mobile="extra-small"] { padding: 4px; gap: 2px; }
+  .hm-button[data-size-mobile="extra-small"] .hm-button__label { gap: 2px; }
+  .hm-button[data-size-mobile="large"] .hm-button__icon,
+  .hm-button[data-size-mobile="medium"] .hm-button__icon { width: 20px; height: 20px; }
+  .hm-button[data-size-mobile="small"] .hm-button__icon,
+  .hm-button[data-size-mobile="extra-small"] .hm-button__icon { width: 14px; height: 14px; }
+}
+
 /* ── hierarchy × state (Figma: _button-states) ──
    [data-state] exists only so documentation can pin a state; in the product
    the browser pseudo-classes drive it. */
@@ -1709,6 +1722,10 @@ button.hm-capture-slot { cursor: pointer; }
 @media (pointer: coarse) {
   .hm-button[data-size="small"] { position: relative; }
   .hm-button[data-size="small"]::after { content: ""; position: absolute; inset: -6px 0; }
+  @media (--mobile) {
+    .hm-button[data-size-mobile="small"] { position: relative; }
+    .hm-button[data-size-mobile="small"]::after { content: ""; position: absolute; inset: -6px 0; }
+  }
   .hm-checkbox::after { content: ""; position: absolute; inset: -10px; }
   /* SelectButton: the tap area sat above the native select and swallowed the tap (Gio 2026-12-27, sort on iOS):
      the select itself takes the 44 area instead */
