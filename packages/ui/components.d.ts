@@ -287,6 +287,8 @@ export interface ProductCardProps extends HTMLAttributes<HTMLElement> {
   /** Figma `product name`. Rendered as a heading; it also names the card and its button. */
   title: ReactNode;
   /** Heading level of the title, to fit the page outline. @default 2 */
+  /** Figma `product image` boolean `badge` (decision 0338): a word on the photo, top right, e.g. "Sold out". */
+  badge?: ReactNode;
   headingLevel?: 2 | 3 | 4;
   /** Figma `release info`, e.g. "Label Format (Country)". */
   releaseInfo?: ReactNode;
@@ -466,6 +468,8 @@ export interface GalleryProps extends HTMLAttributes<HTMLDivElement> {
   device?: "desktop" | "mobile";
   /** In order; the first is the main image. */
   images: GalleryImage[];
+  /** Figma `product image` boolean `badge` (decision 0338), on the first photo only, e.g. "Sold out". */
+  badge?: ReactNode;
 }
 export declare function Gallery(props: GalleryProps): JSX.Element;
 
@@ -1673,6 +1677,8 @@ export interface ProductTileProps extends HTMLAttributes<HTMLElement> {
   /** Figma `button` (fill): e.g. a secondary Button "Add to bag". */
   action?: ReactNode;
   /** @default 3 */
+  /** Figma `product image` boolean `badge` (decision 0338): a word on the photo, top right, e.g. "Sold out". */
+  badge?: ReactNode;
   headingLevel?: 2 | 3 | 4;
 }
 export declare function ProductTile(props: ProductTileProps): JSX.Element;
@@ -1685,6 +1691,13 @@ export interface PriceProps extends HTMLAttributes<HTMLSpanElement> {
   outline?: boolean;
 }
 export declare function Price(props: PriceProps): JSX.Element;
+
+/** Figma `badge` (page media, decision 0338): tag anatomy, body/extra-small text/strong on surface/accent. Used on record photos through the `badge` prop of ProductCard, ProductTile and Gallery. */
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  /** Figma `label`, e.g. "Sold out". */
+  children?: ReactNode;
+}
+export declare function Badge(props: BadgeProps): JSX.Element;
 
 
 /** Figma `view toggle` (page Home, view grid | list): a secondary Button that switches a list between tiles and cards. Its label names the other view. */

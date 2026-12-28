@@ -670,6 +670,7 @@ a.hm-tag:focus-visible,
   background: var(--surface-media);   /* Figma: product image fill (shown while loading / when there is no cover), 0124 */
 }
 a.hm-product-card__image { display: block; color: inherit; }
+.hm-product-card__image { position: relative; }
 .hm-product-card__image > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hm-product-card__info        { grid-column: 3 / 6; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .hm-product-card__title-block { display: flex; flex-direction: column; min-width: 0; }
@@ -851,7 +852,7 @@ a.hm-product-card__image { display: block; color: inherit; }
 }
 .hm-gallery::-webkit-scrollbar { display: none; }
 .hm-gallery:focus-visible { outline: auto; }   /* browser ring: no focus token yet */
-.hm-gallery__item { flex: 0 0 auto; aspect-ratio: 1 / 1; overflow: hidden; background: var(--surface-media); }   /* 0124 */
+.hm-gallery__item { position: relative; flex: 0 0 auto; aspect-ratio: 1 / 1; overflow: hidden; background: var(--surface-media); }   /* 0124 */
 .hm-gallery__item > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 .hm-gallery[data-device="mobile"] {
@@ -1977,3 +1978,8 @@ button.hm-capture-slot { cursor: pointer; }
   white-space: nowrap;
 }
 .hm-price[data-outline="false"] { height: auto; padding: 0; border: 0; border-radius: 0; }   /* Figma outline=off */
+
+/* ── Badge (Figma `badge` 2867:2, decision 0338): tag anatomy (padding 4/8), body/extra-small text/strong on
+   surface/accent. On a record photo (Figma `product image` boolean `badge`): top right, inset small. ── */
+.hm-badge { display: inline-flex; align-items: center; padding: 4px 8px; background: var(--surface-accent); color: var(--text-strong); white-space: nowrap; }
+.hm-photo-badge { position: absolute; top: var(--small); right: var(--small); pointer-events: none; }
