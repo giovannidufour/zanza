@@ -1076,7 +1076,7 @@
      TradeNote: `trade note` — title label/small, body body/medium; gap 8 (small). No signature (Gio 2026-12-28).
      DiscogsCard: `discogs card` — 1px border-divider/strong, padding 8 (small), gap 4: label body/small text/moderate,
        handle body/large, stats body/medium, link body/medium underlined (boolean `link`).
-     Step: `step` (was `trade step`, decision 0152) — number label/large (24 wide) + title label/medium + body body/medium; gap 16 (medium-small), text gap 4. */
+     Step: `step` (was `trade step`, decision 0152) — number label/large in a 40 circle (1px border-divider/strong, decision 0343) + title body/large + body body/small; gap 16 (medium-small), text gap 4. */
   function TradeNote(props) {
     return h('div', Object.assign({}, omit(props, ['title', 'className', 'children', 'headingLevel']), { className: cx('hm-trade-note', props.className) }),
       h('h' + (props.headingLevel || 2), { className: 'hm-trade-note__title label-small' }, props.title || 'Why it’s not for sale'),
@@ -1506,8 +1506,8 @@
     return h('li', Object.assign({}, omit(props, ['number', 'title', 'className', 'children']), { className: cx('hm-step', props.className) }),
       h('span', { className: 'hm-step__number label-large', 'aria-hidden': 'true' }, props.number),
       h('div', { className: 'hm-step__text' },
-        h('h3', { className: 'hm-step__title label-medium' }, props.title),
-        h('p', { className: 'hm-step__body body-medium' }, props.children)));
+        h('h3', { className: 'hm-step__title body-large' }, props.title),
+        h('p', { className: 'hm-step__body body-small' }, props.children)));
   }
 
   /* ── ActionPanel ────────────────────────────────────────────────────────

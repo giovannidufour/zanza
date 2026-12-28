@@ -32,12 +32,12 @@
 
   // Today's texts in the page code (apps/storefront/pages/*.js read them from here now)
   var STEPS = [
-    ['You make an offer', 'Pick the records you’d give and tell me why I should take them. No account needed.'],
-    ['You introduce yourself', 'Who you are, your Discogs and your Instagram or Facebook: there I can see who we know in common. I don’t trade with strangers: convince me I can trust you.'],
-    ['You show me it’s you', 'After sending, you get our password, a couple of words: send them to me from your Discogs and from your Instagram or Facebook. That’s how I know the profiles are yours.'],
-    ['We talk', 'I answer you personally by email within 3 days. You can look at my profiles too.'],
-    ['We find an agreement', 'Videos of the records, how and when we swap, or we meet in person. Nothing is agreed until we both say yes.'],
-    ['We trade', 'And if it went well, we both say so where we talked.']
+    ['You make an offer', 'Pick the records you’d give. No account needed.'],
+    ['You introduce yourself', 'Tell me who you are, your Discogs and your Instagram or Facebook as social proof. There I can see who we know in common. I don’t trade with strangers, we need to trust each other.'],
+    ['You show me it’s you', 'After sending, you get our password. Send it to me from your Discogs and from your social media. That’s how I know the profiles are yours.'],
+    ['We talk', 'I answer you by email within 3 days. You can look at my profiles too.'],
+    ['We find an agreement', 'We talk and figure out how and when we swap, or we meet in person.'],
+    ['We trade', 'And we are both happy with our new music.']
   ];
 
   var BLOCKS = [
