@@ -3658,6 +3658,12 @@
         var v = copyOf(CT.DEFAULTS[key] || {});
         var row = res.data && res.data.value;
         if (row) block.fields.forEach(function (f) { if (row[f.name] !== undefined && row[f.name] !== null) v[f.name] = row[f.name]; });
+        // trade passwords lived in short.trade for an hour (PR #455, #456): read them from there until this page saves once
+        if (!row && key === 'trade.passwords') return sb.from('site_texts').select('value').eq('key', 'short.trade').maybeSingle().then(function (r2) {
+          var old = r2.data && r2.data.value;
+          if (old) block.fields.forEach(function (f) { if (old[f.name] !== undefined && old[f.name] !== null) v[f.name] = old[f.name]; });
+          setValue(v); setSaved(JSON.stringify(v));
+        });
         setValue(v); setSaved(JSON.stringify(v));
       });
     }, [key]);
@@ -3706,11 +3712,67 @@
         actions: mobile ? null : h(React.Fragment, null, viewBtn, saveBtn) }),
       loadError ? h('p', { className: 'body-small admin-status--error', role: 'alert' }, 'Could not read the saved text (' + loadError + '): showing today\u2019s text.') : null,
       mobile ? null : status,
-      h('div', { className: 'admin-content__form' }, block.fields.map(function (f) {
+      block.layout === 'passwords' ? h(PasswordsForm, { value: value, set: set }) : h('div', { className: 'admin-content__form' }, block.fields.map(function (f) {
         var head = f.section && !shownSection[f.section] ? (shownSection[f.section] = true, h(Z.ContentGroupHead, { key: 'h-' + f.name, heading: f.section, help: f.sectionHelp, headingLevel: 2 })) : null;
         return h(React.Fragment, { key: f.name }, head, h(ContentField, { field: f, value: value[f.name], onChange: function (v) { set(f.name, v); }, blockKey: key }));
       })),
       mobile ? h(Z.ActionBar, { status: status }, saveBtn, viewBtn) : null);
+  }
+
+  /* Trade passwords (Figma Content → "Trade passwords - desktop" 2891:63487, component `password row` 2891:63486):
+     "Two words" = two columns side by side, "Whole passwords" = one column. A column is a table: the head row has a
+     checkbox for the whole column (mixed when only some words are in use), the column name and "n of m in use"; each row
+     = Use checkbox + the word + Remove; Add word below. Each kind has its own "Use …" checkbox. */
+  function PasswordsForm(props) {
+    var v = props.value, set = props.set, F = {};
+    CT.blockOf('trade.passwords').fields.forEach(function (f) { F[f.name] = f; });
+    function on(name) { var x = v[name]; return x === undefined || x === null ? !!F[name].default : !!x; }
+    function kind(name) { return h(Z.Checkbox, { label: F[name].label, checked: on(name), onChange: function (e) { set(name, e.target.checked); } }); }
+    function column(name, addLabel) {
+      return h(PasswordColumn, { id: 'pw-' + name, title: F[name].label, rows: CT.wordRows(v[name]), addLabel: addLabel, onChange: function (rows) { set(name, rows); } });
+    }
+    return h('div', { className: 'admin-content__form admin-passwords' },
+      h('section', { className: 'admin-passwords__block', 'aria-labelledby': 'pw-two-head' },
+        h(Z.ContentGroupHead, { heading: 'Two words', headingId: 'pw-two-head', headingLevel: 2,
+          help: 'One word from each column, e.g. \u201cgolden riddim\u201d. Untick a word to leave it out without deleting it; the box at the top of a column ticks or unticks the whole column.' }),
+        kind('usePairs'),
+        h('div', { className: 'admin-passwords__columns' }, column('passwordFirst', 'Add word'), column('passwordSecond', 'Add word'))),
+      h('section', { className: 'admin-passwords__block', 'aria-labelledby': 'pw-whole-head' },
+        h(Z.ContentGroupHead, { heading: 'Whole passwords', headingId: 'pw-whole-head', headingLevel: 2,
+          help: 'Passwords you write yourself, used as they are, not combined. With both kinds in use, each offer takes one or the other, half the time each; with nothing in use, the starting two-word lists are used.' }),
+        kind('useWhole'),
+        h('div', { className: 'admin-passwords__columns' }, column('passwordWhole', 'Add password'), h('div', null))));
+  }
+  function PasswordColumn(props) {
+    var rows = props.rows, used = rows.filter(function (w) { return w.on !== false; }).length;
+    var all = rows.length > 0 && used === rows.length, none = used === 0;
+    function change(i, patch) { var n = rows.slice(); n[i] = Object.assign({}, n[i], patch); props.onChange(n); }
+    function remove(i) { var n = rows.slice(); n.splice(i, 1); props.onChange(n); }
+    function setAll(x) { props.onChange(rows.map(function (w) { return Object.assign({}, w, { on: x }); })); }
+    var focusLast = React.useRef(false), tableRef = React.useRef(null);
+    useEffect(function () {
+      if (!focusLast.current || !tableRef.current) return;
+      focusLast.current = false;
+      var inputs = tableRef.current.querySelectorAll('tbody input[type="text"]');
+      if (inputs.length) inputs[inputs.length - 1].focus();
+    });
+    return h('div', { className: 'admin-passwords__column' },
+      h('table', { className: 'admin-table admin-passwords__table body-small', id: props.id, ref: tableRef },
+        h('thead', null, h('tr', null,
+          h('th', { className: 'check' }, h(Z.Checkbox, { label: 'Use every ' + props.title.toLowerCase(), hideLabel: true, disabled: !rows.length,
+            checked: all, indeterminate: !all && !none, onChange: function () { setAll(!all); } })),
+          h('th', { scope: 'col' }, props.title),
+          h('th', { className: 'num' }, used + ' of ' + rows.length + ' in use'))),
+        h('tbody', null, rows.map(function (w, i) {
+          var label = w.word || props.title + ' ' + (i + 1);
+          return h('tr', { key: i },
+            h('td', { className: 'check' }, h(Z.Checkbox, { label: 'Use ' + label, hideLabel: true, checked: w.on !== false, onChange: function (e) { change(i, { on: e.target.checked }); } })),
+            h('td', { className: 'word' }, h(Z.Input, { id: props.id + '-' + i, 'aria-label': props.title + ' ' + (i + 1), value: w.word || '',
+              onChange: function (e) { change(i, { word: e.target.value }); } })),
+            h('td', { className: 'num' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', type: 'button', 'aria-label': 'Remove ' + label, onClick: function () { remove(i); } }, 'Remove')));
+        }))),
+      h('div', { className: 'admin-passwords__add' }, h(Z.Button, { hierarchy: 'secondary', type: 'button',
+        onClick: function () { focusLast.current = true; props.onChange(rows.concat([{ word: '', on: true }])); } }, props.addLabel)));
   }
 
   function ContentField(props) {

@@ -28,7 +28,7 @@ const PHRASE_NOUNS = [
   "selector", "singer", "guitar", "organ", "piano", "trumpet", "saxophone", "harbour", "beach", "rainbow", "lantern", "kite",
 ];
 const pick = (list: string[]) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
-// Gio edits the passwords in admin → Content → "Trade: record page and offer" (site_texts short.trade): usePairs +
+// Gio edits the passwords in admin → Content → Trade passwords (site_texts trade.passwords): usePairs +
 // passwordFirst / passwordSecond (one word from each), useWhole + passwordWhole (complete passwords, used as they
 // are); each list = rows { word, on }, unticked rows left out. Both kinds on = either kind, half the time each. Nothing usable
 // (no row, nothing ticked, empty lists, a database error) = the built-in pairs above; keep them equal to the defaults
@@ -39,11 +39,14 @@ const words = (v: unknown) => (Array.isArray(v) ? v.filter((w) => w && w.on !== 
 const rand = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 async function passwordSettings() {
   const key = env("SUPABASE_ANON_KEY");
-  const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/site_texts?select=value&key=eq.short.trade`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+  // admin → Content → Trade passwords (site_texts trade.passwords); before that page saves once, short.trade (PR #455)
+  const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/site_texts?select=key,value&key=in.(trade.passwords,short.trade)`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
     .catch(() => null);
-  const rows = r && r.ok ? await r.json().catch(() => []) : [];
   // deno-lint-ignore no-explicit-any
-  const v: any = (rows[0] && rows[0].value) || {};
+  const rows: any[] = r && r.ok ? await r.json().catch(() => []) : [];
+  const row = rows.find((x) => x.key === "trade.passwords") || rows.find((x) => x.key === "short.trade");
+  // deno-lint-ignore no-explicit-any
+  const v: any = (row && row.value) || {};
   const first = words(v.passwordFirst), second = words(v.passwordSecond);
   return {
     pairs: v.usePairs !== false, whole: v.useWhole === true ? words(v.passwordWhole) : [],
