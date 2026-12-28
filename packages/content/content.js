@@ -32,17 +32,17 @@
 
   // Today's texts in the page code (apps/storefront/pages/*.js read them from here now)
   var STEPS = [
-    ['You make an offer', 'Pick the records you’d give and tell me why I should take them. No account needed.'],
-    ['You introduce yourself', 'Who you are, your Discogs and your Instagram or Facebook: there I can see who we know in common. I don’t trade with strangers: convince me I can trust you.'],
-    ['You show me it’s you', 'After sending, you get our password, a couple of words: send them to me from your Discogs and from your Instagram or Facebook. That’s how I know the profiles are yours.'],
-    ['We talk', 'I answer you personally by email within 3 days. You can look at my profiles too.'],
-    ['We find an agreement', 'Videos of the records, how and when we swap, or we meet in person. Nothing is agreed until we both say yes.'],
-    ['We trade', 'And if it went well, we both say so where we talked.']
+    ['You make an offer', 'Pick the records you’d give. No account needed.'],
+    ['You introduce yourself', 'Tell me who you are, your Discogs and your Instagram or Facebook as social proof. There I can see who we know in common. I don’t trade with strangers, we need to trust each other.'],
+    ['You show me it’s you', 'After sending, you get our password. Send it to me from your Discogs and from your social media. That’s how I know the profiles are yours.'],
+    ['We talk', 'I answer you by email within 3 days. You can look at my profiles too.'],
+    ['We find an agreement', 'We talk and figure out how and when we swap, or we meet in person.'],
+    ['We trade', 'And we are both happy with our new music.']
   ];
 
   var BLOCKS = [
     { key: 'profile', path: '/about/',  group: 'about', title: 'Profile', shows: 'identity-on',
-      where: 'About · the About box on the home · trade pages · footer',
+      where: 'About, the About box on the home, trade pages, footer',
       fields: [
         { name: 'name', kind: 'text', label: 'Name', help: 'Signs your notes on trade records and the offer page.' },
         { name: 'djName', kind: 'text', label: 'DJ name', help: 'The name at the top of the About page.' },
@@ -55,20 +55,22 @@
         { name: 'facebook', kind: 'text', label: 'Facebook profile link', section: 'Profiles', help: 'Only for the verification button of offers: never shown on About.' }
       ] },
     { key: 'store_profile', path: '/about/',  group: 'about', title: 'Store profile', shows: 'identity-off',
-      where: 'About · the About box on the home · footer',
+      where: 'About, the About box on the home, footer',
       fields: [
         { name: 'about', kind: 'textarea', label: 'About the shop', help: 'About page and the About box on the home. No names, no personal profiles. An empty line starts a new paragraph.' },
         { name: 'links', kind: 'links', label: 'Links', help: 'The shop’s own accounts, if any. Your personal ones stay in Profile.' }
       ] },
-    { key: 'page.shipping', path: '/shipping/',  group: 'pages', title: 'Shipping', page: 'shipping', where: '/shipping/ · linked from the footer and the Bag',
+    { key: 'page.shipping', path: '/shipping/',  group: 'pages', title: 'Shipping', page: 'shipping', where: '/shipping/, linked from the footer and the Bag',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
-    { key: 'page.terms', path: '/terms/',  group: 'pages', title: 'Terms', page: 'terms', where: '/terms/ · linked from the footer',
+    { key: 'page.grading', path: '/grading/',  group: 'pages', title: 'Grading', page: 'grading', where: '/grading/, linked from the footer and the menu',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
-    { key: 'page.privacy', path: '/privacy/',  group: 'pages', title: 'Privacy', page: 'privacy', where: '/privacy/ · linked from the footer and the forms',
+    { key: 'page.terms', path: '/terms/',  group: 'pages', title: 'Terms', page: 'terms', where: '/terms/, linked from the footer',
+      fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
+    { key: 'page.privacy', path: '/privacy/',  group: 'pages', title: 'Privacy', page: 'privacy', where: '/privacy/, linked from the footer and the forms',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
     { key: 'page.how_trading', path: '/how-trading-works/',  group: 'pages', title: 'How trading works', shows: 'trade', where: '/how-trading-works/',
       fields: [{ name: 'steps', kind: 'steps', label: 'Steps', default: STEPS.map(function (s) { return { title: s[0], text: s[1] }; }) }] },
-    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home · the welcome line at the top',
+    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home, the welcome line at the top',
       fields: [
         { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' }
       ] },
@@ -77,18 +79,27 @@
         { name: 'intro', kind: 'textarea', label: 'Intro', default: 'Questions about a record, an order{{#trade}} or a trade{{/trade}}? Write to me by email or with the form, and I answer by email.' },
         { name: 'sent', kind: 'textarea', label: 'Message sent', help: 'Shown in place of the form after sending.', default: 'Thanks, your message is on its way. I answer by email, usually within a few days.' }
       ] },
-    { key: 'short.order', path: '/checkout/thanks/',  group: 'short', title: 'Order confirmed', where: '/checkout/thanks/ · after paying',
+    { key: 'short.order', path: '/checkout/thanks/',  group: 'short', title: 'Order confirmed', where: '/checkout/thanks/, after paying',
       fields: [
         { name: 'note', kind: 'textarea', label: 'Note', help: 'Under “Your order is confirmed”.', default: 'I pack every record by hand and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.' }
       ] },
-    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade · Make an offer',
+    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade, Propose a trade',
       fields: [
-        { name: 'pitch', kind: 'textarea', label: 'Under “Make an offer”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
+        { name: 'pitch', kind: 'textarea', label: 'Under “Propose a trade”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
         { name: 'reserved', kind: 'textarea', label: 'Record reserved', default: 'I’ve accepted an offer for this record. If it falls through, it’s open again.' },
         { name: 'traded', kind: 'textarea', label: 'Record traded', default: 'This one found a new home.' },
-        { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'I don’t trade with strangers. Tell me who you are and where I can see your records and your trades: that’s how I learn to trust you.' },
+        { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'Tell me who you are and where I can see your music activity: I’ll share mine with you, and that’s how we learn to trust each other.' },
         { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' },
         { name: 'replyDays', kind: 'number', label: 'Reply within (days)', help: 'After sending: “I answer you by email within N days.”', default: 3 }
+      ] },
+    // Figma Content → "Trade passwords - desktop" (2891:63487): its own page, two columns + a list (layout 'passwords' in the admin)
+    { key: 'trade.passwords', group: 'short', title: 'Trade passwords', shows: 'trade', layout: 'passwords', where: 'the offer page after sending, and in the offer email you get',
+      fields: [
+        { name: 'usePairs', kind: 'checkbox', label: 'Use two-word passwords', default: true },
+        { name: 'passwordFirst', kind: 'wordlist', label: 'First word', addLabel: 'Add word', default: [{ word: 'golden', on: true }, { word: 'mellow', on: true }, { word: 'sunny', on: true }, { word: 'heavy', on: true }, { word: 'deep', on: true }, { word: 'sweet', on: true }, { word: 'easy', on: true }, { word: 'lucky', on: true }, { word: 'humble', on: true }, { word: 'steady', on: true }, { word: 'rolling', on: true }, { word: 'gentle', on: true }, { word: 'bright', on: true }, { word: 'warm', on: true }, { word: 'happy', on: true }, { word: 'quiet', on: true }, { word: 'rocking', on: true }, { word: 'lively', on: true }, { word: 'silver', on: true }, { word: 'crystal', on: true }, { word: 'early', on: true }, { word: 'midnight', on: true }, { word: 'tropical', on: true }, { word: 'sunday', on: true }, { word: 'smooth', on: true }, { word: 'solid', on: true }, { word: 'bold', on: true }, { word: 'rare', on: true }, { word: 'dusty', on: true }, { word: 'classic', on: true }, { word: 'fresh', on: true }, { word: 'cool', on: true }, { word: 'kind', on: true }, { word: 'proud', on: true }, { word: 'brave', on: true }, { word: 'merry', on: true }, { word: 'calm', on: true }, { word: 'slow', on: true }, { word: 'loud', on: true }, { word: 'little', on: true }, { word: 'big', on: true }, { word: 'lazy', on: true }, { word: 'velvet', on: true }, { word: 'summer', on: true }, { word: 'morning', on: true }, { word: 'green', on: true }, { word: 'red', on: true }, { word: 'blue', on: true }] },
+        { name: 'passwordSecond', kind: 'wordlist', label: 'Second word', addLabel: 'Add word', default: [{ word: 'riddim', on: true }, { word: 'bassline', on: true }, { word: 'dubplate', on: true }, { word: 'vinyl', on: true }, { word: 'groove', on: true }, { word: 'melody', on: true }, { word: 'harmony', on: true }, { word: 'horn', on: true }, { word: 'drum', on: true }, { word: 'echo', on: true }, { word: 'needle', on: true }, { word: 'turntable', on: true }, { word: 'crate', on: true }, { word: 'sleeve', on: true }, { word: 'label', on: true }, { word: 'pressing', on: true }, { word: 'record', on: true }, { word: 'speaker', on: true }, { word: 'island', on: true }, { word: 'sunrise', on: true }, { word: 'sunset', on: true }, { word: 'breeze', on: true }, { word: 'mango', on: true }, { word: 'coconut', on: true }, { word: 'lion', on: true }, { word: 'dove', on: true }, { word: 'palm', on: true }, { word: 'river', on: true }, { word: 'mountain', on: true }, { word: 'garden', on: true }, { word: 'market', on: true }, { word: 'dance', on: true }, { word: 'session', on: true }, { word: 'tune', on: true }, { word: 'chorus', on: true }, { word: 'version', on: true }, { word: 'selector', on: true }, { word: 'singer', on: true }, { word: 'guitar', on: true }, { word: 'organ', on: true }, { word: 'piano', on: true }, { word: 'trumpet', on: true }, { word: 'saxophone', on: true }, { word: 'harbour', on: true }, { word: 'beach', on: true }, { word: 'rainbow', on: true }, { word: 'lantern', on: true }, { word: 'kite', on: true }] },
+        { name: 'useWhole', kind: 'checkbox', label: 'Use whole passwords', default: false },
+        { name: 'passwordWhole', kind: 'wordlist', label: 'Password', addLabel: 'Add password', default: [] },
       ] }
   ];
 
@@ -173,7 +184,8 @@
       name: p.name || '', djName: p.djName || '', bio: p.bio || '',
       links: (p.links || []).filter(function (l) { return l && l.label && l.href; }),
       discogs: dg ? { username: dg, href: 'https://www.discogs.com/user/' + dg, stats: p.discogsStats || '', message: 'https://www.discogs.com/messages/compose?to=' + dg } : {},
-      instagram: ig ? { handle: ig, href: 'https://www.instagram.com/' + ig + '/', message: 'https://ig.me/m/' + ig } : {},
+      // Instagram: the profile, not ig.me/m/ (on desktop it lands on instagram.com/m/<user>, "page isn't available"); the profile has a Message button on web and app (2026-12-28)
+      instagram: ig ? { handle: ig, href: 'https://www.instagram.com/' + ig + '/', message: 'https://www.instagram.com/' + ig + '/' } : {},
       facebook: fb ? { href: fb, message: fbSlug ? 'https://m.me/' + fbSlug : '' } : {}
     };
   }
@@ -187,6 +199,12 @@
   // paragraphs of a textarea: an empty line = a new paragraph
   function paragraphs(text) {
     return String(text || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
+  }
+
+  // a wordlist value: rows { word, on }; a comma string (the first version of the trade passwords) becomes rows
+  function wordRows(v) {
+    if (Array.isArray(v)) return v.filter(function (w) { return w && typeof w === 'object'; });
+    return String(v || '').split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean).map(function (w) { return { word: w, on: true }; });
   }
 
   // what blocks a Save (shown inline, nothing saved): unknown {{key}}, unbalanced {{#trade}}, empty required parts
@@ -204,6 +222,7 @@
       var v = value[f.name];
       if (f.kind === 'text' || f.kind === 'textarea') checkText(f.label, v);
       if (f.kind === 'number' && !(Number.isInteger(v) && v > 0)) out.push(f.label + ': a whole number of days.');
+      if (f.kind === 'wordlist') wordRows(v).forEach(function (w, i) { checkText(f.label + ' ' + (i + 1), w.word); });
       if (f.kind === 'links') (v || []).forEach(function (l, i) {
         if (!String(l.label || '').trim() || !/^https?:\/\/\S+$/.test(String(l.href || '').trim())) out.push('Link ' + (i + 1) + ': a label and a link starting with https://.');
       });
@@ -225,6 +244,6 @@
   function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
 
   return { GROUPS: GROUPS, BLOCKS: BLOCKS, KNOWN_KEYS: KNOWN_KEYS, blockOf: blockOf, defaults: defaults, pageTitles: pageTitles,
-    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems,
+    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems, wordRows: wordRows,
     sectionsFromMarkdown: sectionsFromMarkdown, markdownFromSections: markdownFromSections };
 });

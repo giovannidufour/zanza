@@ -11,7 +11,7 @@ final class AppModel: ObservableObject {
     let session = SessionModel()
     /// Price and conditions of the drafts (0196)
     let pricing = PricingModel()
-    enum Tab { case scans, samples, images, price, info }
+    enum Tab { case scans, samples, images, videos, price, info }
     @Published var tab: Tab = .scans { didSet { session.active = tab == .samples; if tab != .samples { session.stop() } } }
     /// Export and Push to admin run here, one at a time, in the background (0143)
     let jobs = JobQueue()
@@ -167,7 +167,7 @@ final class AppModel: ObservableObject {
         // Rips files of the first build get the new names once (0218); --migrate-rips runs it itself to print the report
         if !CommandLine.arguments.contains("--migrate-rips") {
             let report = migrateRips()
-            if !report.isEmpty { caption = "Rips renamed · " + report.joined(separator: " · ") }
+            if !report.isEmpty { caption = "Rips renamed, " + report.joined(separator: ", ") }
         }
     }
 
@@ -589,8 +589,62 @@ final class AppModel: ObservableObject {
             let what = [done.isEmpty ? nil : "\(done.count) clip\(done.count == 1 ? "" : "s")",
                         made.isEmpty ? nil : "\(made.count) video\(made.count == 1 ? "" : "s")",
                         images.isEmpty ? nil : "\(images.count) image\(images.count == 1 ? "" : "s")"].compactMap { $0 }.joined(separator: " and ")
-            return ((made.isEmpty || !done.isEmpty ? "Exported " : "Made ") + what + (noCover.isEmpty ? "" : " · " + noCover.joined(separator: ", ")),
+            return ((made.isEmpty || !done.isEmpty ? "Exported " : "Made ") + what + (noCover.isEmpty ? "" : ", " + noCover.joined(separator: ", ")),
                     videosFolder.flatMap { made.isEmpty || !done.isEmpty ? nil : $0 } ?? showFolder)
+        }
+    }
+
+    // MARK: Videos tab (0341, Gio 2026-12-28; first the A+B of 0328, as the admin's 0191): one video from clips in any order
+    /// The clips that can go in a video: assigned (session clip) or already written, with the label scan of their side
+    func combinedCandidates() -> [ClipTarget] { drafts.clips.filter { combinedPart($0) != nil } }
+    /// A clip slot as a part of the video: the session clip (its trim, boosted as the MP3) or the written file (levelled),
+    /// on the label of its side, with that side's whole-record scan for the grooves
+    func combinedPart(_ slot: ClipTarget) -> VideoExport.Part? {
+        guard let id = drafts.draft?.id, let c = drafts.cache[id] else { return nil }
+        let role = slot.role.lowercased().first == "b" ? 2 : 1
+        guard let n = c.names.first(where: { $0.role == role }), let label = drafts.file(named: n.name, in: drafts.labelsFolder(id)) else { return nil }
+        let whole = drafts.file(named: n.name, in: ArchiveRecord.isArchive(id) ? drafts.archive.fullScans : originalsFolder)
+        if let clip = session.clip(assignedTo: slot.name) {
+            return VideoExport.Part(source: clip.url, trimStart: clip.trimStart, trimEnd: clip.trimEnd, levelled: false, label: label, whole: whole)
+        }
+        return writtenClip(slot.name).map { VideoExport.Part(source: $0, levelled: true, label: label, whole: whole) }
+    }
+    /// Default order as the admin's A+B: the first clip of side A, then the first of side B (typically vocal, then version)
+    func combinedDefaults() -> [String] {
+        let all = combinedCandidates()
+        guard let first = (all.first { $0.role.lowercased().first == "a" } ?? all.first)?.name else { return [] }
+        let then = (all.first { $0.role.lowercased().first == "b" && $0.name != first } ?? all.first { $0.name != first })?.name
+        return [first] + (then.map { [$0] } ?? [])
+    }
+    /// Shop: <sku>_<role>-<role>…_<slug of the first>[_3x4…].mp4 (one clip: the clip's own name, as its Samples video; two:
+    /// the admin's A+B name); Rips: "<first clip name> (A1+B1)" (one clip: its own name)
+    func combinedURL(_ slots: [ClipTarget], _ f: VideoFormat) -> URL {
+        let first = slots[0], bits = first.name.split(separator: "_", maxSplits: 2).map(String.init)
+        var name = first.name
+        if slots.count > 1 {
+            if isShopName(first.name), bits.count == 3 {
+                let roles = slots.map { s -> String in let b = s.name.split(separator: "_", maxSplits: 2).map(String.init); return b.count == 3 ? b[1] : s.role.lowercased() }
+                name = [bits[0], roles.joined(separator: "-"), bits[2]].joined(separator: "_")
+            } else {
+                name = "\(first.name) (\(slots.map { $0.label }.joined(separator: "+")))"
+            }
+        }
+        return formatDir(first.name, f, image: false).appendingPathComponent(name + f.suffix).appendingPathExtension("mp4")
+    }
+    /// Made once on request (not kept in sync, as the admin's A+B): a second click remakes it over the old file
+    func makeVideo(_ names: [String], format f: VideoFormat) {
+        guard let id = drafts.draft?.id, let c = drafts.cache[id], !names.isEmpty else { return }
+        let slots = names.compactMap { n in drafts.clips.first { $0.name == n } }
+        let parts = slots.compactMap(combinedPart)
+        guard parts.count == names.count else { return }
+        let out = combinedURL(slots, f)
+        if ArchiveRecord.isArchive(id) { try? drafts.archive.makeFolders() }
+        let jobName = ArchiveRecord.isArchive(id) ? c.draft.title : c.draft.skuText
+        let what = slots.map(\.label).joined(separator: "+")
+        jobs.enqueue(draftID: id, sku: jobName, kind: .export, files: []) { progress in
+            progress(0, "video \(what) \(f.rawValue)")
+            try VideoExport.write(parts: parts, to: out, format: f)
+            return ("Made video \(what) \(f.rawValue): \(out.lastPathComponent)", out.deletingLastPathComponent())
         }
     }
 
@@ -610,7 +664,7 @@ final class AppModel: ObservableObject {
         let label = drafts.clips.first { $0.name == name }?.label ?? name
         let files = ["MP3", hadWAV ? "WAV" : nil, hadVideo ? "video" : nil].compactMap { $0 }
         let list = files.count > 1 ? files.dropLast().joined(separator: ", ") + " and " + files.last! : files[0]
-        toasts.show("\(label) unassigned · \(list) moved to Trash") { [weak self] in
+        toasts.show("\(label) unassigned, \(list) moved to Trash") { [weak self] in
             guard let self else { return nil }
             if let e = t.restore() { return e }
             self.exports[name] = record
@@ -661,7 +715,7 @@ final class AppModel: ObservableObject {
         }
         if jobs.isActive(d.id, .export) { notes.append("writing…") }
         return Media(count: all.count, state: notes.isEmpty ? .complete : .partial,
-                     note: notes.isEmpty ? "\(all.count) clips complete" : notes.joined(separator: " · "))
+                     note: notes.isEmpty ? "\(all.count) clips complete" : notes.joined(separator: ", "))
     }
 
     // MARK: Push to admin (0142)
@@ -772,7 +826,7 @@ final class AppModel: ObservableObject {
             guard let line = slot.line else { return nil }
             // "Clip A1 · Artist - Title" for the confirm dialog, never a bare "A"
             let track = [slot.artist, slot.title].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " - ")
-            let label = "Clip \(slot.label)" + (track.isEmpty ? "" : " · \(track)")
+            let label = "Clip \(slot.label)" + (track.isEmpty ? "" : ", \(track)")
             if let c = session.clip(assignedTo: slot.name) { return (line, c.url, c.trimStart, c.trimEnd, label) }
             // 0224: no session clip (moved record, cleared session): the file already written, WAV first. It is
             // already trimmed and has the +8 dB of 0157; the push only levels it for the web (web-level.js sets a
@@ -879,12 +933,12 @@ final class AppModel: ObservableObject {
         let originals = await MainActor.run { self.originalsFolder }
         do {
             let o = try await Originals.sync(folder: originals, sku: plan.draft.skuText)
-            if o.uploaded > 0 { r += " · \(o.uploaded) original\(o.uploaded == 1 ? "" : "s")" }
-            if !o.failed.isEmpty { r += " · originals not uploaded: " + o.failed.joined(separator: " · ") }
-        } catch { r += " · originals not uploaded: \(error.localizedDescription)" }
+            if o.uploaded > 0 { r += ", \(o.uploaded) original\(o.uploaded == 1 ? "" : "s")" }
+            if !o.failed.isEmpty { r += ", originals not uploaded: " + o.failed.joined(separator: ", ") }
+        } catch { r += ", originals not uploaded: \(error.localizedDescription)" }
         let kept = (plan.images.count - images.count) + (plan.clips.count - clips.count)
-        if kept > 0 { r += " · \(kept) kept as in the admin" }
-        if plan.missingLines > 0 { r += " · \(plan.missingLines) clip(s) skipped: no line yet (scan-targets)" }
+        if kept > 0 { r += ", \(kept) kept as in the admin" }
+        if plan.missingLines > 0 { r += ", \(plan.missingLines) clip(s) skipped: no line yet (scan-targets)" }
         return r
     }
 
@@ -967,7 +1021,7 @@ final class AppModel: ObservableObject {
                 } catch { failures.append("SKU \(d.skuText): \(error.localizedDescription)") }
             }
             guard !items.isEmpty else {
-                self.caption = failures.isEmpty ? "Nothing to push" : "Push all: " + failures.joined(separator: " · ")
+                self.caption = failures.isEmpty ? "Nothing to push" : "Push all: " + failures.joined(separator: ", ")
                 return
             }
             let fill = true   // 0229: never replace what the admin has, no question
@@ -979,7 +1033,7 @@ final class AppModel: ObservableObject {
                     return (try await self.send(p, fill: fill, has: has, progress: progress), nil)
                 }
             }
-            if !failures.isEmpty { self.caption = "Push all: " + failures.joined(separator: " · ") }
+            if !failures.isEmpty { self.caption = "Push all: " + failures.joined(separator: ", ") }
         }
     }
 
@@ -998,17 +1052,17 @@ final class AppModel: ObservableObject {
         if pushAllChecking { return PushAllStatus(state: .pushing, summary: "Checking \(pending) \(noun)\(pending == 1 ? "" : "s")", button: "Pushing…", count: 0) }
         if active > 0 {
             let total = pushAllBatch.count, waiting = active - 1
-            return PushAllStatus(state: .pushing, summary: "\(total - active + 1) of \(total)" + (waiting > 0 ? " · \(waiting) waiting" : ""), button: "Pushing…", count: 0)
+            return PushAllStatus(state: .pushing, summary: "\(total - active + 1) of \(total)" + (waiting > 0 ? ", \(waiting) waiting" : ""), button: "Pushing…", count: 0)
         }
         if failed > 0 {
             let pushedNow = pushAllBatch.filter { id in listed.first { $0.id == id }.map { if case .synced = pushState($0) { return true }; return false } ?? false }.count
             var s = "\(failed) push\(failed == 1 ? "" : "es") failed"
-            if pushedNow > 0 { s += " · \(pushedNow) pushed" }
-            if pending > failed { s += " · \(pending - failed) to push" }
+            if pushedNow > 0 { s += ", \(pushedNow) pushed" }
+            if pending > failed { s += ", \(pending - failed) to push" }
             return PushAllStatus(state: .failed, summary: s, button: pending == failed ? "Retry \(failed)" : "Push \(pending)", count: pending)
         }
         if pending > 0 {
-            return PushAllStatus(state: .ready, summary: "\(pending) to push" + (synced > 0 ? " · \(synced) synced" : ""), button: "Push \(pending)", count: pending)
+            return PushAllStatus(state: .ready, summary: "\(pending) to push" + (synced > 0 ? ", \(synced) synced" : ""), button: "Push \(pending)", count: pending)
         }
         if synced > 0 { return PushAllStatus(state: .synced, summary: "All \(synced) synced", button: nil, count: 0) }
         return nil
@@ -1029,8 +1083,8 @@ final class AppModel: ObservableObject {
             let r = AudioExport.addLevelNotes(in: folders)
             DispatchQueue.main.async {
                 var s = "Level notes: \(r.added) file\(r.added == 1 ? "" : "s") noted"
-                if r.had > 0 { s += " · \(r.had) already had one" }
-                if !r.skipped.isEmpty { s += " · not changed: " + r.skipped.prefix(5).joined(separator: ", ") + (r.skipped.count > 5 ? " +\(r.skipped.count - 5)" : "") }
+                if r.had > 0 { s += ", \(r.had) already had one" }
+                if !r.skipped.isEmpty { s += ", not changed: " + r.skipped.prefix(5).joined(separator: ", ") + (r.skipped.count > 5 ? " +\(r.skipped.count - 5)" : "") }
                 self.caption = s
             }
         }
@@ -1226,7 +1280,7 @@ final class AppModel: ObservableObject {
         let kept = freeScans
         guard !kept.isEmpty else { return }
         freeScans = []
-        toasts.show("List cleared · \(kept.count) scan\(kept.count == 1 ? "" : "s") kept in Free scans") { [weak self] in
+        toasts.show("List cleared, \(kept.count) scan\(kept.count == 1 ? "" : "s") kept in Free scans") { [weak self] in
             guard let self else { return nil }
             self.freeScans = kept + self.freeScans
             return nil

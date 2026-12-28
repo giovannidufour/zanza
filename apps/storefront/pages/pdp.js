@@ -8,17 +8,17 @@ const h = React.createElement;
 
 const { TradeActions } = require('./trade.js');
 const { OfferActions } = require('./offer.js');
-const { isOffers, isUnpriced, priceText, SECTION_LABEL, tagsOf, tagLinksOf, productName, productNameLinked, smallImageUrl, releaseInfoLinked, gradingProps, SiteHeader, sampleAttrs, ProductCardFor, imageOf, IMAGE_SIZES } = require('./shell.js');
+const { entityHref, slugText, isOffers, photoBadge, isUnpriced, priceText, SECTION_LABEL, tagsOf, tagLinksOf, productName, productNameLinked, smallImageUrl, releaseInfoLinked, gradingProps, SiteHeader, sampleAttrs, ProductCardFor, imageOf, IMAGE_SIZES } = require('./shell.js');
 
 // Figma `breadcrumbs` on the PDP (decision 0122): section / genre, both links. The genre opens the section's PLP
-// filtered by it (?genre=, as the genre tags); no genre → no crumb (the macro genre is never shown, 0048).
+// filtered by it (since 0331 the genre's own page, as the genre tags); no genre → no crumb (the macro genre is never shown, 0048).
 function breadcrumbItems(product, url) {
   const { listing, release } = product;
   const section = url(`/${listing.section}/`);
   const genre = (release.genres || [])[0];
   return [
     { label: SECTION_LABEL[listing.section], href: section },
-    genre ? { label: genre, href: `${section}?genre=${encodeURIComponent(genre)}` } : null
+    genre ? { label: genre, href: entityHref(url, 'genre', slugText(genre)) } : null   // the genre's page (0331)
   ].filter(Boolean);
 }
 
@@ -35,6 +35,7 @@ function Pdp({ product, related = [], site, url }) {
       // scrolls on desktop and swipes on mobile)
       h(Z.Gallery, {
         className: 'pdp-content__gallery',
+        badge: photoBadge(listing),   // decision 0338: on the first photo
         images: [release.cover].concat(copy.photos).filter(Boolean).map((src, i) => imageOf(product, src, url, { sizes: IMAGE_SIZES.gallery, alt: i === 0 ? productName(release) : '' }))
       }),
       // Figma `product return card` (decision 0119, desktop): docked on the anchored gallery; scripts/site.js shows it

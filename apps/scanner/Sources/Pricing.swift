@@ -202,7 +202,7 @@ final class PricingModel: ObservableObject {
         let price: String? = t.isOffers ? "Offer" : t.price_cents.map(PriceForm.centsText) ?? (t.section == "trade" ? "Trade" : nil)
         let grade = t.graded ? t.condition_media : nil
         let state: AppModel.MediaState = t.priced && t.graded ? .complete : (price != nil || grade != nil ? .partial : .none)
-        let text = price == nil && grade == nil ? "–" : "\(price ?? "–") · \(grade ?? "–")"
+        let text = price == nil && grade == nil ? "–" : "\(price ?? "–"), \(grade ?? "–")"
         let missing = [t.priced ? nil : "price", t.graded ? nil : "grading of side A"].compactMap { $0 }
         return (text, state, missing.isEmpty ? "Price and grading saved" : "Missing: " + missing.joined(separator: ", "))
     }
@@ -341,8 +341,8 @@ struct PriceColumn: View {
         if pricing.saving == id { return "Saving…" }
         let keys = "⌘S saves, ⌘↩ saves and opens the next draft"
         if pricing.saved[id] == nil { return "Reading the draft from the admin…" }
-        if pricing.dirty(id) { return "Not saved yet · " + keys }
-        if let t = pricing.savedAt[id] { return "Saved at \(t.formatted(date: .omitted, time: .shortened)) · " + keys }
+        if pricing.dirty(id) { return "Not saved yet, " + keys }
+        if let t = pricing.savedAt[id] { return "Saved at \(t.formatted(date: .omitted, time: .shortened)), " + keys }
         return keys
     }
 

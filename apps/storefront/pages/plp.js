@@ -191,7 +191,10 @@ const groupHeading = (group, title) => h(Z.SectionHead, { className: 'wantlist-g
 // every PLP (Gio 2026-11-24, decision 0174): the records for sale first, the sold ones at the end, each group in the
 // listing order. Reserved copies are paused, not gone: they stay with the ones for sale. Stable, so the order inside
 // each group is the one given.
-const soldLast = (list) => list.filter((p) => !isSold(p)).concat(list.filter(isSold));
+// OFF for now (Gio 2026-12-28, decision 0334): sold records keep their place in the listing order. Turn SOLD_LAST back
+// on here and in scripts/site.js (applySort) to restore it.
+const SOLD_LAST = false;
+const soldLast = (list) => SOLD_LAST ? list.filter((p) => !isSold(p)).concat(list.filter(isSold)) : list.slice();
 
 // pagination (Gio 2026-11-24, decision 0179, Figma `pagination`): site.perPage records a page (admin → Settings →
 // Records per page; 20 by default). Every card is in the HTML (filters, sort and search work on all of them, and search
@@ -210,6 +213,8 @@ function PlpPagination({ count, perPage }) {
 // collection (decisions 0174, 0178; Figma PLP - desktop / collection): /collections/<slug>/, the records that match its
 // rules. The collection shows as a removable chip in the active filter row (→ /sale/); with no record, the zero-results
 // message (Gio: the card stays on the home).
+// An artist, label or genre page (decision 0331) is the same PLP: `collection` = { name, kind, heading }, kind names the
+// chip's remove label, heading the page's h1 (screen readers and search engines).
 function Plp({ section, products, allProducts = products, site, url, search = false, wantlist = false, collection = null }) {
   const perPage = (site && site.perPage) || Pages.DEFAULT_PER_PAGE;
   const facets = facetsOf(products);
@@ -229,14 +234,14 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
       h('div', { className: 'search-message', 'data-search-hint': '' }, h('p', { className: 'body-medium' }, hint))) : null,
     // a collection is an active filter (Gio 2026-11-24, decision 0178): its name as a chip in the row below, the
     // heading only for screen readers. Removing the chip = every record for sale (/sale/, site.js keeps the query).
-    collection ? h('h1', { className: 'hm-visually-hidden' }, `${collection.name} (${products.length})`) : null,
+    collection ? h('h1', { className: 'hm-visually-hidden' }, `${collection.heading || collection.name} (${products.length})`) : null,
     // Figma `active filter` (0041): in place of the breadcrumbs, the filter reached from a link (artist, label, genre,
     // tag) as a removable EntityChip, medium on desktop, large on mobile (plp.css shows one). Hidden until site.js fills it.
     h(Z.ActiveFilter, { hidden: !collection, 'data-plp-active': '' },
       collection ? [['medium', 'plp-chip--desktop'], ['large', 'plp-chip--mobile']].map(([size, cls]) =>
         h(Z.EntityChip, { key: size, label: collection.name, size: size === 'large' ? 'large' : undefined,
           className: `plp-chip ${cls}`, 'data-plp-fixed': '', removeHref: url('/sale/'),
-          removeLabel: `Remove collection ${collection.name}, show all records` })) : null),
+          removeLabel: `Remove ${collection.kind || 'collection'} ${collection.name}, show all records` })) : null),
     h('template', { 'data-plp-chip': '' },
       h(Z.EntityChip, { label: '', className: 'plp-chip plp-chip--desktop' }),
       h(Z.EntityChip, { label: '', size: 'large', className: 'plp-chip plp-chip--mobile' })),
@@ -252,6 +257,8 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
       facets.length ? h(PlpFilters, { facets, hidden: hiddenFacetsOf(allProducts), sorts: sortsFor(section), showSold, showBargain }) : null,
       h('main', { className: 'plp-list', id: 'plp-list', 'data-per-page': perPage },
         search || wantlist || collection ? null : h('h1', { className: 'plp-list__title' }, SECTION_LABEL[section]),
+        // Gio 2026-12-28 (decision 0344): For trade opens with a collection card to How trading works, as wide as the list
+        section === 'trade' ? h(Z.CollectionCard, { className: 'plp-list__how', href: url('/how-trading-works/'), label: 'How trading works' }) : null,
         wantlist ? groupHeading('exact', 'Exact matches') : null,
         wantlist ? groupHeading('other', 'Other pressings') : null,
         // no device: responsive card (desktop variant on PLP - desktop, mobile variant on PLP - mobile)
@@ -288,4 +295,4 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
   );
 }
 
-module.exports = { Plp, title: (section) => SECTION_LABEL[section], facetsOf, searchTextOf, searchWords, isSold, isBargain, soldLast };
+module.exports = { Plp, title: (section) => SECTION_LABEL[section], FACETS, HIDDEN_FACETS, facetsOf, searchTextOf, searchWords, isSold, isBargain, soldLast };

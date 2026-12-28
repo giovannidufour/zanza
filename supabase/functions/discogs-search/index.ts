@@ -40,7 +40,7 @@ async function tradeEnabled() {
 // Discogs disambiguates homonyms with " (2)"
 const clean = (s: string) => String(s ?? "").replace(/\s+\(\d+\)(?=$|\s*[-–,])/g, "").trim();
 const dash = (s: string) => s.replace(/\s+-\s+/, " – ");
-const meta = (parts: unknown[]) => parts.map((p) => String(p ?? "").trim()).filter((p) => p && p !== "0" && p.toLowerCase() !== "none").join(" · ");
+const meta = (parts: unknown[]) => parts.map((p) => String(p ?? "").trim()).filter((p) => p && p !== "0" && p.toLowerCase() !== "none").join(", ");
 const uniq = (a: string[]) => [...new Set(a.filter(Boolean))];
 
 // deno-lint-ignore no-explicit-any

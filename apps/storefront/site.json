@@ -4,13 +4,16 @@
   "outputDir": "highmuzik",
   "basePath": "/highmuzik",
   "mediaBaseUrl": "https://media.highmuzik.com",
-  "liveHostsNote": "Hosts that show the live favicon (white ground, decision 0127). Every other host (staging.highmuzik.com, *.pages.dev, gio-d.xyz, local) shows the staging one (acid-green).",
-  "liveHosts": ["highmuzik.com", "www.highmuzik.com"],
+  "liveHostsNote": "Hosts that show the live favicon (decision 0127). Every other host (staging.highmuzik.com, *.pages.dev, gio-d.xyz, local) shows the staging one. Live = the illustration on grey, staging = on support-1 green (decision 0329).",
+  "liveHosts": [
+    "highmuzik.com",
+    "www.highmuzik.com"
+  ],
   "owner": {
-    "note": "Who runs the shop (Figma page Trade / About). PLACEHOLDERS until Gio fills them: name, bio, Instagram and Mixes links. Discogs (highmuzik) and Instagram (giouann) are real (Gio, 2026-11-12/13); Facebook is real too (Gio, 2026-11-13), used only for the verification button, not listed on About (the profile URL carries his full name); stats show only the join year until the ratings are checked. No legal name or address here (that is the Impressum).",
-    "name": "",
-    "djName": "DJ name",
-    "bio": "Placeholder: who you are in three lines. DJ and collector, what you play, where. These records come from my own crates.",
+    "note": "Who runs the shop (Figma page Trade / About). The live values come from admin → Content → Profile (site_texts); these are the fallback for the JSON build. Bio = Gio's About text (2026-12-28, same as Figma About - desktop 2885:40542). Discogs (highmuzik) and Instagram (giouann) are real (Gio, 2026-11-12/13); Facebook is real too (Gio, 2026-11-13), used only for the verification button, not listed on About (the profile URL carries his full name); stats show only the join year until the ratings are checked. No legal name or address here (that is the Impressum).",
+    "name": "Gio",
+    "djName": "Hi",
+    "bio": "My name is Gio, and I decided to sell part of my personal collection, and to do it on a website of my own.\n\nSome records have a fixed price. Some don't, so send me your offer. And some are only for trade.\n\nI encourage trades, barters, swaps. Record for record, music for music, with no money in between. Things keep moving instead of piling up. We both end up with something new to play and enjoy. All it takes is communication and building trust.\n\nThis site is for selling and trading music, but also for discovering it. Sold records stay visible, so the music keeps going around.\n\nI've been into reggae music for almost 20 years, you can find me playing as Giouann, and hear us on the Tropic Disco Sound System and the Berlin party series “Merger”. Enjoy and have fun!",
     "links": [
       {
         "label": "Instagram",
@@ -34,7 +37,7 @@
     "instagram": {
       "handle": "giouann",
       "href": "https://www.instagram.com/giouann/",
-      "message": "https://ig.me/m/giouann"
+      "message": "https://www.instagram.com/giouann/"
     },
     "facebook": {
       "href": "https://www.facebook.com/giovanni.dufour.3/",
@@ -77,13 +80,20 @@
       "basePath": "",
       "outputDir": "",
       "noindex": true,
+      "siteUrl": "https://highmuzik.com",
+      "noindexHosts": [
+        "store-front-6fx.pages.dev",
+        ":branch.store-front-6fx.pages.dev",
+        "staging.highmuzik.com"
+      ],
+      "seoNote": "SEO (decision 0331, apps/storefront/pages/seo.js): siteUrl = the live origin, used for canonical, og:url, JSON-LD and the sitemap. noindexHosts = hosts of the same Pages deployment that always answer noindex (pages.dev and its branch aliases, staging; the old domain already answers 301). At launch set noindex to false: robots.txt opens, sitemap.xml is written, the pages lose their noindex.",
       "note": "noindex = every page answers X-Robots-Tag: noindex (_headers), while the shop is on staging and highmuzik.com shows the coming-soon page (build-coming-soon.js). Set to false at launch. Cloudflare Pages (npm run build:pages): served from the web root. The top-level values are the GoDaddy staging (gio-d.xyz/zanza)."
     }
   },
   "comingSoon": {
     "note": "Temporary page of highmuzik.com while the shop is on staging (build-coming-soon.js, Figma page Coming soon, decision 0096). text = Figma `coming soon` text property. email = the Contact link (mailto).",
     "title": "Opening soon",
-    "text": "Reggae and dancehall records from my crates. The shop opens soon: leave your email and you’ll hear first.",
+    "text": "Reggae and dancehall records from my personal collection.",
     "email": "gio@highmuzik.com"
   },
   "offers": {

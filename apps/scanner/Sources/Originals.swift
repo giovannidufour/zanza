@@ -20,8 +20,8 @@ enum Originals {
             if uploaded > 0 { parts.append("\(uploaded) original\(uploaded == 1 ? "" : "s") uploaded") }
             if online > 0 && uploaded == 0 { parts.append("\(online) original\(online == 1 ? "" : "s") already online") }
             if noListing > 0 { parts.append("\(noListing) with no listing") }
-            if !failed.isEmpty { parts.append("\(failed.count) failed: " + failed.prefix(3).joined(separator: " · ")) }
-            return parts.joined(separator: " · ")
+            if !failed.isEmpty { parts.append("\(failed.count) failed: " + failed.prefix(3).joined(separator: ", ")) }
+            return parts.joined(separator: ", ")
         }
     }
 

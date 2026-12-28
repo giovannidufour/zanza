@@ -13,7 +13,7 @@ const GRADES = ["M", "NM", "NM-", "EX+", "EX", "EX-", "VG+", "VG", "VG-", "G+", 
 // Gio 2026-11-13: the conversation is by email (Reply-To = the trader); the profiles only prove who they are.
 // decision 0070: a short phrase the trader sends Gio from their Discogs and from their Instagram/Facebook, so Gio knows
 // the profiles are theirs. Gio: "we are humans, not computers" → two friendly words, not a code. Easy to spell, nothing
-// that could read as a drug, religion or politics. 48 × 48 = 2304 phrases: plenty for a few offers a week (it only
+// that could read as a drug, religion or politics. Starting lists 48 × 48 = 2304 phrases: plenty for a few offers a week (it only
 // pairs a message with an offer, it is not a secret). Not stored: it is in Gio's email and on the trader's screen.
 const PHRASE_ADJECTIVES = [
   "golden", "mellow", "sunny", "heavy", "deep", "sweet", "easy", "lucky", "humble", "steady", "rolling", "gentle",
@@ -28,7 +28,37 @@ const PHRASE_NOUNS = [
   "selector", "singer", "guitar", "organ", "piano", "trumpet", "saxophone", "harbour", "beach", "rainbow", "lantern", "kite",
 ];
 const pick = (list: string[]) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
-const makePhrase = () => `${pick(PHRASE_ADJECTIVES)} ${pick(PHRASE_NOUNS)}`;
+// Gio edits the passwords in admin → Content → Trade passwords (site_texts trade.passwords): usePairs +
+// passwordFirst / passwordSecond (one word from each), useWhole + passwordWhole (complete passwords, used as they
+// are); each list = rows { word, on }, unticked rows left out. Both kinds on = either kind, half the time each. Nothing usable
+// (no row, nothing ticked, empty lists, a database error) = the built-in pairs above; keep them equal to the defaults
+// in packages/content/content.js.
+// a list is rows { word, on } (admin rows with a checkbox each); a plain comma string (first version) still works
+const words = (v: unknown) => (Array.isArray(v) ? v.filter((w) => w && w.on !== false).map((w) => w.word) : String(v ?? "").split(/[,\n]/))
+  .map((w) => String(w ?? "").trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
+const rand = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+async function passwordSettings() {
+  const key = env("SUPABASE_ANON_KEY");
+  // admin → Content → Trade passwords (site_texts trade.passwords); before that page saves once, short.trade (PR #455)
+  const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/site_texts?select=key,value&key=in.(trade.passwords,short.trade)`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+    .catch(() => null);
+  // deno-lint-ignore no-explicit-any
+  const rows: any[] = r && r.ok ? await r.json().catch(() => []) : [];
+  const row = rows.find((x) => x.key === "trade.passwords") || rows.find((x) => x.key === "short.trade");
+  // deno-lint-ignore no-explicit-any
+  const v: any = (row && row.value) || {};
+  const first = words(v.passwordFirst), second = words(v.passwordSecond);
+  return {
+    pairs: v.usePairs !== false, whole: v.useWhole === true ? words(v.passwordWhole) : [],
+    first: first.length ? first : PHRASE_ADJECTIVES, second: second.length ? second : PHRASE_NOUNS,
+  };
+}
+const makePhrase = async () => {
+  const s = await passwordSettings();
+  // both kinds ticked = heads or tails between them, so a short whole list is not drowned by the pairs
+  const useWhole = s.whole.length > 0 && (!s.pairs || rand(2) === 0);
+  return useWhole ? pick(s.whole) : `${pick(s.first)} ${pick(s.second)}`;
+};
 const MAX_RECORDS = 5;
 
 function allowedOrigin(origin: string | null) {
@@ -78,7 +108,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let b: any;
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
-  if (clip(b.website, 200)) return json({ ok: true, phrase: makePhrase() });   // honeypot: pretend it went through
+  if (clip(b.website, 200)) return json({ ok: true, phrase: await makePhrase() });   // honeypot: pretend it went through
 
   const slug = clip(b.listing, 200);
   const records = (Array.isArray(b.records) ? b.records : []).slice(0, MAX_RECORDS).map((r: Record<string, unknown>) => ({
@@ -112,7 +142,7 @@ Deno.serve(async (req) => {
   // a profile link (facebook.com/…) is kept as typed; a bare username becomes a link
   const fbUrl = !offer.facebook ? "" : /^https?:\/\/([a-z0-9-]+\.)*facebook\.com\//i.test(offer.facebook) ? offer.facebook
     : /^[\w.]+$/.test(offer.facebook.replace(/^@/, "")) ? `https://www.facebook.com/${offer.facebook.replace(/^@/, "")}` : "";
-  const phrase = makePhrase();
+  const phrase = await makePhrase();
   const proof = `Phrase: "${phrase}". The offer is theirs only when this phrase reaches you from their Discogs AND their Instagram or Facebook.`;
   const releaseUrl = (r: Rec) => (r.release ? `https://www.discogs.com/release/${r.release}` : "");
   const recLine = (r: Rec, i: number) =>
@@ -129,7 +159,7 @@ Deno.serve(async (req) => {
   ].join("\n");
   const link = (u: string) => (u ? `<a href="${escapeHtml(u)}">${escapeHtml(u)}</a>` : "-");
   const html = `<p>New trade offer for <a href="${escapeHtml(href)}">${escapeHtml(href)}</a></p>` +
-    `<p><strong>Phrase: “${phrase}”</strong><br>The offer is theirs only when this phrase reaches you from their Discogs AND their Instagram or Facebook.</p>` +
+    `<p><strong>Phrase: “${escapeHtml(phrase)}”</strong><br>The offer is theirs only when this phrase reaches you from their Discogs AND their Instagram or Facebook.</p>` +
     `<p><strong>Offered</strong><br>${records.map((r: Rec, i: number) => escapeHtml(recLine({ ...r, release: "" }, i)) + (r.release ? ` ${link(releaseUrl(r))}` : "")).join("<br>")}</p>` +
     `<p><strong>Pitch</strong><br>${escapeHtml(offer.pitch || "-").replace(/\n/g, "<br>")}</p>` +
     `<p><strong>About them</strong><br>${escapeHtml(offer.about).replace(/\n/g, "<br>")}</p>` +

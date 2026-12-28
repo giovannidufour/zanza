@@ -9,14 +9,14 @@ import ImageIO
 /// Instagram's 3:4 profile grid shows) centred, sides cut, on the grooves of the side's whole-record scan (black without one),
 /// as long as the clip (reels over 3 minutes are not recommended).
 enum VideoFormat: String, CaseIterable, Identifiable {
-    case square = "1:1", portrait = "3:4", vertical = "9:16"
+    case square = "1:1", portrait = "3:4", vertical = "9:16", landscape = "4:3", wide = "16:9"   // 4:3 = 0327, 16:9 = 0330
     var id: String { rawValue }
-    var width: Int { 1080 }
+    var width: Int { self == .landscape ? 1440 : self == .wide ? 1920 : 1080 }
     var height: Int {
-        switch self { case .square: return 1080; case .portrait: return 1440; case .vertical: return 1920 }
+        switch self { case .square, .landscape, .wide: return 1080; case .portrait: return 1440; case .vertical: return 1920 }
     }
-    /// the label's side in pixels
-    var photo: Int { self == .square ? 1080 : 1368 }
+    /// the label's side in pixels (4:3, 0327: as tall as the frame, the grooves left and right)
+    var photo: Int { self == .square || self == .landscape || self == .wide ? 1080 : 1368 }
     /// Gio 2026-12-23: around the label, the record's grooves instead of black, from the whole-record scan of that side
     /// (Full scan / originals), at the label's scale; black when there is none
     var grooves: Bool { self != .square }
@@ -25,13 +25,13 @@ enum VideoFormat: String, CaseIterable, Identifiable {
     var minSeconds: Double { self == .square ? 181 : 0 }
     /// end of the file name: <name>.mp4, <name>_3x4.mp4, <name>_9x16.mp4 (as the admin's downloads); side images: <label name>.jpg… (0254)
     var suffix: String {
-        switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16" }
+        switch self { case .square: return ""; case .portrait: return "_3x4"; case .vertical: return "_9x16"; case .landscape: return "_4x3"; case .wide: return "_16x9" }
     }
     /// Rips (0255, Gio 2026-12-23): each shape has its own folder inside Rips/Video, names keep the shape suffix;
     /// the 1:1 videos stay in Video itself (as before). Shop: one flat videos folder.
     func ripsFolder(image: Bool) -> String? {
         let tag: String
-        switch self { case .square: tag = "1x1"; case .portrait: tag = "3x4"; case .vertical: tag = "9x16" }
+        switch self { case .square: tag = "1x1"; case .portrait: tag = "3x4"; case .vertical: tag = "9x16"; case .landscape: tag = "4x3"; case .wide: tag = "16x9" }
         if !image && self == .square { return nil }
         return (image ? "Photos " : "Videos ") + tag
     }
@@ -42,6 +42,8 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .square: return "1:1 video for YouTube: the label full frame, at least 3:01"
         case .portrait: return "3:4 video for the Instagram grid: the label big, on the record's grooves"
         case .vertical: return "9:16 video for Reels and Stories: the label big, on the record's grooves"
+        case .landscape: return "4:3 landscape video: the label as tall as the frame, the record's grooves left and right"
+        case .wide: return "16:9 widescreen video: the label as tall as the frame, the record's grooves left and right"
         }
     }
     /// tooltip of the format's tick on a side image (0254)
@@ -50,6 +52,8 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .square: return "1:1 JPG of the label, full frame"
         case .portrait: return "3:4 JPG for the Instagram grid or a reel cover: the label big, on the record's grooves"
         case .vertical: return "9:16 JPG for Stories: the label big, on the record's grooves"
+        case .landscape: return "4:3 landscape JPG: the label as tall as the image, the record's grooves left and right"
+        case .wide: return "16:9 widescreen JPG: the label as tall as the image, the record's grooves left and right"
         }
     }
     var menuTitle: String {
@@ -57,6 +61,8 @@ enum VideoFormat: String, CaseIterable, Identifiable {
         case .square: return "1:1 (YouTube)"
         case .portrait: return "3:4 (Instagram grid)"
         case .vertical: return "9:16 (Reels, Stories)"
+        case .landscape: return "4:3 (landscape)"
+        case .wide: return "16:9 (widescreen)"
         }
     }
 }
@@ -69,22 +75,61 @@ enum VideoExport {
     /// `levelled`: the source is a WAV / MP3 we already wrote (0234), so it has the +8 dB: never boosted twice (as 0226)
     /// `whole`: the whole-record scan of the same scan as `label` (0251), drawn behind it (3:4, 9:16)
     static func write(source: URL, trimStart: Double, trimEnd: Double = 0, label: URL, whole: URL? = nil, to out: URL, format: VideoFormat, levelled: Bool = false) throws {
-        let width = format.width, height = format.height, photo = format.photo
-        guard let image = squareImage(label, side: photo) else { throw ScanError.message("Cannot read \(label.lastPathComponent)") }
+        try write(parts: [Part(source: source, trimStart: trimStart, trimEnd: trimEnd, levelled: levelled, label: label, whole: whole)], to: out, format: format)
+    }
 
-        // the clip, trimmed and boosted, as a plain WAV the writer can read
-        let file = try AVAudioFile(forReading: source)
+    /// One clip of a video: the A+B video (0328, as the admin's 0191) has two, each on its own label, with a hard cut
+    struct Part { let source: URL; var trimStart: Double = 0; var trimEnd: Double = 0; var levelled = false; let label: URL; var whole: URL? = nil }
+
+    /// A clip, trimmed and boosted (unless levelled), in `fmt` when given (the A+B's second clip in the first one's format)
+    static func clipBuffer(_ p: Part, as target: AVAudioFormat? = nil) throws -> AVAudioPCMBuffer {
+        let file = try AVAudioFile(forReading: p.source)
         let fmt = file.processingFormat, rate = fmt.sampleRate
-        file.framePosition = min(AVAudioFramePosition(trimStart * rate), file.length)
-        let stop = trimEnd > 0 ? min(AVAudioFramePosition(trimEnd * rate), file.length) : file.length
+        file.framePosition = min(AVAudioFramePosition(p.trimStart * rate), file.length)
+        let stop = p.trimEnd > 0 ? min(AVAudioFramePosition(p.trimEnd * rate), file.length) : file.length
         let count = AVAudioFrameCount(max(0, stop - file.framePosition))
-        guard count > 0, let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: count) else { throw ScanError.message("The clip is empty") }
+        guard count > 0, var buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: count) else { throw ScanError.message("The clip is empty") }
         try file.read(into: buf, frameCount: count)
+        let gain: Float = p.levelled || AudioExport.levelNote(of: p.source) != nil ? 1 : AudioExport.boost(buf)
+        if let target, target.sampleRate != fmt.sampleRate || target.channelCount != fmt.channelCount {
+            guard let conv = AVAudioConverter(from: fmt, to: target),
+                  let out = AVAudioPCMBuffer(pcmFormat: target, frameCapacity: AVAudioFrameCount((Double(count) * target.sampleRate / rate).rounded(.up)) + 1024)
+            else { throw ScanError.message("Cannot convert \(p.source.lastPathComponent)") }
+            var fed = false, err: NSError?; let input = buf
+            conv.convert(to: out, error: &err) { _, status in
+                if fed { status.pointee = .endOfStream; return nil }
+                fed = true; status.pointee = .haveData; return input
+            }
+            if let err { throw err }
+            buf = out
+        }
+        if gain != 1, let d = buf.floatChannelData {
+            for ch in 0..<Int(buf.format.channelCount) { for i in 0..<Int(buf.frameLength) { d[ch][i] *= gain } }
+        }
+        return buf
+    }
+
+    static func write(parts: [Part], to out: URL, format: VideoFormat) throws {
+        let width = format.width, height = format.height, photo = format.photo
+        guard let first = parts.first else { throw ScanError.message("No clip") }
+
+        // the clips, trimmed and boosted one by one, back to back, as a plain WAV the writer can read
+        var bufs: [AVAudioPCMBuffer] = [try clipBuffer(first)]
+        let fmt = bufs[0].format, rate = fmt.sampleRate
+        for p in parts.dropFirst() { bufs.append(try clipBuffer(p, as: fmt)) }
+        let total = bufs.reduce(AVAudioFrameCount(0)) { $0 + $1.frameLength }
+        guard let buf = AVAudioPCMBuffer(pcmFormat: fmt, frameCapacity: total), let dst = buf.floatChannelData else { throw ScanError.message("The clip is empty") }
+        var at = 0, ends: [Double] = []
+        for b in bufs {
+            guard let src = b.floatChannelData else { continue }
+            for ch in 0..<Int(fmt.channelCount) { (dst[ch] + at).update(from: src[ch], count: Int(b.frameLength)) }
+            at += Int(b.frameLength); ends.append(Double(at) / rate)
+        }
+        buf.frameLength = total
         let tmpWAV = FileManager.default.temporaryDirectory.appendingPathComponent("zanza-\(UUID().uuidString).wav")
         defer { try? FileManager.default.removeItem(at: tmpWAV) }
-        let gain: Float = levelled || AudioExport.levelNote(of: source) != nil ? 1 : AudioExport.boost(buf)
         let padded = try withSilence(buf, upTo: AVAudioFrameCount((format.minSeconds * rate).rounded(.up)))
-        try AudioExport.wavData(padded, bits: 16, rate: Int(rate), gain: gain, id3: nil).write(to: tmpWAV)
+        try AudioExport.wavData(padded, bits: 16, rate: Int(rate), gain: 1, id3: nil).write(to: tmpWAV)
         let duration = Double(padded.frameLength) / rate
         let channels = Int(fmt.channelCount)
 
@@ -117,8 +162,15 @@ enum VideoExport {
         guard reader.startReading() else { throw reader.error ?? ScanError.message("Cannot read the clip") }
         guard writer.startWriting() else { throw writer.error ?? ScanError.message("Cannot write the video") }
         writer.startSession(atSourceTime: .zero)
-        let grooves = format.grooves ? whole.flatMap { groovesImage($0, label: label, photo: photo) } : nil
-        guard let pixels = pixelBuffer(image, grooves: grooves, format: format, photo: photo) else { throw ScanError.message("Cannot draw the label") }
+        // one still frame per clip, the last one held through the silence (0235)
+        let stills: [CVPixelBuffer] = try parts.map { p in
+            guard let image = squareImage(p.label, side: photo) else { throw ScanError.message("Cannot read \(p.label.lastPathComponent)") }
+            let grooves = format.grooves ? p.whole.flatMap { groovesImage($0, label: p.label, photo: photo) } : nil
+            guard let px = pixelBuffer(image, grooves: grooves, format: format, photo: photo) else { throw ScanError.message("Cannot draw the label") }
+            return px
+        }
+        let cuts = ends.map { Int64(($0 * Double(fps)).rounded()) }
+        func pixels(at frame: Int64) -> CVPixelBuffer { stills[cuts.firstIndex { frame < $0 } ?? stills.count - 1] }
 
         // the same still frame 30 times a second and the audio, each input fed on its own queue when the writer asks for it:
         // the writer interleaves by time, so feeding both from one loop can wait forever on the input it is not asking for
@@ -129,7 +181,7 @@ enum VideoExport {
         video.requestMediaDataWhenReady(on: DispatchQueue(label: "zanza.video.frames")) {
             while video.isReadyForMoreMediaData {
                 if frame >= frames || writer.status != .writing { video.markAsFinished(); group.leave(); return }
-                if !adaptor.append(pixels, withPresentationTime: CMTime(value: frame, timescale: fps)) { video.markAsFinished(); group.leave(); return }
+                if !adaptor.append(pixels(at: frame), withPresentationTime: CMTime(value: frame, timescale: fps)) { video.markAsFinished(); group.leave(); return }
                 frame += 1
             }
         }

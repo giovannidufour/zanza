@@ -45,6 +45,9 @@ function smallImageUrl(product, src, px, url) {
 const formatPrice = (p) => `${p.amount % 100 === 0 ? p.amount / 100 : (p.amount / 100).toFixed(2)}€`;
 // best offer (migration 0034, decision 0158): a sale copy with no price, buyers make an offer on /products/<slug>/offer/
 const isOffers = (listing) => listing.section === 'sale' && listing.price_mode === 'offers';
+// the photo badge (decision 0338, Figma `badge`): a closed copy says so on its photo, as on its button
+const PHOTO_BADGE = { sold: 'Sold out', traded: 'Traded' };
+const photoBadge = (listing) => PHOTO_BADGE[listing.status];
 // decision 0207: a sale copy at a fixed price with no price yet (side A "Unset" in the admin): no price, no Add to bag
 const isUnpriced = (listing) => listing.section === 'sale' && !isOffers(listing) && !listing.price;
 // the price slot of a card, tile, PDP: a Price (the ellipse, decision 0210); a trade copy says "Trade" and a Best offer copy
@@ -75,7 +78,11 @@ function artistRefs(r) {
   linesOf(r).forEach((l) => lineArtists(l).forEach((a) => { if (!seen.has(a.slug)) seen.set(a.slug, a); }));
   return [...seen.values()];
 }
-const entityLink = (url, key, ref, text, k) => h('a', { key: k, className: 'site-inline-link', href: plpHref(url, key, ref.slug) }, text);
+// artist, label and genre pages (decision 0331): /artists/<slug>/, /labels/<slug>/, /genres/<slug>/, one static PLP
+// each (build.js), in place of the sale PLP filtered by ?artist= / ?label= / ?genre= (those filters still work)
+const ENTITY_DIR = { artist: 'artists', label: 'labels', genre: 'genres' };
+const entityHref = (url, key, slug) => url(`/${ENTITY_DIR[key]}/${slug}/`);
+const entityLink = (url, key, ref, text, k) => h('a', { key: k, className: 'site-inline-link', href: entityHref(url, key, ref.slug) }, text);
 // the printed credit of a line ("Little Meeky & Kesta") with each artist as a link: the credit is cut at the
 // join texts of its artists, in order. If it does not cut cleanly, the whole credit links to the first artist.
 function creditNodes(text, artists, url, k) {
@@ -235,9 +242,7 @@ function SiteHeader({ site, url, section, current }) {
         h(Z.Tab, { value: 'sale', href: url('/sale/') }, 'For sale'),
         tradeOn(site) ? h(Z.Tab, { value: 'trade', href: url('/trade/') }, 'For trade') : null,
         // Bargain crate (Gio 2026-11-27, decision 0201): a third tab for now, Gio will move it later
-        h(Z.Tab, { value: 'bargain', href: url('/bargain-crate/') }, 'Bargain crate'),
-        // TEMPORARY (decision 0269): Gio's shelves as categories, while a view is sent from the admin
-        site.shelvesPreview ? h(Z.Tab, { value: 'shelves', href: url('/shelves/') }, 'Shelves') : null),
+        h(Z.Tab, { value: 'bargain', href: url('/bargain-crate/') }, 'Bargain crate')),
       actions: h(React.Fragment, null,
         // Account (decision 0101): the customer's orders; state active on /account/ pages, as Bag on /bag/ (0045)
         h(Z.Button, { hierarchy: 'secondary', className: 'hm-header__account', href: url('/account/'),
@@ -268,31 +273,12 @@ function SiteMenu({ site, url, current }) {
   const item = (key, label, href, detail) => h(Z.MenuItem, { key, label, href: url(href), detail, current: key === current });
   const legal = LEGAL_LINKS
     .map(([text, href]) => h('a', { key: href, href: url(href) }, text));
-  // TEMPORARY with 0269 (decision 0271): the shelves as nested levels of the menu. "Browse shelves" opens the first
-  // level; a shelf with sub-shelves opens its own level, one without is a link to its page; every level starts with
-  // "View all". One layer shows at a time (scripts/site.js → initMenu), all of them are in the page.
-  const tree = site.shelvesMenu || [];
-  const levels = [];
-  const addLevel = (id, title, href, count, list, parent) => {
-    levels.push(h(Z.MenuLayer, { key: id, title, closeLabel: 'Close menu', back: true, backLabel: parent === 'main' ? 'Back to the menu' : 'Back',
-      hidden: true, 'data-menu-level': id, 'data-menu-parent': parent },
-      h(Z.MenuGroup, null,
-        h(Z.MenuItem, { label: 'View all', href: url(href), detail: String(count) }),
-        list.map((s) => s.children.length
-          ? h(Z.FilterFacet, { key: s.id, className: 'site-menu__branch', label: s.name, value: String(s.count), 'data-menu-open-level': s.id })
-          : h(Z.MenuItem, { key: s.id, label: s.name, href: url(`/shelves/${s.id}/`), detail: String(s.count) })))));
-    list.forEach((s) => { if (s.children.length) addLevel(s.id, s.name, `/shelves/${s.id}/`, s.count, s.children, id); });
-  };
-  if (tree.length) addLevel('shelves', 'Shelves', '/shelves/', tree.reduce((n, s) => n + s.count, 0), tree, 'main');
   return h('dialog', { id: 'site-menu', className: 'site-menu', 'aria-label': 'Menu', tabIndex: -1, 'data-site-menu': '' },
-    levels,
-    h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', legal, 'data-menu-level': 'main' },
+    h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', legal },
       // Figma `menu layer`: the search field on top of the body (Gio 2026-11-12: mobile search in the menu, not the header)
       h(SearchForm, { url, id: 'site-search-menu', className: 'site-menu__search' }),
       h(Z.MenuGroup, null, item('sale', 'For sale', '/sale/'), trade ? item('trade', 'For trade', '/trade/') : null,
         item('bargain', 'Bargain crate', '/bargain-crate/'),
-        site.shelvesPreview ? item('shelves', 'Shelves', '/shelves/') : null,   // TEMPORARY (decision 0269)
-        tree.length ? h(Z.FilterFacet, { key: 'browse', className: 'site-menu__branch', label: 'Browse shelves', 'data-menu-open-level': 'shelves' }) : null,
         wantlistOn(site) ? item('wantlist', 'Check your wantlist', '/wantlist/') : null),
       // the detail becomes the signed-in email (scripts/account.js, [data-account-email]); decision 0101
       h(Z.MenuGroup, null, item('account', 'Account', '/account/', h('span', { 'data-account-email': '' }, 'Sign in to see your orders'))),
@@ -359,11 +345,12 @@ function tagLinksOf(release, url) {
   [['genre', release.genres || []], ['tag', release.tags || []]].forEach(([key, names]) => names.forEach((name) => {
     if (seen.has(name)) return;
     seen.add(name);
-    out.push({ label: name, href: plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
+    out.push({ label: name, href: key === 'genre' ? entityHref(url, 'genre', slugText(name)) : plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
   }));
   return out;
 }
-const TRADE_CARD_LABEL = { available: 'Make an offer', reserved: 'Reserved', traded: 'Traded', sold: 'Sold out' };
+// decision 0347 (Gio): trade says "Propose a trade", a money offer (0158) keeps "Make an offer"
+const TRADE_CARD_LABEL = { available: 'Propose a trade', reserved: 'Reserved', traded: 'Traded', sold: 'Sold out' };
 // Figma labels the card samples 1, 2…; the accessible name keeps the product and the sample title.
 function ProductCardFor({ product, url, headingLevel }) {
   const { listing, release, copy, samples } = product;
@@ -373,6 +360,7 @@ function ProductCardFor({ product, url, headingLevel }) {
     'data-listing-section': listing.section,
     href: productHref(product, url),
     image: imageOf(product, release.cover, url, { sizes: IMAGE_SIZES.card, maxWidth: IMAGE_MAX.card }),
+    badge: photoBadge(listing),
     title: productNameLinked(product, url, productHref(product, url)),
     headingLevel,
     releaseInfo: releaseInfoLinked(release, url),
@@ -387,7 +375,7 @@ function ProductCardFor({ product, url, headingLevel }) {
     addHref: (listing.section === 'trade' || isOffers(listing)) && listing.status === 'available' ? url(`/products/${listing.slug}/offer/`) : undefined,
     addLabel: listing.section === 'trade' ? TRADE_CARD_LABEL[listing.status] || TRADE_CARD_LABEL.available
       : isOffers(listing) ? (listing.status === 'sold' ? 'Sold out' : 'Make an offer') : undefined,
-    addLabelShort: listing.section === 'trade' ? (listing.status === 'available' ? 'Offer' : TRADE_CARD_LABEL[listing.status])
+    addLabelShort: listing.section === 'trade' ? (listing.status === 'available' ? 'Propose' : TRADE_CARD_LABEL[listing.status])
       : isOffers(listing) ? (listing.status === 'sold' ? 'Sold out' : 'Offer') : undefined,
     tags: tagLinksOf(release, url),
     description: copy.notes,
@@ -399,4 +387,4 @@ function ProductCardFor({ product, url, headingLevel }) {
   });
 }
 
-module.exports = { isOffers, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };
+module.exports = { TRADE_CARD_LABEL, slugText, entityHref, isOffers, photoBadge, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };

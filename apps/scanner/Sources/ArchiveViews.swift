@@ -131,7 +131,7 @@ struct NewRecordPanel: View {
             } else if drafts.discogsResults.isEmpty {
                 Text("No release found. Try the catalogue number, or fewer words.").bodyStyle(12, color: Theme.textModerate)
             } else {
-                Text("\(drafts.discogsResults.count) release\(drafts.discogsResults.count == 1 ? "" : "s") on Discogs · click one to add it to the archive")
+                Text("\(drafts.discogsResults.count) release\(drafts.discogsResults.count == 1 ? "" : "s") on Discogs, click one to add it to the archive")
                     .bodyStyle(12, color: Theme.textModerate)
             }
             // `new draft panel` boolean `add by hand` (no results, or not signed in)

@@ -9,7 +9,17 @@
 (function () {
   'use strict';
 
-  function show(el, text) { if (!el) return; el.textContent = text; el.hidden = false; }
+  // kind 'sent' (decision 0346): Figma `footer newsletter` state=sent, the answer in a surface/support-1 box, body/medium;
+  // anything else (errors) stays plain body/small
+  function show(el, text, kind) {
+    if (!el) return;
+    el.textContent = text;
+    el.hidden = false;
+    var sent = kind === 'sent';
+    if (sent) el.setAttribute('data-kind', 'sent'); else el.removeAttribute('data-kind');
+    el.classList.toggle('body-medium', sent);
+    el.classList.toggle('body-small', !sent);
+  }
 
   document.addEventListener('submit', function (e) {
     var form = e.target;
@@ -47,7 +57,7 @@
       // analytics (decision 0131): only where the shop loads it (not the coming-soon page); never the address
       if (window.HighmuzikAnalytics) window.HighmuzikAnalytics.track('newsletter_signup', { source: location.pathname });
       if (row) row.hidden = true;
-      show(status, 'Almost done: we sent a link to ' + email.value.trim() + '. Click it to confirm.');
+      show(status, 'Almost done: we sent a link to ' + email.value.trim() + '. Click it to confirm.', 'sent');
       status.focus();   // the button is gone: keep focus where the answer is
     }).catch(native);
   });

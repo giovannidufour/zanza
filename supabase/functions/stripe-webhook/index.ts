@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
   if (order.email) {
     const text = [
       `Thank you for your order ${ref}.`, "",
-      "Your records:", ...lines.map((l) => `· ${l.text}`), "", ...totals, "",
+      "Your records:", ...lines.map((l) => `- ${l.text}`), "", ...totals, "",
       "Shipping to:", ...address, "",
       "I pack every record by hand and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.",
       "Questions? Just reply to this email.", "", store,
@@ -187,7 +187,7 @@ Deno.serve(async (req) => {
 
   if (to) {
     const warn = result.attention ? [`⚠ ${result.attention}`, ""] : [];
-    const text = [...warn, `New order ${ref}`, "", ...lines.map((l) => `· ${l.text}  ${l.href}`), "", ...totals, "",
+    const text = [...warn, `New order ${ref}`, "", ...lines.map((l) => `- ${l.text}  ${l.href}`), "", ...totals, "",
       "Ship to:", ...address, "", `Buyer: ${order.email}`, `Stripe: ${dashboard}`].join("\n");
     const html = text.split("\n").map(escapeHtml).join("<br>");
     await send(to, `${result.attention ? "⚠ CHECK " : ""}New order ${ref}: ${lines.length} record${lines.length === 1 ? "" : "s"}, ${euro(order.total_cents)}`, text, html);

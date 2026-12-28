@@ -6,6 +6,9 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   hierarchy?: "primary" | "secondary";
   /** Figma: `size`. large = 46px, medium = 38px, small = 32px, extra-small = 24px (border included). @default "medium" */
   size?: "large" | "medium" | "small" | "extra-small";
+  /** Another size below the mobile breakpoint (padding, icon and label type follow it). E.g. the home shelf heads:
+   *  medium on desktop, small on mobile like the PLP's buttons (Gio 2026-12-28). */
+  sizeMobile?: "large" | "medium" | "small" | "extra-small";
   /** Native disabled; also drives the disabled visual state. */
   disabled?: boolean;
   /** Icon slot before the label. Pass an <svg>; it is sized and colored by the button. Figma: `leading icon`. */
@@ -287,6 +290,8 @@ export interface ProductCardProps extends HTMLAttributes<HTMLElement> {
   /** Figma `product name`. Rendered as a heading; it also names the card and its button. */
   title: ReactNode;
   /** Heading level of the title, to fit the page outline. @default 2 */
+  /** Figma `product image` boolean `badge` (decision 0338): a word on the photo, top right, e.g. "Sold out". */
+  badge?: ReactNode;
   headingLevel?: 2 | 3 | 4;
   /** Figma `release info`, e.g. "Label Format (Country)". */
   releaseInfo?: ReactNode;
@@ -466,6 +471,8 @@ export interface GalleryProps extends HTMLAttributes<HTMLDivElement> {
   device?: "desktop" | "mobile";
   /** In order; the first is the main image. */
   images: GalleryImage[];
+  /** Figma `product image` boolean `badge` (decision 0338), on the first photo only, e.g. "Sold out". */
+  badge?: ReactNode;
 }
 export declare function Gallery(props: GalleryProps): JSX.Element;
 
@@ -1052,8 +1059,6 @@ export interface TradeNoteProps extends HTMLAttributes<HTMLDivElement> {
   title?: ReactNode;
   /** Heading level of the title. @default 2 */
   headingLevel?: 2 | 3 | 4;
-  /** Figma `signature`, e.g. "— Gio". */
-  signature?: ReactNode;
   /** Figma `body`. */
   children?: ReactNode;
 }
@@ -1417,6 +1422,9 @@ export declare function LabelReview(props: LabelReviewProps): JSX.Element;
 export interface ListingsFilterProps extends HTMLAttributes<HTMLDivElement> {
   /** The status tabs: a <Tabs> (Live · Drafts · Sold · Archived). */
   tabs: ReactNode;
+  /** Figma boolean `option` (decision 0335): one <Checkbox> between tabs and search (mobile: under the search), e.g.
+   *  Live's "Show sold out". */
+  option?: ReactNode;
   /** The search field: an <Input variant="search"> with aria-label and placeholder. Omit → tabs only. */
   search?: ReactNode;
 }
@@ -1651,7 +1659,7 @@ export declare function HomeNewsletter(props: HomeNewsletterProps): JSX.Element;
 
 /** Figma `product tile` (page `product card`, device desktop | mobile × state default | hover): a record in a home shelf (grid view). An <article>. */
 export interface ProductTileProps extends HTMLAttributes<HTMLElement> {
-  /** desktop = the cover; mobile = every photo in a horizontal swipe gallery + counter; responsive = by breakpoint. @default "responsive" */
+  /** desktop = the cover; mobile = every photo in a horizontal swipe gallery; responsive = by breakpoint. @default "responsive" */
   device?: 'desktop' | 'mobile' | 'responsive';
   /** Doc-only pin of the interaction state (hover comes from :hover on pointer devices). */
   state?: 'default' | 'hover';
@@ -1669,9 +1677,9 @@ export interface ProductTileProps extends HTMLAttributes<HTMLElement> {
   samples?: ReactNode;
   /** Figma `button` (fill): e.g. a secondary Button "Add to bag". */
   action?: ReactNode;
-  /** Figma boolean `counter`: the gallery counter on mobile, shown only with more than one photo. @default true */
-  counter?: boolean;
   /** @default 3 */
+  /** Figma `product image` boolean `badge` (decision 0338): a word on the photo, top right, e.g. "Sold out". */
+  badge?: ReactNode;
   headingLevel?: 2 | 3 | 4;
 }
 export declare function ProductTile(props: ProductTileProps): JSX.Element;
@@ -1685,17 +1693,22 @@ export interface PriceProps extends HTMLAttributes<HTMLSpanElement> {
 }
 export declare function Price(props: PriceProps): JSX.Element;
 
-/** Figma `gallery counter`: "1/3" on a photo, body/extra-small text/strong on surface/accent. */
-export interface GalleryCounterProps extends HTMLAttributes<HTMLSpanElement> {
-  /** Figma `count`, e.g. "1/3". */
+/** Figma `badge` (page media, decision 0338): tag anatomy, body/medium on desktop, body/extra-small on mobile, text/strong on surface/accent. Used on record photos through the `badge` prop of ProductCard, ProductTile and Gallery. */
+export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
+  /** Figma `label`, e.g. "Sold out". */
   children?: ReactNode;
 }
-export declare function GalleryCounter(props: GalleryCounterProps): JSX.Element;
+export declare function Badge(props: BadgeProps): JSX.Element;
+
 
 /** Figma `view toggle` (page Home, view grid | list): a secondary Button that switches a list between tiles and cards. Its label names the other view. */
 export interface ViewToggleProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** The view shown now: grid → "List view" (icon view-list); list → "Grid view" (icon view-grid). Home shelves and every PLP (0313). @default "grid" */
   view?: 'grid' | 'list';
+  /** Button size (PLP: small). @default "medium" */
+  size?: ButtonProps["size"];
+  /** Button size below the breakpoint (home shelf heads: small, as the PLP). */
+  sizeMobile?: ButtonProps["sizeMobile"];
 }
 export declare function ViewToggle(props: ViewToggleProps): JSX.Element;
 

@@ -288,7 +288,6 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 
 /* Settings → Records per page (Figma `number setting`, decision 0179): the field is 120 wide */
 .admin-settings__number { width: 120px; }
-.admin-settings__select { width: 280px; max-width: 100%; }   /* Settings → Shelves in the shop (0275) */
 
 /* ── Take photo (decision 0200, Figma BACKEND → Crate photo): one column, gap 16 (Figma `body`), the actions in the
    ActionBar at the bottom of the viewport on every width (Figma has the mobile frames only: on desktop the same
@@ -497,3 +496,15 @@ body[data-shelves-dragging] { cursor: grabbing; user-select: none; -webkit-user-
 .admin-playlists-view__pick > .hm-input { flex: 1 1 240px; }
 /* how long a clip plays in the playlist (decision 0290) */
 .admin-playlist__plays { margin-top: 8px; max-width: 160px; }
+
+/* Trade passwords (Figma Content → "Trade passwords - desktop" 2891:63487, `password row` 2891:63486): blocks 40 apart,
+   inside 16; two columns side by side, gap 24 (one column = the left half); rows of the admin table, the word fills */
+.admin-passwords { display: flex; flex-direction: column; gap: 40px; max-width: none; }
+.admin-passwords__block { display: flex; flex-direction: column; gap: 16px; }
+.admin-passwords__columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.admin-passwords__table th.check, .admin-passwords__table td.check { width: 24px; }
+.admin-passwords__table td.word { width: 100%; }
+.admin-passwords__table td.word .hm-input { width: 100%; }
+.admin-passwords__table .num { text-align: right; white-space: nowrap; }
+.admin-passwords__add { padding-top: 16px; }
+@media (--mobile) { .admin-passwords__columns { grid-template-columns: minmax(0, 1fr); } .admin-passwords__columns > div:empty { display: none; } }
