@@ -317,6 +317,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0294](0294-shelves-bound-to-genres.md) | Which shelf: a shelf is bound to its shop genre / tag by id; one name for both (rename either side), and on Apply to listings the genre families follow the tree | 2026-12-27 |
 | [0295](0295-main-shelf-view.md) | Which shelf: one main view writes genres, genre families and the records' genres / tags by itself after each change; other views keep Apply to listings | 2026-12-27 |
 | [0296](0296-nested-genres-in-filters.md) | PLP filters: genres inside a genre are indented under it (`filter children`), column and mobile layer | 2026-12-27 |
+| [0314](0314-touch-header-slides-away.md) | Touch screens: header slides away animated on scroll down, no 1:1 follow | 2026-12-27 |
 | [0324](0324-home-newsletter-position-setting.md) | Home mobile: newsletter after N records (admin → Settings), edge to edge | 2026-12-27 |
 | [0326](0326-test-records-switch.md) | Settings (temporary): Toggle that shows or hides every Test import record in the shop, as a build filter | 2026-12-27 |
 | [0327](0327-landscape-4x3-video.md) | 4:3 landscape record videos / images (1440×1080, label full height on its grooves, suffix `_4x3`): admin Format select, Scanner clip tick + Images tab, Rips Videos 4x3 / Photos 4x3 |
