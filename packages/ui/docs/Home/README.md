@@ -74,6 +74,8 @@ The blocks of the home page, Home v2 (decision 0120, replaces 0085). Figma: page
 | Prop | Type | Default | Notes |
 | --- | --- | --- | --- |
 | `view` | `'grid' \| 'list'` | `grid` | The view shown now: grid → "List view" (icon view-list); list → "Grid view" (icon view-grid). Home shelves and every PLP (0313). |
+| `size` | `ButtonProps["size"]` | `medium` | Button size (PLP: small). |
+| `sizeMobile` | `ButtonProps["sizeMobile"]` |  | Button size below the breakpoint (home shelf heads: small, as the PLP). |
 
 ### CollectionCard
 

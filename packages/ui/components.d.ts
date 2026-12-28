@@ -6,6 +6,9 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   hierarchy?: "primary" | "secondary";
   /** Figma: `size`. large = 46px, medium = 38px, small = 32px, extra-small = 24px (border included). @default "medium" */
   size?: "large" | "medium" | "small" | "extra-small";
+  /** Another size below the mobile breakpoint (padding, icon and label type follow it). E.g. the home shelf heads:
+   *  medium on desktop, small on mobile like the PLP's buttons (Gio 2026-12-28). */
+  sizeMobile?: "large" | "medium" | "small" | "extra-small";
   /** Native disabled; also drives the disabled visual state. */
   disabled?: boolean;
   /** Icon slot before the label. Pass an <svg>; it is sized and colored by the button. Figma: `leading icon`. */
@@ -1702,6 +1705,10 @@ export declare function Badge(props: BadgeProps): JSX.Element;
 export interface ViewToggleProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   /** The view shown now: grid → "List view" (icon view-list); list → "Grid view" (icon view-grid). Home shelves and every PLP (0313). @default "grid" */
   view?: 'grid' | 'list';
+  /** Button size (PLP: small). @default "medium" */
+  size?: ButtonProps["size"];
+  /** Button size below the breakpoint (home shelf heads: small, as the PLP). */
+  sizeMobile?: ButtonProps["sizeMobile"];
 }
 export declare function ViewToggle(props: ViewToggleProps): JSX.Element;
 

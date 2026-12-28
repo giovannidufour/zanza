@@ -10,6 +10,7 @@ The single action control: two hierarchies, four sizes, four interaction states,
 | --- | --- | --- | --- |
 | `hierarchy` | `"primary" \| "secondary"` | `primary` | Visual weight. Figma: `hierarchy`. |
 | `size` | `"large" \| "medium" \| "small" \| "extra-small"` | `medium` | Figma: `size`. large = 46px, medium = 38px, small = 32px, extra-small = 24px (border included). |
+| `sizeMobile` | `"large" \| "medium" \| "small" \| "extra-small"` |  |  |
 | `disabled` | `boolean` |  | Native disabled; also drives the disabled visual state. |
 | `leadingIcon` | `ReactNode` |  | Icon slot before the label. Pass an &lt;svg>; it is sized and colored by the button. Figma: `leading icon`. |
 | `trailingIcon` | `ReactNode` |  | Icon slot after the label. Figma: `trailing icon`. |

@@ -89,8 +89,10 @@
     var attrs = Object.assign(isLink ? {} : { type: props.type || 'button', disabled: disabled }, {
       className: cx('hm-button', props.className),
       'data-hierarchy': hierarchy,
-      'data-size': size
-    }, omit(props, ['hierarchy', 'size', 'disabled', 'leadingIcon', 'trailingIcon', 'children', 'state', 'className', 'type', 'suffix', 'prefix']));
+      'data-size': size,
+      // sizeMobile: another size below the breakpoint (the home shelf heads match the PLP's small buttons, Gio 2026-12-28)
+      'data-size-mobile': props.sizeMobile || undefined
+    }, omit(props, ['hierarchy', 'size', 'sizeMobile', 'disabled', 'leadingIcon', 'trailingIcon', 'children', 'state', 'className', 'type', 'suffix', 'prefix']));
     if (props.state && props.state !== 'default') attrs['data-state'] = props.state;
     // state="active" (Figma _button-states state=active, 2026-11-10): the button stands for the page you are on
     // (header Bag on /bag/). A real state, not doc-only: it stays a focusable link with aria-current="page", never
@@ -98,7 +100,8 @@
     if (props.state === 'active') attrs['aria-current'] = props['aria-current'] || 'page';   // in-page anchors pass "true"
     // icon-only (no children): Figma hides the label container; aria-label is required by the consumer
     var hasLabel = props.children !== undefined && props.children !== null && props.children !== false;
-    var typeClass = (size === 'small' || size === 'extra-small') ? 'label-extra-small' : 'label-medium';   // Figma text style per size
+    var typeOf = function (sz) { return (sz === 'small' || sz === 'extra-small') ? 'label-extra-small' : 'label-medium'; };   // Figma text style per size
+    var typeClass = cx(typeOf(size), props.sizeMobile ? typeOf(props.sizeMobile) + '--mobile' : null);
     return h(isLink ? 'a' : 'button', attrs,
       props.leadingIcon ? h('span', { className: 'hm-button__icon', 'aria-hidden': 'true' }, props.leadingIcon) : null,
       // Figma `suffix` (label container gap 4, same text style): a count next to the label (0029)
