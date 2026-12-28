@@ -42,7 +42,6 @@
 
    7b. Home (decision 0120)
       - the view toggle switches the shelves between tiles (grid) and product cards (list), remembered in this browser
-      - the counter of a tile's mobile gallery ("2/3") follows the photo in view
    7c. Newsletter dialog (decision 0121)
       - links and buttons that point to the newsletter open it as a modal (close button, Esc, backdrop close it)
    8. SelectButton focus (decision 0081)
@@ -776,9 +775,11 @@
       var group = function (el) { return el.getAttribute('data-want') === 'other' ? 1 : 0; };
       var sorted = items.slice().sort(function (a, b) {
         if (wantPage && group(a) !== group(b)) return group(a) - group(b);
-        // every sort: for sale first, sold at the end (Gio 2026-11-24, decision 0174)
+        // every sort: for sale first, sold at the end (Gio 2026-11-24, decision 0174). OFF for now (decision 0334):
+        // SOLD_LAST mirrors pages/plp.js
+        var SOLD_LAST = false;
         var sa = soldEl(a), sb = soldEl(b);
-        if (sa !== sb) return sa - sb;
+        if (SOLD_LAST && sa !== sb) return sa - sb;
         var pa = +a.getAttribute('data-price'), pb = +b.getAttribute('data-price');
         var oa = +a.getAttribute('data-order'), ob = +b.getAttribute('data-order');
         if (sort === 'price-asc') return (pa - pb) || (oa - ob);
@@ -2667,17 +2668,6 @@
     var other = t.parentNode.querySelector('[data-plp-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
     if (other) other.focus();
   });
-  // ProductTile mobile gallery: the counter follows the photo snapped in view ("2/3"). Scroll does not bubble: one
-  // capturing listener on the document serves every tile, also after a soft navigation.
-  document.addEventListener('scroll', function (e) {
-    var g = e.target;
-    if (!g || !g.hasAttribute || !g.hasAttribute('data-tile-gallery')) return;
-    var counter = g.parentNode.querySelector('[data-tile-counter]');
-    if (!counter) return;
-    var total = g.children.length;
-    var i = Math.min(total, Math.max(1, Math.round(g.scrollLeft / Math.max(1, g.clientWidth)) + 1));
-    counter.textContent = i + '/' + total;
-  }, true);
 
   /* ---------------------------------------------------------------- 7c. newsletter dialog (decision 0121) */
 

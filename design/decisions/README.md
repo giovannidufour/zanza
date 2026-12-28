@@ -108,7 +108,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0082](0082-year-or-decade.md) | Year field takes an exact year or a decade ("1990s"): `year` stays a number, `year_precision` = year / decade | accepted |
 | [0083](0083-view-in-store-button.md) | Admin action panel: the button that opens the live shop page reads "View in store"; "Preview" names only the in-admin shop preview | accepted |
 | [0085](0085-home-page.md) | Home page: Just in (8 newest, sale and trade mixed, Play all), Genres, About; PLP grid on desktop, Genres on top on mobile; store name lit as the current page (amended 2026-11-15) | superseded by [0120](0120-home-v2.md) |
-| [0086](0086-sold-out-cross.md) | Sold-out images: tried cross / label / greyscale, rolled back: a sold copy's images look like an available one's (text says sold). Player Add to bag reads "Sold out" for a sold copy | accepted |
+| [0086](0086-sold-out-cross.md) | Sold-out images: tried cross / label / greyscale, rolled back: a sold copy's images look like an available one's (text says sold). Player Add to bag reads "Sold out" for a sold copy | accepted (image rule replaced by 0338: badge) |
 | [0087](0087-admin-memo.md) | Admin Memo: Gio's list of records to sell later (free text or a Discogs release), mobile-first rows; Create listing from a memo fetches the release and takes it off the list | superseded by 0171 |
 | [0088](0088-product-card-hover.md) | Product card hover: the whole card takes the new `surface/hover` (= black-a4); Figma `product card` state=default/hover | accepted |
 | [0089](0089-admin-mobile.md) | Admin on mobile: AdminBar + menu dialog (MenuLayer), ListingRow instead of tables, bulk bar and form actions (ActionBar) sticky at the bottom, Shipping fields stacked, 44px tap areas on touch | accepted |
@@ -194,7 +194,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0171](0171-memo-removed-drafts-are-the-reminder.md) | Memo removed: a draft is the reminder; photo with no Discogs match titles line 1; leftover memos become drafts on Listings | accepted |
 | [0172](0172-bulk-create-removed.md) | Admin Bulk create removed (the Scanner makes drafts and pushes files, 0142/0145): no #bulk, BulkRecord / BulkHelp dropped, ListingsHead without Bulk create | accepted |
 | [0173](0173-scanner-waveform-peak-differences.md) | Scanner waveform: one tone, 480 thin bars, height = (bar peak / clip peak)² so differences between peaks show; display only | accepted |
-| [0174](0174-curated-collections.md) | Curated collections: cards under the home intro → /collections/<slug>/ (rules Years / Genres / Tags, AND between, OR inside), admin → Collections with drag order; every PLP lists sold records last | accepted |
+| [0174](0174-curated-collections.md) | Curated collections: cards under the home intro → /collections/<slug>/ (rules Years / Genres / Tags, AND between, OR inside), admin → Collections with drag order; every PLP lists sold records last (off for now, 0334) | accepted |
 | [0175](0175-header-home-link.md) | Header: logo + store name = one link to the home; a link to the current page (the home too) reloads it softly, the player keeps playing | accepted |
 | [0176](0176-collection-cards-fill-the-row.md) | Home collection cards share the full row (1 = whole, 2 = halves…), as many per row as fit at min width 200 desktop / 144 mobile; wrapped cards keep the column width | accepted |
 | [0177](0177-scanner-clip-videos.md) | Scanner: Video tick per clip → <name>.mp4, square 1080, label crop of that side still + the clip (same trim and boost), for Instagram feed and Reels; automatic like MP3/WAV, no label = no video | accepted |
@@ -323,8 +323,13 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0331](0331-seo-foundation.md) | SEO: meta, Product JSON-LD (sold = SoldOut, still indexed), artist / label / genre pages indexable from 2 records, 404, sitemap, /grading/; hidden until launch | 2026-12-28 |
 | [0333](0333-shelves-preview-removed.md) | The temporary Shelves preview leaves the shop (pages, header tab, menu levels, admin controls); Which shelf stays in admin | 2026-12-28 |
 | [0332](0332-coming-soon-illustration.md) | Coming soon: illustration beside the intro (under it on mobile), logo type=mega-raster, new text and newsletter note; illustration never smoothed | 2026-12-28 |
+| [0334](0334-sold-records-not-last.md) | Sold records keep their place in every PLP for now (amends 0174's sold last; flag `SOLD_LAST`) | 2026-12-28 |
+| [0335](0335-listings-live-show-sold.md) | Listings → Live: "Show sold out" checkbox shows sold copies in their place so they can be ordered (`ListingsFilter` option) | 2026-12-28 |
+| [0336](0336-remove-tile-gallery-counter.md) | Gallery counter ("1/3" on home tiles) removed from Figma and code; the next photo's peek is enough | 2026-12-28 |
+| [0337](0337-home-shows-sold.md) | Home New in / Recent show sold records too, in the Live order; admin home rank counts them | 2026-12-28 |
+| [0338](0338-sold-badge-on-photo.md) | "Sold out" / "Traded" badge top right on the record photo (cards, home tiles, PDP first photo; Figma `badge`, `product image` boolean); replaces 0086's "sold only in text" | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
-| [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live/staging grey, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
+| [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live grey, staging `support-1`, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
 | [0323](0323-home-newsletter-compact-mobile.md) | Home mobile: the green compact newsletter between the shelves | 2026-12-27 |
 | [0322](0322-home-view-all-primary.md) | Home: "View all for sale" is a primary button (PDP's stays secondary) | 2026-12-27 |
 | [0320](0320-home-illustration-above-mix.md) | Home: illustration above the mix again (pinned), the mix scrolls over it (order of 0319 swapped) | 2026-12-27 |

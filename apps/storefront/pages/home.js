@@ -20,7 +20,7 @@ const React = require('react');
 const Z = require('../../../packages/ui/components.js');
 const h = React.createElement;
 const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, IMAGE_MAX, productNameLinked, releaseInfoLinked,
-  productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText } = require('./shell.js');
+  productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText, photoBadge } = require('./shell.js');
 
 const SHELF_COUNT = 12;   // New in: 3 rows of 4 tiles on desktop (decisions 0232, 0304)
 const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 3 rows of 4 (decisions 0167, 0304)
@@ -49,6 +49,7 @@ function TileFor({ product, url }) {
     'data-listing-id': listing.id,
     'data-listing-status': listing.status,
     'data-listing-section': listing.section,
+    badge: photoBadge(listing),   // decision 0338
     href,
     images: photos.map((src, i) => imageOf(product, src, url, { sizes: IMAGE_SIZES.tile, maxWidth: IMAGE_MAX.tile, alt: i === 0 ? productName(release) : '' })),
     title: productNameLinked(product, url, href),
@@ -59,7 +60,6 @@ function TileFor({ product, url }) {
       key: s.track_position,
       'aria-label': `${productName(release)}, sample ${i + 1}: ${s.title}`
     }, sampleAttrs(product, s, url)), String(i + 1))) : null,
-    counter: false,   // Gio 2026-11-18 (0121): the next photo peeks in, no "1/3" needed
     // best offer (decision 0158): a link to the offer page instead of Add to bag; reserved, a button like any copy's that
     // site.js makes "(Reserved) Notify me" (0189)
     action: isOffers(listing)
@@ -113,8 +113,9 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean
   const sale = products.filter((p) => p.listing.section === 'sale' && !p.listing.bargain);
   // the shelves follow Gio's order of admin → Listings → Live (decision 0232, replaces 0129's "home stays by date"):
-  // products arrive sorted by sort_order (byListingOrder), Live = available + reserved
-  const onSale = sale.filter((p) => ['available', 'reserved'].includes(p.listing.status));
+  // products arrive sorted by sort_order (byListingOrder), Live = available + reserved. Sold records too, in their place
+  // (Gio 2026-12-28, decision 0337, as the PLPs since 0334): they read "Sold out"
+  const onSale = sale.filter((p) => ['available', 'reserved', 'sold'].includes(p.listing.status));
   const newIn = onSale.slice(0, SHELF_COUNT);
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
   const nl = site.newsletter || {};

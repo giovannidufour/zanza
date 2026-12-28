@@ -15,6 +15,7 @@ The product images, two per product. Mirrors the PDP frames in Figma (`gallery` 
 | --- | --- | --- | --- |
 | `device` | `"desktop" \| "mobile"` |  | Omitted → responsive (breakpoint `--mobile` from tokens.json, &lt;768px placeholder). |
 | `images` * | `GalleryImage[]` |  | In order; the first is the main image. |
+| `badge` | `ReactNode` |  | Figma `product image` boolean `badge` (decision 0338), on the first photo only, e.g. "Sold out". |
 
 ### GalleryImage
 

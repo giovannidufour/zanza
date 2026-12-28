@@ -49,10 +49,10 @@ const header = h(Z.Header, {
   homeHref: '/'
 });
 
-// Figma `coming soon` → bottom: copyright only. Gio 2026-11-15: no Contact / Privacy / Terms links until launch; Privacy
+// Figma `coming soon` → bottom: copyright only, never before 2027 (Gio 2026-12-28: the launch year). Gio 2026-11-15: no Contact / Privacy / Terms links until launch; Privacy
 // stays reachable from the newsletter note, the only place the page collects data (GDPR art. 13)
 const bottom = h('footer', { className: 'coming-soon__bottom body-small' },
-  h('p', { className: 'coming-soon__copyright' }, `© ${new Date().getFullYear()} ${site.storeName}`));
+  h('p', { className: 'coming-soon__copyright' }, `© ${Math.max(new Date().getFullYear(), 2027)} ${site.storeName}`));
 
 function page({ title, body, description }) {
   const links = Object.keys(css).map((n) => `<link rel="stylesheet" href="/css/${n}.css?v=${hashOf(css[n])}">`).join('\n');
@@ -94,18 +94,19 @@ write('_headers', '/*\n  X-Robots-Tag: noindex\n');
 
 // Figma `coming soon`: store name, then intro (page title, divider, text, newsletter), then the bottom row
 const nl = site.newsletter || {};
-// Figma `coming soon` → content (decision 0332): intro and the illustration (`zanza logo`, boolean illustration) side by
-// side on desktop, the illustration under the intro on mobile
+// Figma `coming soon` device=desktop → content (decision 0332): the illustration (`zanza logo`, boolean illustration) on
+// the left half, logo + intro on the right; device=mobile: logo, intro, then the illustration (coming-soon.css)
 const home = h('div', { className: 'hm-page coming-soon' },
-  header,
-  h('main', { className: 'coming-soon__content' },
-    h('div', { className: 'coming-soon__intro' },
-      h('h1', { className: 'coming-soon__title body-large' }, cs.title || 'Opening soon'),
-      h(Z.Divider),
-      h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
-      nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
-        note: ['New records as they’re listed. Leave anytime. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null),
-    h('img', { className: 'coming-soon__illustration', src: '/assets/home-illustration.png', alt: '', width: 186, height: 180 })),
+  h('div', { className: 'coming-soon__content' },
+    h('img', { className: 'coming-soon__illustration', src: '/assets/home-illustration.png', alt: '', width: 186, height: 180 }),
+    h('div', { className: 'coming-soon__side' },
+      header,
+      h('main', { className: 'coming-soon__intro' },
+        h('h1', { className: 'coming-soon__title body-large' }, cs.title || 'Opening soon'),
+        h(Z.Divider),
+        h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
+        nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
+          note: ['New records as they’re listed. Leave anytime. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null))),
   bottom);
 write('index.html', page({ title: site.storeName, description: cs.text, body: renderToStaticMarkup(home) }));
 

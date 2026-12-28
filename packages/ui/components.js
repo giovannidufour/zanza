@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Highmuzik","components":[{"name":"Button"},{"name":"Tabs"},{"name":"Header"},{"name":"Logo"},{"name":"Breadcrumbs"},{"name":"Tag"},{"name":"PlayerButton"},{"name":"IconButton"},{"name":"Player"},{"name":"ProductInfo"},{"name":"ProductCard"},{"name":"BagItem"},{"name":"OrderItem"},{"name":"OrderRow"},{"name":"BagSummary"},{"name":"RelatedProducts"},{"name":"ProductReturnCard"},{"name":"Gallery"},{"name":"Input"},{"name":"DropZone"},{"name":"FileList"},{"name":"FileItem"},{"name":"Alert"},{"name":"Divider"},{"name":"ActionPanel"},{"name":"ListingLine"},{"name":"Checkbox"},{"name":"Dialog"},{"name":"EntityField"},{"name":"Radio"},{"name":"Filter"},{"name":"FiltersLayer"},{"name":"PlpHeader"},{"name":"MenuItem"},{"name":"MenuGroup"},{"name":"MenuLayer"},{"name":"Footer"},{"name":"FooterLinks"},{"name":"FooterNewsletter"},{"name":"TradeNote"},{"name":"DiscogsCard"},{"name":"Step"},{"name":"ReleaseOption"},{"name":"ReleaseList"},{"name":"ChosenRelease"},{"name":"DiscogsLink"},{"name":"FormSectionHead"},{"name":"Marker"},{"name":"PriceFields"},{"name":"ListingStatus"},{"name":"SectionHead"},{"name":"GenreLinks"},{"name":"HomeIntro"},{"name":"HomeNewsletter"},{"name":"ProductTile"},{"name":"Price"},{"name":"GalleryCounter"},{"name":"ViewToggle"},{"name":"NewsletterDialog"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Highmuzik","components":[{"name":"Button"},{"name":"Tabs"},{"name":"Header"},{"name":"Logo"},{"name":"Breadcrumbs"},{"name":"Tag"},{"name":"PlayerButton"},{"name":"IconButton"},{"name":"Player"},{"name":"ProductInfo"},{"name":"ProductCard"},{"name":"BagItem"},{"name":"OrderItem"},{"name":"OrderRow"},{"name":"BagSummary"},{"name":"RelatedProducts"},{"name":"ProductReturnCard"},{"name":"Gallery"},{"name":"Input"},{"name":"DropZone"},{"name":"FileList"},{"name":"FileItem"},{"name":"Alert"},{"name":"Divider"},{"name":"ActionPanel"},{"name":"ListingLine"},{"name":"Checkbox"},{"name":"Dialog"},{"name":"EntityField"},{"name":"Radio"},{"name":"Filter"},{"name":"FiltersLayer"},{"name":"PlpHeader"},{"name":"MenuItem"},{"name":"MenuGroup"},{"name":"MenuLayer"},{"name":"Footer"},{"name":"FooterLinks"},{"name":"FooterNewsletter"},{"name":"TradeNote"},{"name":"DiscogsCard"},{"name":"Step"},{"name":"ReleaseOption"},{"name":"ReleaseList"},{"name":"ChosenRelease"},{"name":"DiscogsLink"},{"name":"FormSectionHead"},{"name":"Marker"},{"name":"PriceFields"},{"name":"ListingStatus"},{"name":"SectionHead"},{"name":"GenreLinks"},{"name":"HomeIntro"},{"name":"HomeNewsletter"},{"name":"ProductTile"},{"name":"Price"},{"name":"Badge"},{"name":"ViewToggle"},{"name":"NewsletterDialog"}]} */
 /* packages/ui/components.js — the ONE implementation of the HIGHMUZIK components.
    Plain React.createElement (no JSX, no build step). Works as a CommonJS module (Node / SSR)
    and as a classic script (window.Highmuzik) for the design-system artifact.
@@ -480,6 +480,13 @@
     responsive: { head: 'body-large body-medium--mobile', meta: 'body-medium body-small--mobile', tag: 'large', tagType: 'body-medium body-extra-small--mobile' }
   };
   var useId = React.useId || function () { return React.useRef('hm-' + Math.random().toString(36).slice(2, 8)).current; };
+  /* ── Badge (Figma page `media` → `badge` 2869:5, decision 0338) ──
+     A short word on a record photo, top right, inset small: "Sold out". Tag anatomy (padding 4/8), body/medium on
+     desktop, body/extra-small on mobile (Gio 2026-12-28, Figma device=desktop | mobile), text/strong on surface/accent. Figma `product image` boolean `badge`; here the `badge` prop of ProductCard,
+     ProductTile and Gallery (first photo). */
+  function Badge(props) {
+    return h('span', Object.assign({}, omit(props, ['className', 'children']), { className: cx('hm-badge body-medium body-extra-small--mobile', props.className) }), props.children);
+  }
   function ProductCard(props) {
     var device = props.device || 'responsive';
     var t = CARD_TYPE[device];
@@ -504,10 +511,11 @@
       'data-state': props.state && props.state !== 'default' ? props.state : undefined,   // doc-only pin (0009)
       'aria-labelledby': titleId
     }, omit(props, ['device', 'state', 'image', 'href', 'title', 'releaseInfo', 'price', 'description', 'grading', 'cover', 'conditions', 'tags', 'samples',
-                    'onAdd', 'addHref', 'addLabel', 'addLabelShort', 'button', 'headingLevel', 'className', 'children'])),
+                    'onAdd', 'addHref', 'addLabel', 'addLabelShort', 'button', 'badge', 'headingLevel', 'className', 'children'])),
       // href: the cover becomes the link to the product page (no visual change; the link style is not designed yet)
       h(props.href ? 'a' : 'div', props.href ? { className: 'hm-product-card__image', href: props.href, 'aria-labelledby': titleId } : { className: 'hm-product-card__image' },
-        img && img.src ? h('img', { src: img.src, srcSet: img.srcSet, sizes: img.srcSet ? img.sizes : undefined, alt: img.alt || '', loading: 'lazy' }) : null),
+        img && img.src ? h('img', { src: img.src, srcSet: img.srcSet, sizes: img.srcSet ? img.sizes : undefined, alt: img.alt || '', loading: 'lazy' }) : null,
+        props.badge ? h(Badge, { className: 'hm-photo-badge' }, props.badge) : null),
       h('div', { className: 'hm-product-card__info' },
         h('div', { className: 'hm-product-card__title-block' },
           h('h' + (props.headingLevel || 2), { id: titleId, className: cx('hm-product-card__name', t.head) }, props.title),
@@ -708,10 +716,11 @@
       role: 'group',
       tabIndex: 0,
       'aria-label': props['aria-label'] || 'Product images'
-    }, omit(props, ['images', 'device', 'className', 'aria-label'])),
+    }, omit(props, ['images', 'device', 'badge', 'className', 'aria-label'])),
       images.map(function (img, i) {
         return h('div', { key: i, className: 'hm-gallery__item' },
-          img && img.src ? h('img', { src: img.src, srcSet: img.srcSet, sizes: img.srcSet ? img.sizes : undefined, alt: img.alt || '', loading: i === 0 ? 'eager' : 'lazy' }) : null);
+          img && img.src ? h('img', { src: img.src, srcSet: img.srcSet, sizes: img.srcSet ? img.sizes : undefined, alt: img.alt || '', loading: i === 0 ? 'eager' : 'lazy' }) : null,
+          i === 0 && props.badge ? h(Badge, { className: 'hm-photo-badge' }, props.badge) : null);   // first photo only
       }));
   }
 
@@ -1401,9 +1410,12 @@
      The status tabs of the Listings page (Live · Drafts · Sold · Archived, a <Tabs>) + the search field that filters
      the rows (an <Input variant="search">). Desktop: one row, tabs left, search 280 right, centred, gap 16.
      Mobile (--mobile): the tabs (they scroll sideways) then the search full width, gap 16. */
+  /* Figma boolean `option` (decision 0335): one Checkbox between the tabs and the search (mobile: under the search),
+     Live's "Show sold out". */
   function ListingsFilter(props) {
-    return h('div', Object.assign({}, omit(props, ['tabs', 'search', 'className']), { className: cx('hm-listings-filter', props.className) }),
+    return h('div', Object.assign({}, omit(props, ['tabs', 'option', 'search', 'className']), { className: cx('hm-listings-filter', props.className) }),
       h('div', { className: 'hm-listings-filter__tabs' }, props.tabs),
+      props.option ? h('div', { className: 'hm-listings-filter__option' }, props.option) : null,
       props.search ? h('div', { className: 'hm-listings-filter__search' }, props.search) : null);
   }
   /* ── Thumbnail (Figma `product image` (page `media`) at 40 × 40, decision 0123) ──
@@ -2267,9 +2279,8 @@
        8 on / 8 off), padding medium-small, gap small: SectionHead (no divider, no actions) + FooterNewsletter (label hidden).
      ProductTile: `product tile` (device desktop | mobile × state default | hover), page `product card`. A record in a home
        shelf: media, title block (name, release info, body/medium), price row (price + samples, space-between), Button
-       fill. desktop: the cover 1:1. mobile: every photo in a horizontal swipe gallery + `gallery counter` "1/3" (8 from
-       the bottom-left corner). responsive (default) = desktop above the breakpoint, mobile below (one markup).
-     GalleryCounter: `gallery counter` — "1/3", tag anatomy (padding 4/8), body/extra-small text/strong on surface/accent.
+       fill. desktop: the cover 1:1. mobile: every photo in a horizontal swipe gallery, the next one peeking in (no
+       counter: removed, decision 0336). responsive (default) = desktop above the breakpoint, mobile below (one markup).
      ViewToggle: `view toggle` (view grid | list): a secondary Button that switches a shelf between tiles and cards.
        view=grid reads "List view" (icon view-list); view=list reads "Grid view" (icon view-grid).
      CollectionCard: `collection card` (state default | hover, decision 0174): a link box, label centered (label/large,
@@ -2332,9 +2343,6 @@
     return h('span', Object.assign({}, omit(props, ['outline', 'className', 'children']),
       { className: cx('hm-price', props.className), 'data-outline': props.outline === false ? 'false' : undefined }), props.children);
   }
-  function GalleryCounter(props) {
-    return h('span', Object.assign({}, omit(props, ['className', 'children']), { className: cx('hm-gallery-counter body-extra-small', props.className) }), props.children);
-  }
   function ProductTile(props) {
     var device = props.device || 'responsive';
     var titleId = useId();
@@ -2349,14 +2357,13 @@
           return h('span', { key: i, className: 'hm-product-tile__photo' },
             img ? h('img', { src: img.src, srcSet: img.srcSet, sizes: img.srcSet ? img.sizes : undefined, alt: i === 0 ? img.alt || '' : '', loading: 'lazy' }) : null);
         })),
-      // Figma boolean `counter`: only with more than one photo; scripts update the first number while swiping
-      many && props.counter !== false ? h(GalleryCounter, { className: 'hm-product-tile__counter', 'aria-hidden': 'true', 'data-tile-counter': '' }, '1/' + images.length) : null);
+      props.badge ? h(Badge, { className: 'hm-photo-badge' }, props.badge) : null);
     return h('article', Object.assign({
       className: cx('hm-product-tile', props.className),
       'data-device': device,
       'data-state': props.state && props.state !== 'default' ? props.state : undefined,   // doc-only pin (0009)
       'aria-labelledby': titleId
-    }, omit(props, ['device', 'state', 'images', 'href', 'title', 'releaseInfo', 'price', 'samples', 'action', 'counter', 'headingLevel', 'className', 'children'])),
+    }, omit(props, ['device', 'state', 'images', 'href', 'title', 'releaseInfo', 'price', 'samples', 'action', 'badge', 'headingLevel', 'className', 'children'])),
       media,
       h('div', { className: 'hm-product-tile__title-block' },
         h('h' + (props.headingLevel || 3), { id: titleId, className: 'hm-product-tile__name body-medium' }, props.title),
@@ -2385,5 +2392,5 @@
            FilterFacet: FilterFacet, FiltersLayer: FiltersLayer, PlpHeader: PlpHeader, MenuItem: MenuItem, MenuGroup: MenuGroup, MenuLayer: MenuLayer, Footer: Footer, FooterLinks: FooterLinks, FooterNewsletter: FooterNewsletter, SelectButton: SelectButton, ChevronRightIcon: ChevronRightIcon, ChevronLeftIcon: ChevronLeftIcon,
            TradeNote: TradeNote, DiscogsCard: DiscogsCard, Step: Step,
            ReleaseOption: ReleaseOption, ReleaseList: ReleaseList, ChosenRelease: ChosenRelease, ListingNav: ListingNav, JumpTo: JumpTo, DiscogsLink: DiscogsLink, ContentGroupHead: ContentGroupHead, ContentRow: ContentRow, ContentEditorHead: ContentEditorHead, LinkRow: LinkRow, SectionRow: SectionRow, ProgressBar: ProgressBar, useDragOrder: useDragOrder, DragHandle: DragHandle, AdminBar: AdminBar, ListingsHead: ListingsHead, ListingsFilter: ListingsFilter, Stat: Stat, CratePhotoHead: CratePhotoHead, SideSwitch: SideSwitch, CameraViewer: CameraViewer, CropPreview: CropPreview, TurnBar: TurnBar, CheckLine: CheckLine, CaptureSlot: CaptureSlot, CaptureProgress: CaptureProgress, LabelReview: LabelReview, Thumbnail: Thumbnail, MediaStatus: MediaStatus, ListingRow: ListingRow, OfferRow: OfferRow, ActionBar: ActionBar, OrderBlock: OrderBlock, FormSectionHead: FormSectionHead, Marker: Marker, PriceFields: PriceFields,
-           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ProductTile: ProductTile, Price: Price, GalleryCounter: GalleryCounter, ViewToggle: ViewToggle };
+           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ProductTile: ProductTile, Price: Price, Badge: Badge, ViewToggle: ViewToggle };
 });
