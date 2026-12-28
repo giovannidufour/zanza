@@ -45,6 +45,9 @@ function smallImageUrl(product, src, px, url) {
 const formatPrice = (p) => `${p.amount % 100 === 0 ? p.amount / 100 : (p.amount / 100).toFixed(2)}€`;
 // best offer (migration 0034, decision 0158): a sale copy with no price, buyers make an offer on /products/<slug>/offer/
 const isOffers = (listing) => listing.section === 'sale' && listing.price_mode === 'offers';
+// the photo badge (decision 0338, Figma `badge`): a closed copy says so on its photo, as on its button
+const PHOTO_BADGE = { sold: 'Sold out', traded: 'Traded' };
+const photoBadge = (listing) => PHOTO_BADGE[listing.status];
 // decision 0207: a sale copy at a fixed price with no price yet (side A "Unset" in the admin): no price, no Add to bag
 const isUnpriced = (listing) => listing.section === 'sale' && !isOffers(listing) && !listing.price;
 // the price slot of a card, tile, PDP: a Price (the ellipse, decision 0210); a trade copy says "Trade" and a Best offer copy
@@ -377,6 +380,7 @@ function ProductCardFor({ product, url, headingLevel }) {
     'data-listing-section': listing.section,
     href: productHref(product, url),
     image: imageOf(product, release.cover, url, { sizes: IMAGE_SIZES.card, maxWidth: IMAGE_MAX.card }),
+    badge: photoBadge(listing),
     title: productNameLinked(product, url, productHref(product, url)),
     headingLevel,
     releaseInfo: releaseInfoLinked(release, url),
@@ -403,4 +407,4 @@ function ProductCardFor({ product, url, headingLevel }) {
   });
 }
 
-module.exports = { slugText, entityHref, isOffers, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };
+module.exports = { slugText, entityHref, isOffers, photoBadge, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };

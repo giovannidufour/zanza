@@ -20,7 +20,7 @@ const React = require('react');
 const Z = require('../../../packages/ui/components.js');
 const h = React.createElement;
 const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, IMAGE_MAX, productNameLinked, releaseInfoLinked,
-  productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText } = require('./shell.js');
+  productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText, photoBadge } = require('./shell.js');
 
 const SHELF_COUNT = 12;   // New in: 3 rows of 4 tiles on desktop (decisions 0232, 0304)
 const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 3 rows of 4 (decisions 0167, 0304)
@@ -49,6 +49,7 @@ function TileFor({ product, url }) {
     'data-listing-id': listing.id,
     'data-listing-status': listing.status,
     'data-listing-section': listing.section,
+    badge: photoBadge(listing),   // decision 0338
     href,
     images: photos.map((src, i) => imageOf(product, src, url, { sizes: IMAGE_SIZES.tile, maxWidth: IMAGE_MAX.tile, alt: i === 0 ? productName(release) : '' })),
     title: productNameLinked(product, url, href),

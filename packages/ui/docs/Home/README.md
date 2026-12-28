@@ -66,7 +66,8 @@ The blocks of the home page, Home v2 (decision 0120, replaces 0085). Figma: page
 | `price` | `ReactNode` |  | Figma `price`. |
 | `samples` | `ReactNode` |  | Figma `samples`: PlayerButtons, right of the price, wrapping. |
 | `action` | `ReactNode` |  | Figma `button` (fill): e.g. a secondary Button "Add to bag". |
-| `headingLevel` | `2 \| 3 \| 4` | `3` |  |
+| `badge` | `ReactNode` |  | Figma `product image` boolean `badge` (decision 0338): a word on the photo, top right, e.g. "Sold out". |
+| `headingLevel` | `2 \| 3 \| 4` |  |  |
 
 ### ViewToggle
 
