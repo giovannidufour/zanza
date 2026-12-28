@@ -86,6 +86,9 @@ body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-
   /* the toggle on mobile too (decision 0317): Play all · List view · See all don't fit next to the title on a phone,
      so the actions wrap under it (gap 8, the head's gap) */
   .home-shelf .hm-section-head__row { flex-wrap: wrap; }
+  /* on the narrowest phones (320, e.g. iPhone mini with Display Zoom) the three actions are wider than the page:
+     they wrap too, See all goes on a second line, instead of widening the page */
+  .home-shelf .hm-section-head__actions { flex-wrap: wrap; flex-shrink: 1; min-width: 0; }
   .home-newsletter--mobile { display: block; }
   .home-shelf__insert { display: block; grid-column: 1 / -1; }
   /* decision 0324: the mobile newsletter box spans the whole viewport, no page margins */
