@@ -1401,9 +1401,12 @@
      The status tabs of the Listings page (Live · Drafts · Sold · Archived, a <Tabs>) + the search field that filters
      the rows (an <Input variant="search">). Desktop: one row, tabs left, search 280 right, centred, gap 16.
      Mobile (--mobile): the tabs (they scroll sideways) then the search full width, gap 16. */
+  /* Figma boolean `option` (decision 0335): one Checkbox between the tabs and the search (mobile: under the search),
+     Live's "Show sold out". */
   function ListingsFilter(props) {
-    return h('div', Object.assign({}, omit(props, ['tabs', 'search', 'className']), { className: cx('hm-listings-filter', props.className) }),
+    return h('div', Object.assign({}, omit(props, ['tabs', 'option', 'search', 'className']), { className: cx('hm-listings-filter', props.className) }),
       h('div', { className: 'hm-listings-filter__tabs' }, props.tabs),
+      props.option ? h('div', { className: 'hm-listings-filter__option' }, props.option) : null,
       props.search ? h('div', { className: 'hm-listings-filter__search' }, props.search) : null);
   }
   /* ── Thumbnail (Figma `product image` (page `media`) at 40 × 40, decision 0123) ──
