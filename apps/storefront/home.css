@@ -3,7 +3,6 @@
    Desktop: the intro across the page (16 above and below), the collection cards, then the shelves and the newsletter box
    across all 12 columns (gap 16; decision 0304: no genres column, the collections are the entry points); the view toggle
    sits in each shelf head next to Play all (0126). Tiles: 4 per row, gap 8, rows 16.
-   /shelves/ (temporary, 0269) keeps the old split: side 3 (its tree) + main 9, tiles 3 per row.
    Mobile: one column (intro 16 above and below, collections, shelves, newsletter; gap 16), one full-width tile per row (gap 16); the toggle
    too since decision 0317, list = the PLP's product cards. */
 .home-intro { padding: var(--medium-small) 0; }
@@ -95,36 +94,4 @@ body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-
   .home-shelf__grid { --hm-gallery-bleed: var(--page-margin-mobile); }
   .home-shelf__grid, .home-main--full .home-shelf__grid { grid-template-columns: minmax(0, 1fr); row-gap: var(--medium-small); }
   .home-newsletter .hm-home-newsletter__box, .home-main--full .home-newsletter .hm-home-newsletter__box { width: auto; }
-}
-
-/* TEMPORARY, /shelves/ (decision 0269, pages/shelves.js): the home layout with the tree of Gio's shelves in the side
-   column. A level is indented by 16 under the one above; the open shelf has a 1px border divider/strong. */
-.shelves-active { grid-column: 1 / -1; }
-.shelves-collections { padding-top: var(--medium-small); }   /* no intro above the cards here */
-.shelves-tree { display: flex; flex-direction: column; align-items: flex-start; gap: var(--small); }
-.shelves-tree__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--small); }
-.shelves-tree__list .shelves-tree__list { padding: var(--small) 0 0 var(--medium-small); }
-.shelves-tree__link[aria-current="page"] { outline: 1px solid var(--border-divider-strong); }
-.shelves-tree__count { color: var(--text-moderate); }
-/* a shelf that is a tag (decision 0274) is on surface/support-2, in the tree and as the open chip (decision 0276);
-   genres and containers keep the tags' surface/support-1 */
-.shelves-active .plp-chip[data-kind="tag"] { background: var(--surface-support-2); }   /* the tree's tags: Tag kind=tag (0278) */
-.shelves-title { color: inherit; text-decoration: none; }
-.shelves-title:hover, .shelves-title:focus-visible { text-decoration: underline; }
-
-/* Mobile (decisions 0277, 0279): the tree leaves the page; all its shelves are a row of tags that scrolls sideways and
-   bleeds into the page margins. With one shelf open its title goes (the chip above names it), Play all stays. */
-.shelves-row { display: none; grid-column: 1 / -1; }
-@media (--mobile) {
-  .shelves-content .home-side { display: none; }
-  .shelves-row {
-    display: block; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-    margin: 0 calc(-1 * var(--page-margin-mobile)); padding: var(--small) var(--page-margin-mobile);
-  }
-  .shelves-row::-webkit-scrollbar { display: none; }
-  .shelves-row__list { list-style: none; margin: 0; padding: 0; display: flex; gap: 4px; width: max-content; }   /* 4 as in `tag group` (Gio 2026-12-25) */
-  /* the size of the open-shelf chip (`entity chip` size=large) without its ×: 44 high, medium-small at the sides (0279) */
-  .shelves-row .shelves-tree__link { white-space: nowrap; height: 44px; padding: 0 var(--medium-small); }
-  .shelves-content .home-main[data-open] .hm-section-head__title { display: none; }
-  .shelves-content .home-main[data-open] .hm-section-head__row { justify-content: flex-end; }
 }

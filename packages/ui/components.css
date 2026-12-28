@@ -670,6 +670,7 @@ a.hm-tag:focus-visible,
   background: var(--surface-media);   /* Figma: product image fill (shown while loading / when there is no cover), 0124 */
 }
 a.hm-product-card__image { display: block; color: inherit; }
+.hm-product-card__image { position: relative; }
 .hm-product-card__image > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .hm-product-card__info        { grid-column: 3 / 6; grid-row: 1 / -1; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .hm-product-card__title-block { display: flex; flex-direction: column; min-width: 0; }
@@ -851,7 +852,7 @@ a.hm-product-card__image { display: block; color: inherit; }
 }
 .hm-gallery::-webkit-scrollbar { display: none; }
 .hm-gallery:focus-visible { outline: auto; }   /* browser ring: no focus token yet */
-.hm-gallery__item { flex: 0 0 auto; aspect-ratio: 1 / 1; overflow: hidden; background: var(--surface-media); }   /* 0124 */
+.hm-gallery__item { position: relative; flex: 0 0 auto; aspect-ratio: 1 / 1; overflow: hidden; background: var(--surface-media); }   /* 0124 */
 .hm-gallery__item > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
 .hm-gallery[data-device="mobile"] {
@@ -1488,9 +1489,8 @@ button.hm-menu-item { width: 100%; margin: 0; border-width: 0 0 1px; border-styl
 
 /* ── Trade (Figma page `Trade`, proposal 2026-11-12) ── */
 .hm-trade-note { display: flex; flex-direction: column; gap: var(--small); color: var(--text-strong); }
-.hm-trade-note__title, .hm-trade-note__signature { margin: 0; }
+.hm-trade-note__title { margin: 0; }
 .hm-trade-note__body p { margin: 0; }
-.hm-trade-note__signature { color: var(--text-moderate); }
 .hm-discogs-card { display: flex; flex-direction: column; gap: 4px; padding: var(--small); border: 1px solid var(--border-divider-strong); color: var(--text-strong); }
 .hm-discogs-card p { margin: 0; }
 .hm-discogs-card__label { color: var(--text-moderate); }
@@ -1605,10 +1605,12 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-listings-filter { display: flex; align-items: center; gap: 16px; }
 .hm-listings-filter__tabs { flex: 1 1 auto; min-width: 0; }
 .hm-listings-filter__search { flex: 0 0 280px; min-width: 0; }
+.hm-listings-filter__option { flex: none; }
 .hm-listings-filter__search .hm-input { width: 100%; }
 @media (--mobile) {
   .hm-listings-filter { flex-direction: column; align-items: stretch; }
   .hm-listings-filter__search { flex: none; }
+  .hm-listings-filter__option { order: 1; }
 }
 
 /* ── ListingRow (Figma page `admin` → `listing row`, decision 0089): an admin list row on mobile, MemoItem grammar ── */
@@ -1707,7 +1709,7 @@ button.hm-capture-slot { cursor: pointer; }
 
 /* ═══════════════════════════════════════════════════════════════════════
    Home (Figma page `Home`, Home v2 2026-11-18, decision 0120): section head, genre links, home intro, home newsletter,
-   product tile, gallery counter, view toggle
+   product tile, view toggle
    ═══════════════════════════════════════════════════════════════════════ */
 .hm-section-head { display: flex; flex-direction: column; gap: var(--small); }
 .hm-section-head__row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--small); }
@@ -1823,7 +1825,6 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-product-tile__gallery { display: flex; gap: 1px; color: inherit; }   /* Figma: gallery itemSpacing 1 */
 .hm-product-tile__photo { flex: 0 0 100%; aspect-ratio: 1; overflow: hidden; background: var(--surface-media); }
 .hm-product-tile__photo > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hm-product-tile__counter { position: absolute; left: var(--small); bottom: var(--small); }
 .hm-product-tile__title-block { display: flex; flex-direction: column; }
 /* price row + button sit at the bottom of the tile: in a grid row every tile is as tall as the tallest one (grid
    stretch), so the buttons of a row line up whatever the title length (Gio 2026-11-18, decision 0120) */
@@ -1833,11 +1834,9 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-product-tile__samples { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--small); }
 .hm-product-tile__action > .hm-button { width: 100%; box-sizing: border-box; }
 
-/* desktop: the cover only. mobile: every photo, swiped sideways and snapped, with the counter */
+/* desktop: the cover only. mobile: every photo, swiped sideways and snapped */
 .hm-product-tile[data-device="desktop"] .hm-product-tile__photo + .hm-product-tile__photo,
-.hm-product-tile[data-device="desktop"] .hm-product-tile__counter,
-.hm-product-tile[data-device="responsive"] .hm-product-tile__photo + .hm-product-tile__photo,
-.hm-product-tile[data-device="responsive"] .hm-product-tile__counter { display: none; }
+.hm-product-tile[data-device="responsive"] .hm-product-tile__photo + .hm-product-tile__photo { display: none; }
 /* mobile swipe gallery = the PDP's (decision 0121): it bleeds into the page margins (--hm-gallery-bleed, set by the
    page), each photo is medium-small narrower than the tile so the next one peeks in; a single photo fills the tile */
 .hm-product-tile[data-device="mobile"] .hm-product-tile__gallery {
@@ -1850,7 +1849,6 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-product-tile[data-device="mobile"] .hm-product-tile__photo { scroll-snap-align: start; }
 @media (--mobile) {
   .hm-product-tile[data-device="responsive"] .hm-product-tile__photo + .hm-product-tile__photo { display: block; }
-  .hm-product-tile[data-device="responsive"] .hm-product-tile__counter { display: inline-flex; }
   .hm-product-tile[data-device="responsive"] .hm-product-tile__gallery {
     overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none;
     margin-inline: calc(-1 * var(--hm-gallery-bleed, 0px)); padding-inline: var(--hm-gallery-bleed, 0px); scroll-padding-inline: var(--hm-gallery-bleed, 0px);
@@ -1861,15 +1859,6 @@ button.hm-capture-slot { cursor: pointer; }
   .hm-product-tile[data-device="responsive"] .hm-product-tile__photo { scroll-snap-align: start; }
 }
 
-/* gallery counter: tag anatomy (padding 4/8), body/extra-small text/strong on surface/accent */
-.hm-gallery-counter {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
-  background: var(--surface-accent);
-  color: var(--text-strong);
-  white-space: nowrap;
-}
 
 /* ── FormSectionHead (Figma BACKEND → Create, `form section head`, Gio 2026-11-17) ── */
 .hm-form-section-head { margin: 0; color: var(--text-strong); }
@@ -1988,3 +1977,8 @@ button.hm-capture-slot { cursor: pointer; }
   white-space: nowrap;
 }
 .hm-price[data-outline="false"] { height: auto; padding: 0; border: 0; border-radius: 0; }   /* Figma outline=off */
+
+/* ── Badge (Figma `badge`, decision 0338): tag anatomy (padding 4/8), body/medium (mobile: extra-small) text/strong on
+   surface/accent. On a record photo (Figma `product image` boolean `badge`): top right, inset small. ── */
+.hm-badge { display: inline-flex; align-items: center; padding: 4px 8px; background: var(--surface-accent); color: var(--text-strong); white-space: nowrap; }
+.hm-photo-badge { position: absolute; top: var(--small); right: var(--small); pointer-events: none; }

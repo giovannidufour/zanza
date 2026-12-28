@@ -42,7 +42,6 @@
 
    7b. Home (decision 0120)
       - the view toggle switches the shelves between tiles (grid) and product cards (list), remembered in this browser
-      - the counter of a tile's mobile gallery ("2/3") follows the photo in view
    7c. Newsletter dialog (decision 0121)
       - links and buttons that point to the newsletter open it as a modal (close button, Esc, backdrop close it)
    8. SelectButton focus (decision 0081)
@@ -372,42 +371,11 @@
       btn.setAttribute('aria-expanded', 'false');
       if (document.contains(btn)) btn.focus();
     });
-    // Nested levels (decision 0271): the dialog holds one layer per level, one shows at a time. A row with
-    // [data-menu-open-level] opens that level, the back button returns to the level it came from, focus follows.
-    var layers = menu.querySelectorAll('[data-menu-level]');
-    function show(id, focusOn) {
-      var shown = null;
-      Array.prototype.forEach.call(layers, function (l) {
-        var on = l.getAttribute('data-menu-level') === id;
-        l.hidden = !on;
-        if (on) shown = l;
-      });
-      if (!shown) return;
-      var target = focusOn && shown.querySelector(focusOn);
-      if (!target) { target = shown.querySelector('h2'); if (target) target.setAttribute('tabindex', '-1'); }
-      if (target) target.focus();
-    }
-    menu.addEventListener('close', function () { show('main'); });   // the next time it opens on the first level (focus goes back to the hamburger in the handler above)
     menu.addEventListener('click', function (e) {
       if (!e.target.closest) return;
       if (e.target.closest('[data-menu-close]')) { menu.close(); return; }
-      var open = e.target.closest('[data-menu-open-level]');
-      if (open) { show(open.getAttribute('data-menu-open-level')); return; }
-      var back = e.target.closest('[data-menu-back]');
-      if (back) {
-        var from = back.closest('[data-menu-level]');
-        show(from.getAttribute('data-menu-parent'), '[data-menu-open-level="' + from.getAttribute('data-menu-level') + '"]');
-        return;
-      }
       if (e.target.closest('a[href]') && menu.open) menu.close();
     });
-  }
-
-  // Shelves pages on mobile (TEMPORARY with 0269, decision 0277): the row of tags starts with the open shelf in view
-  function initShelvesRow() {
-    var row = document.querySelector('[data-shelves-row]');
-    var here = row && row.querySelector('[aria-current="page"]');
-    if (here) row.scrollLeft = Math.max(0, here.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft || 0));
   }
 
   /* ---------------------------------------------------------------- 3. soft navigation */
@@ -783,9 +751,11 @@
       var group = function (el) { return el.getAttribute('data-want') === 'other' ? 1 : 0; };
       var sorted = items.slice().sort(function (a, b) {
         if (wantPage && group(a) !== group(b)) return group(a) - group(b);
-        // every sort: for sale first, sold at the end (Gio 2026-11-24, decision 0174)
+        // every sort: for sale first, sold at the end (Gio 2026-11-24, decision 0174). OFF for now (decision 0334):
+        // SOLD_LAST mirrors pages/plp.js
+        var SOLD_LAST = false;
         var sa = soldEl(a), sb = soldEl(b);
-        if (sa !== sb) return sa - sb;
+        if (SOLD_LAST && sa !== sb) return sa - sb;
         var pa = +a.getAttribute('data-price'), pb = +b.getAttribute('data-price');
         var oa = +a.getAttribute('data-order'), ob = +b.getAttribute('data-order');
         if (sort === 'price-asc') return (pa - pb) || (oa - ob);
@@ -908,7 +878,7 @@
       }
       if (hint) hint.hidden = !!query;
       if (results) results.hidden = !query;
-      document.title = (query ? query + ' \u00b7 ' : '') + baseTitle;
+      document.title = (query ? query + ' | ' : '') + baseTitle;
       var plpHeader = document.querySelector('.plp-header'); if (plpHeader) plpHeader.hidden = !query;
     }
     // Button suffix (packages/ui Button `suffix`): created or removed in place
@@ -1874,7 +1844,7 @@
     var o = bagOffers && bagOffers[id];
     var status = statusFor(id);
     if (status === 'sold' || status === 'traded' || status === 'gone' || (o && o.state === 'closed')) return { line: 'sold' };
-    if (o && o.state === 'ready') return { line: 'offer', cents: o.amount_cents, note: 'Your offer \u00b7 held until ' + offerWhen(o.expires_at) };
+    if (o && o.state === 'ready') return { line: 'offer', cents: o.amount_cents, note: 'Your offer, held until ' + offerWhen(o.expires_at) };
     if (o && o.state === 'expired') return { line: 'offer-expired', cents: o.amount_cents, note: 'Your offer expired on ' + offerWhen(o.expires_at) };
     return { line: 'reserved', note: bagOffers === null ? null : 'Your offer: open the link in its email to buy it at your price.' };
   }
@@ -1941,7 +1911,7 @@
     // buyer of the accepted offer while the hold runs (decision 0191), else "Offer" in the ellipse (decision 0230)
     Array.prototype.forEach.call(document.querySelectorAll('[data-offer-price]'), function (s) {
       var id = s.getAttribute('data-offer-price'), o = statusFor(id) === 'reserved' && heldOffer(id);
-      s.textContent = o && o.a ? 'Your offer \u00b7 ' + formatPrice(o.a) : 'Offer';
+      s.textContent = o && o.a ? 'Your offer: ' + formatPrice(o.a) : 'Offer';
       if (o && o.a) s.setAttribute('data-outline', 'false'); else s.removeAttribute('data-outline');   // Price outline=off (0210)
     });
     // the PDP line of a Best offer copy (Figma `offer actions`): for the buyer of the accepted offer, state=accepted (0190)
@@ -2130,6 +2100,9 @@
     }
     function choose(r) {
       hidden.value = String(r.id);
+      // kept for the "You give" recap after sending (0339)
+      hidden.setAttribute('data-title', r.title || '');
+      if (r.thumb) hidden.setAttribute('data-thumb', r.thumb); else hidden.removeAttribute('data-thumb');
       input.value = r.title + (r.meta ? ' (' + r.meta + ')' : '');
       close();
       chosenBox.textContent = '';
@@ -2150,6 +2123,7 @@
       change.setAttribute('aria-label', 'Change record: ' + r.title);
       change.addEventListener('click', function () {
         hidden.value = ''; input.value = '';
+        hidden.removeAttribute('data-title'); hidden.removeAttribute('data-thumb');
         chosenBox.hidden = true; chosenBox.textContent = '';
         inputBox.hidden = false;
         input.focus();
@@ -2279,6 +2253,34 @@
       if (bad) { fail('Fill in the marked fields: each record and its condition, a few words about you, your Discogs, your Instagram or Facebook, and your email.', bad); return; }
       var endpoint = form.getAttribute('data-endpoint');
       if (!endpoint) { fail('Offers aren’t switched on yet. Try again soon.'); return; }
+      // "You give" (decision 0339): after sending, the third column lists the records offered, as Figma `offer target`
+      // without the back link: the Discogs thumbnail when a release was chosen, else the empty media square
+      function showGiven() {
+        var col = document.querySelector('[data-offer-given]');
+        var list = col && col.querySelector('[data-offer-given-list]');
+        if (!list) return;
+        var el = function (tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+        list.textContent = '';
+        records().forEach(function (r, i) {
+          var rel = r.querySelector('[data-release-id]');
+          var name = (rel && rel.value && rel.getAttribute('data-title')) || val(r, 'record');
+          var thumbSrc = rel && rel.value ? rel.getAttribute('data-thumb') : '';
+          var media = val(r, 'media'), sleeve = val(r, 'sleeve');
+          var item = el('div', 'offer-target');
+          if (thumbSrc) { var img = el('img', 'offer-target__image'); img.src = thumbSrc; img.alt = ''; img.width = 80; img.height = 80; item.appendChild(img); }
+          else { var ph = el('span', 'offer-target__image offer-target__image--empty'); ph.setAttribute('aria-hidden', 'true'); item.appendChild(ph); }
+          var text = el('div', 'offer-target__text');
+          text.appendChild(el('p', 'offer-target__label body-small', 'Record ' + (i + 1)));
+          text.appendChild(el('p', 'body-large', name));
+          // one fact per line, never a middle dot (Gio 2026-12-28)
+          var grades = el('p', 'body-small', 'Record: ' + media);
+          if (sleeve) { grades.appendChild(document.createElement('br')); grades.appendChild(document.createTextNode(sleeve === 'none' ? 'No cover' : 'Cover: ' + sleeve)); }
+          text.appendChild(grades);
+          item.appendChild(text);
+          list.appendChild(item);
+        });
+        col.hidden = false;
+      }
       var payload = {
         listing: form.getAttribute('data-listing-slug'),
         records: recs, pitch: val(form, 'pitch'), about: val(form, 'about'),
@@ -2302,6 +2304,7 @@
             var k = b.getAttribute('data-verify');
             b.hidden = k !== 'discogs' && !payload[k];
           });
+          showGiven();
           form.hidden = true;
           if (sent) sent.hidden = false;
           var title = document.querySelector('[data-offer-title]');
@@ -2586,7 +2589,6 @@
       initContact();
       initHome();
       initPlpView();
-      initShelvesRow();
       if (window.HighmuzikAccount) window.HighmuzikAccount.init();   // customer account (scripts/account.js, decision 0101)
       if (player && audio) render();
       // screen readers and keyboard: start from the new page's main heading, like a full load would
@@ -2675,17 +2677,6 @@
     var other = t.parentNode.querySelector('[data-plp-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
     if (other) other.focus();
   });
-  // ProductTile mobile gallery: the counter follows the photo snapped in view ("2/3"). Scroll does not bubble: one
-  // capturing listener on the document serves every tile, also after a soft navigation.
-  document.addEventListener('scroll', function (e) {
-    var g = e.target;
-    if (!g || !g.hasAttribute || !g.hasAttribute('data-tile-gallery')) return;
-    var counter = g.parentNode.querySelector('[data-tile-counter]');
-    if (!counter) return;
-    var total = g.children.length;
-    var i = Math.min(total, Math.max(1, Math.round(g.scrollLeft / Math.max(1, g.clientWidth)) + 1));
-    counter.textContent = i + '/' + total;
-  }, true);
 
   /* ---------------------------------------------------------------- 7c. newsletter dialog (decision 0121) */
 
@@ -2762,7 +2753,6 @@
   initContact();
   initHome();
   initPlpView();
-  initShelvesRow();
   if (window.HighmuzikAccount) window.HighmuzikAccount.init();
   initSelectFocus();
 })();

@@ -20,7 +20,8 @@ One markup for both variants; CSS grid places the blocks ([0016](../../../../des
 | `image` | `ProductCardImage` |  | Figma `product image`: the cover, square. |
 | `href` | `string` |  | Product page URL: the cover becomes a link to it (no visual change; a designed link style is in open.md). |
 | `title` * | `ReactNode` |  | Figma `product name`. Rendered as a heading; it also names the card and its button. |
-| `headingLevel` | `2 \| 3 \| 4` | `2` | Heading level of the title, to fit the page outline. |
+| `badge` | `ReactNode` |  | Figma `product image` boolean `badge` (decision 0338): a word on the photo, top right, e.g. "Sold out". |
+| `headingLevel` | `2 \| 3 \| 4` |  |  |
 | `releaseInfo` | `ReactNode` |  | Figma `release info`, e.g. "Label Format (Country)". |
 | `price` | `ReactNode` |  | Figma `price`, already formatted. |
 | `description` | `ReactNode` |  | Figma `description`. Desktop: purchase column, below the price; mobile: info column, below the title. |

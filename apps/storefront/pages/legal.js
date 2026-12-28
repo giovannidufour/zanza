@@ -21,7 +21,7 @@ const Z = require('../../../packages/ui/components.js');
 const h = React.createElement;
 const { SiteHeader } = require('./shell.js');
 
-const PAGES = ['privacy', 'terms', 'shipping'];   // no Impressum: private seller, contact = /contact/ (decision 0093)
+const PAGES = ['privacy', 'terms', 'shipping', 'grading'];   // grading: decision 0331 (the footer linked a 404)   // no Impressum: private seller, contact = /contact/ (decision 0093)
 const PLACEHOLDERS = {
   'legal.name': '[Your full name]', 'legal.email': '[Contact email]', 'legal.updated': '[Date]'
 };

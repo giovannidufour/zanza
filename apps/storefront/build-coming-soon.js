@@ -39,20 +39,20 @@ const css = {
 };
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Figma `coming soon` → `logo` (the wordmark, 64 tall, decision 0183): the shop Header with only the home link and no
+// Figma `coming soon` → `logo` type=mega-raster (the shop's wordmark, 64 tall, decisions 0183, 0311, 0332): the shop Header with only the home link and no
 // rule under it (coming-soon.css); the store name is its accessible name
 const header = h(Z.Header, {
   className: 'coming-soon__header',
   device: 'desktop',   // no menu button: there is nothing to navigate to
-  logo: h(Z.Logo),
+  logo: h(Z.Logo, { type: 'mega-raster', src: '/assets/logo-lofi.png' }),
   storeName: site.storeName,
   homeHref: '/'
 });
 
-// Figma `coming soon` → bottom: copyright only. Gio 2026-11-15: no Contact / Privacy / Terms links until launch; Privacy
+// Figma `coming soon` → bottom: copyright only, never before 2027 (Gio 2026-12-28: the launch year). Gio 2026-11-15: no Contact / Privacy / Terms links until launch; Privacy
 // stays reachable from the newsletter note, the only place the page collects data (GDPR art. 13)
 const bottom = h('footer', { className: 'coming-soon__bottom body-small' },
-  h('p', { className: 'coming-soon__copyright' }, `© ${new Date().getFullYear()} ${site.storeName}`));
+  h('p', { className: 'coming-soon__copyright' }, `© ${Math.max(new Date().getFullYear(), 2027)} ${site.storeName}`));
 
 function page({ title, body, description }) {
   const links = Object.keys(css).map((n) => `<link rel="stylesheet" href="/css/${n}.css?v=${hashOf(css[n])}">`).join('\n');
@@ -94,14 +94,19 @@ write('_headers', '/*\n  X-Robots-Tag: noindex\n');
 
 // Figma `coming soon`: store name, then intro (page title, divider, text, newsletter), then the bottom row
 const nl = site.newsletter || {};
+// Figma `coming soon` device=desktop → content (decision 0332): the illustration (`zanza logo`, boolean illustration) on
+// the left half, logo + intro on the right; device=mobile: logo, intro, then the illustration (coming-soon.css)
 const home = h('div', { className: 'hm-page coming-soon' },
-  header,
-  h('main', { className: 'coming-soon__intro' },
-    h('h1', { className: 'coming-soon__title body-large' }, cs.title || 'Opening soon'),
-    h(Z.Divider),
-    h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
-    nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
-      note: [`New records in your inbox. You confirm ${nl.endpoint && nl.autoConfirm !== false ? 'with one click in an email' : 'by email'} and can leave anytime. `, h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null),
+  h('div', { className: 'coming-soon__content' },
+    h('img', { className: 'coming-soon__illustration', src: '/assets/home-illustration.png', alt: '', width: 186, height: 180 }),
+    h('div', { className: 'coming-soon__side' },
+      header,
+      h('main', { className: 'coming-soon__intro' },
+        h('h1', { className: 'coming-soon__title body-large' }, cs.title || 'Opening soon'),
+        h(Z.Divider),
+        h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
+        nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
+          note: ['New records as they’re listed. Leave anytime. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null))),
   bottom);
 write('index.html', page({ title: site.storeName, description: cs.text, body: renderToStaticMarkup(home) }));
 
@@ -114,7 +119,7 @@ write('index.html', page({ title: site.storeName, description: cs.text, body: re
       h(Z.Divider),
       h(Newsletter.ConfirmStates, { site, signup: h('a', { key: 's', href: '/' }, 'Sign up again') })),
     bottom);
-  write('newsletter/confirm/index.html', page({ title: `${Newsletter.title} · ${site.storeName}`, body: renderToStaticMarkup(confirm) }));
+  write('newsletter/confirm/index.html', page({ title: `${Newsletter.title} | ${site.storeName}`, body: renderToStaticMarkup(confirm) }));
 }
 
 // Privacy: a short text for this page only (content/legal/privacy-coming-soon.md, Gio 2026-11-15: no personal data on
@@ -122,7 +127,7 @@ write('index.html', page({ title: site.storeName, description: cs.text, body: re
 {
   const { title, body, missing } = Legal.legalPage('privacy-coming-soon', { site, url, shipping: null, countries: [], header });
   const withBottom = h('div', { className: 'hm-page coming-soon' }, ...React.Children.toArray(body.props.children), bottom);
-  write('privacy/index.html', page({ title: `${title} · ${site.storeName}`, body: renderToStaticMarkup(withBottom) }));
+  write('privacy/index.html', page({ title: `${title} | ${site.storeName}`, body: renderToStaticMarkup(withBottom) }));
   if (missing.length) console.log(`    to fill: ${missing.join(' · ')}`);
 }
 console.log('done: dist-coming-soon/');
