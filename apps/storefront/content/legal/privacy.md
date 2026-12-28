@@ -2,7 +2,7 @@
 
 ## Who
 
-{{storeName}}, run by a private person: {{legal.email}} or the [contact form](/contact/).
+{{storeName}}. Write to {{legal.email}} or use the [contact form](/contact/).
 
 ## What I process
 

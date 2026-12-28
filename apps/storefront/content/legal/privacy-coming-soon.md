@@ -2,7 +2,7 @@
 
 ## Who
 
-{{storeName}}, run by a private person: {{legal.email}}.
+{{storeName}}. Write to {{legal.email}}.
 
 ## What I process
 
