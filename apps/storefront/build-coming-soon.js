@@ -54,7 +54,18 @@ const header = h(Z.Header, {
 const bottom = h('footer', { className: 'coming-soon__bottom body-small' },
   h('p', { className: 'coming-soon__copyright' }, `© ${Math.max(new Date().getFullYear(), 2027)} ${site.storeName}`));
 
-function page({ title, body, description }) {
+// analytics (decision 0348, same setup as the shop's 0131): PostHog EU, cookieless, the same project; every event carries
+// site = coming_soon so this page's traffic stays apart from the shop on staging. Only when site.json → analytics.key is set.
+const analytics = site.analytics && site.analytics.key ? site.analytics : null;
+const posthogJs = analytics ? fs.readFileSync(require.resolve('posthog-js/dist/array.js')) : null;
+const analyticsJs = analytics ? fs.readFileSync(path.join(APP, 'scripts/analytics.js')) : null;
+const analyticsTags = analytics ? [
+  `<script>window.HighmuzikAnalyticsConfig=${JSON.stringify({ key: analytics.key, host: analytics.host, site: 'coming_soon' })}</script>`,
+  `<script src="/js/posthog.js?v=${hashOf(posthogJs)}" defer></script>`,
+  `<script src="/js/analytics.js?v=${hashOf(analyticsJs)}" defer></script>`
+].join('\n') + '\n' : '';
+
+function page({ title, body, description, template }) {
   const links = Object.keys(css).map((n) => `<link rel="stylesheet" href="/css/${n}.css?v=${hashOf(css[n])}">`).join('\n');
   return `<!doctype html>
 <html lang="${site.lang}">
@@ -68,9 +79,9 @@ function page({ title, body, description }) {
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon-live.png">
 ${description ? `<meta name="description" content="${escape(description)}">\n` : ''}<meta name="robots" content="noindex">
 ${links}
-<script src="/js/newsletter.js?v=${hashOf(newsletterJs)}" defer></script>
+${analyticsTags}<script src="/js/newsletter.js?v=${hashOf(newsletterJs)}" defer></script>
 </head>
-<body>
+<body data-template="${template}">
 ${body}
 </body>
 </html>
@@ -86,6 +97,7 @@ function write(rel, content) {
 fs.rmSync(DIST, { recursive: true, force: true });
 for (const [n, c] of Object.entries(css)) write(`css/${n}.css`, c);
 write('js/newsletter.js', newsletterJs);   // signup in place + the confirm page (decision 0103)
+if (analytics) { write('js/posthog.js', posthogJs); write('js/analytics.js', analyticsJs); }
 for (const f of fs.readdirSync(path.join(APP, 'public'))) {
   if (/\.(woff2|png|svg|txt)$/.test(f)) write('assets/' + f, fs.readFileSync(path.join(APP, 'public', f)));
 }
@@ -108,7 +120,7 @@ const home = h('div', { className: 'hm-page coming-soon' },
         nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
           note: ['New records as they’re listed. Leave anytime. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null))),
   bottom);
-write('index.html', page({ title: site.storeName, description: cs.text, body: renderToStaticMarkup(home) }));
+write('index.html', page({ title: site.storeName, description: cs.text, body: renderToStaticMarkup(home), template: 'coming_soon' }));
 
 // the link in the newsletter confirmation email lands here (decision 0103): the page's own layout, title + divider + states
 {
@@ -119,7 +131,7 @@ write('index.html', page({ title: site.storeName, description: cs.text, body: re
       h(Z.Divider),
       h(Newsletter.ConfirmStates, { site, signup: h('a', { key: 's', href: '/' }, 'Sign up again') })),
     bottom);
-  write('newsletter/confirm/index.html', page({ title: `${Newsletter.title} | ${site.storeName}`, body: renderToStaticMarkup(confirm) }));
+  write('newsletter/confirm/index.html', page({ title: `${Newsletter.title} | ${site.storeName}`, body: renderToStaticMarkup(confirm), template: 'newsletter_confirm' }));
 }
 
 // Privacy: a short text for this page only (content/legal/privacy-coming-soon.md, Gio 2026-11-15: no personal data on
@@ -127,7 +139,7 @@ write('index.html', page({ title: site.storeName, description: cs.text, body: re
 {
   const { title, body, missing } = Legal.legalPage('privacy-coming-soon', { site, url, shipping: null, countries: [], header });
   const withBottom = h('div', { className: 'hm-page coming-soon' }, ...React.Children.toArray(body.props.children), bottom);
-  write('privacy/index.html', page({ title: `${title} | ${site.storeName}`, body: renderToStaticMarkup(withBottom) }));
+  write('privacy/index.html', page({ title: `${title} | ${site.storeName}`, body: renderToStaticMarkup(withBottom), template: 'legal' }));
   if (missing.length) console.log(`    to fill: ${missing.join(' · ')}`);
 }
 console.log('done: dist-coming-soon/');
