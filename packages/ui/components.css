@@ -1709,7 +1709,7 @@ button.hm-capture-slot { cursor: pointer; }
 
 /* ═══════════════════════════════════════════════════════════════════════
    Home (Figma page `Home`, Home v2 2026-11-18, decision 0120): section head, genre links, home intro, home newsletter,
-   product tile, gallery counter, view toggle
+   product tile, view toggle
    ═══════════════════════════════════════════════════════════════════════ */
 .hm-section-head { display: flex; flex-direction: column; gap: var(--small); }
 .hm-section-head__row { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--small); }
@@ -1825,7 +1825,6 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-product-tile__gallery { display: flex; gap: 1px; color: inherit; }   /* Figma: gallery itemSpacing 1 */
 .hm-product-tile__photo { flex: 0 0 100%; aspect-ratio: 1; overflow: hidden; background: var(--surface-media); }
 .hm-product-tile__photo > img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hm-product-tile__counter { position: absolute; left: var(--small); bottom: var(--small); }
 .hm-product-tile__title-block { display: flex; flex-direction: column; }
 /* price row + button sit at the bottom of the tile: in a grid row every tile is as tall as the tallest one (grid
    stretch), so the buttons of a row line up whatever the title length (Gio 2026-11-18, decision 0120) */
@@ -1835,11 +1834,9 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-product-tile__samples { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--small); }
 .hm-product-tile__action > .hm-button { width: 100%; box-sizing: border-box; }
 
-/* desktop: the cover only. mobile: every photo, swiped sideways and snapped, with the counter */
+/* desktop: the cover only. mobile: every photo, swiped sideways and snapped */
 .hm-product-tile[data-device="desktop"] .hm-product-tile__photo + .hm-product-tile__photo,
-.hm-product-tile[data-device="desktop"] .hm-product-tile__counter,
-.hm-product-tile[data-device="responsive"] .hm-product-tile__photo + .hm-product-tile__photo,
-.hm-product-tile[data-device="responsive"] .hm-product-tile__counter { display: none; }
+.hm-product-tile[data-device="responsive"] .hm-product-tile__photo + .hm-product-tile__photo { display: none; }
 /* mobile swipe gallery = the PDP's (decision 0121): it bleeds into the page margins (--hm-gallery-bleed, set by the
    page), each photo is medium-small narrower than the tile so the next one peeks in; a single photo fills the tile */
 .hm-product-tile[data-device="mobile"] .hm-product-tile__gallery {
@@ -1852,7 +1849,6 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-product-tile[data-device="mobile"] .hm-product-tile__photo { scroll-snap-align: start; }
 @media (--mobile) {
   .hm-product-tile[data-device="responsive"] .hm-product-tile__photo + .hm-product-tile__photo { display: block; }
-  .hm-product-tile[data-device="responsive"] .hm-product-tile__counter { display: inline-flex; }
   .hm-product-tile[data-device="responsive"] .hm-product-tile__gallery {
     overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none;
     margin-inline: calc(-1 * var(--hm-gallery-bleed, 0px)); padding-inline: var(--hm-gallery-bleed, 0px); scroll-padding-inline: var(--hm-gallery-bleed, 0px);
@@ -1863,15 +1859,6 @@ button.hm-capture-slot { cursor: pointer; }
   .hm-product-tile[data-device="responsive"] .hm-product-tile__photo { scroll-snap-align: start; }
 }
 
-/* gallery counter: tag anatomy (padding 4/8), body/extra-small text/strong on surface/accent */
-.hm-gallery-counter {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
-  background: var(--surface-accent);
-  color: var(--text-strong);
-  white-space: nowrap;
-}
 
 /* ── FormSectionHead (Figma BACKEND → Create, `form section head`, Gio 2026-11-17) ── */
 .hm-form-section-head { margin: 0; color: var(--text-strong); }

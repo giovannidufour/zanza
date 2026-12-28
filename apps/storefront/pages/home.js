@@ -59,7 +59,6 @@ function TileFor({ product, url }) {
       key: s.track_position,
       'aria-label': `${productName(release)}, sample ${i + 1}: ${s.title}`
     }, sampleAttrs(product, s, url)), String(i + 1))) : null,
-    counter: false,   // Gio 2026-11-18 (0121): the next photo peeks in, no "1/3" needed
     // best offer (decision 0158): a link to the offer page instead of Add to bag; reserved, a button like any copy's that
     // site.js makes "(Reserved) Notify me" (0189)
     action: isOffers(listing)

@@ -42,7 +42,6 @@
 
    7b. Home (decision 0120)
       - the view toggle switches the shelves between tiles (grid) and product cards (list), remembered in this browser
-      - the counter of a tile's mobile gallery ("2/3") follows the photo in view
    7c. Newsletter dialog (decision 0121)
       - links and buttons that point to the newsletter open it as a modal (close button, Esc, backdrop close it)
    8. SelectButton focus (decision 0081)
@@ -2677,17 +2676,6 @@
     var other = t.parentNode.querySelector('[data-plp-toggle="' + (view === 'grid' ? 'list' : 'grid') + '"]');
     if (other) other.focus();
   });
-  // ProductTile mobile gallery: the counter follows the photo snapped in view ("2/3"). Scroll does not bubble: one
-  // capturing listener on the document serves every tile, also after a soft navigation.
-  document.addEventListener('scroll', function (e) {
-    var g = e.target;
-    if (!g || !g.hasAttribute || !g.hasAttribute('data-tile-gallery')) return;
-    var counter = g.parentNode.querySelector('[data-tile-counter]');
-    if (!counter) return;
-    var total = g.children.length;
-    var i = Math.min(total, Math.max(1, Math.round(g.scrollLeft / Math.max(1, g.clientWidth)) + 1));
-    counter.textContent = i + '/' + total;
-  }, true);
 
   /* ---------------------------------------------------------------- 7c. newsletter dialog (decision 0121) */
 

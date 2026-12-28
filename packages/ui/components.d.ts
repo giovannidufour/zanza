@@ -1654,7 +1654,7 @@ export declare function HomeNewsletter(props: HomeNewsletterProps): JSX.Element;
 
 /** Figma `product tile` (page `product card`, device desktop | mobile × state default | hover): a record in a home shelf (grid view). An <article>. */
 export interface ProductTileProps extends HTMLAttributes<HTMLElement> {
-  /** desktop = the cover; mobile = every photo in a horizontal swipe gallery + counter; responsive = by breakpoint. @default "responsive" */
+  /** desktop = the cover; mobile = every photo in a horizontal swipe gallery; responsive = by breakpoint. @default "responsive" */
   device?: 'desktop' | 'mobile' | 'responsive';
   /** Doc-only pin of the interaction state (hover comes from :hover on pointer devices). */
   state?: 'default' | 'hover';
@@ -1672,8 +1672,6 @@ export interface ProductTileProps extends HTMLAttributes<HTMLElement> {
   samples?: ReactNode;
   /** Figma `button` (fill): e.g. a secondary Button "Add to bag". */
   action?: ReactNode;
-  /** Figma boolean `counter`: the gallery counter on mobile, shown only with more than one photo. @default true */
-  counter?: boolean;
   /** @default 3 */
   headingLevel?: 2 | 3 | 4;
 }
@@ -1688,12 +1686,6 @@ export interface PriceProps extends HTMLAttributes<HTMLSpanElement> {
 }
 export declare function Price(props: PriceProps): JSX.Element;
 
-/** Figma `gallery counter`: "1/3" on a photo, body/extra-small text/strong on surface/accent. */
-export interface GalleryCounterProps extends HTMLAttributes<HTMLSpanElement> {
-  /** Figma `count`, e.g. "1/3". */
-  children?: ReactNode;
-}
-export declare function GalleryCounter(props: GalleryCounterProps): JSX.Element;
 
 /** Figma `view toggle` (page Home, view grid | list): a secondary Button that switches a list between tiles and cards. Its label names the other view. */
 export interface ViewToggleProps extends ButtonHTMLAttributes<HTMLButtonElement> {
