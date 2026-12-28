@@ -9,7 +9,7 @@ const { productName, labelRef, artistRefs, formatPrice, isOffers, isUnpriced, gr
 
 // pages that never belong in a search result: personal, transactional, duplicate or temporary (by analytics template)
 const NOINDEX_TEMPLATES = new Set(['search', 'bag', 'checkout_thanks', 'account', 'trade_offer', 'price_offer',
-  'offer_confirm', 'offer_pay', 'newsletter_confirm', 'wantlist', 'shelves_preview', 'not_found']);
+  'offer_confirm', 'offer_pay', 'newsletter_confirm', 'wantlist', 'not_found']);
 // an artist, label or genre page is indexable from this many records, sold ones included (decision 0331). Below it the
 // page exists (the links on the PDP work) but is noindex,follow and out of the sitemap: with one copy per record, a
 // one-record page would almost duplicate the product page. It turns indexable by itself when a second record arrives.

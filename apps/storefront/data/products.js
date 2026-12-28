@@ -100,7 +100,7 @@ function toProduct(row, mediaUrl, artists = [], families = {}, genreRows = [], h
       bargain: !!row.bargain   // Bargain crate (migration 0046, decision 0201): /bargain-crate/, hidden elsewhere until ticked
     },
     release: {
-      id: r.id,   // the release itself: what admin → Play places on a shelf (pages/shelves.js)
+      id: r.id,   // the release itself
       discogs_release_id: r.discogs_release_id,
       discogs_master_id: r.discogs_master_id,
       name: nameOf(lines, row.custom_title),
@@ -355,23 +355,6 @@ async function loadTexts({ source } = {}) {
   return source === 'supabase' ? textsFromSupabase(readEnv()) : [];
 }
 
-// the genres and tags hidden in the shop (decision 0297), for what is not a product: { ids, names: { genre, tag } }
-// (names lower case). The local JSON build has none.
-async function loadHidden({ source } = {}, fetchImpl = fetch) {
-  const out = { ids: new Set(), names: { genre: new Set(), tag: new Set() } };
-  if (source !== 'supabase') return out;
-  const env = readEnv();
-  for (const [table, kind] of [['genres', 'genre'], ['tags', 'tag']]) {
-    const res = await fetchImpl(`${env.SUPABASE_URL.replace(/\/$/, '')}/rest/v1/${table}?select=id,name&hidden=is.true`, {
-      headers: { apikey: env.SUPABASE_PUBLISHABLE_KEY, Accept: 'application/json' }
-    });
-    if (res.status === 400) continue;   // before migration 0062
-    if (!res.ok) throw new Error(`Supabase ${table}: ${res.status} ${await res.text()}`);
-    (await res.json()).forEach((x) => { out.ids.add(x.id); out.names[kind].add(x.name.toLowerCase()); });
-  }
-  return out;
-}
-
 // admin → Settings → Test records (decision 0326): the site_texts row `test.records` = { hidden: true } leaves every
 // Test import record out of the build. No row = shown, as before.
 const TEST_RECORDS_KEY = 'test.records';
@@ -418,4 +401,4 @@ async function loadProducts(site, { source } = {}) {
   return { products, source: useDb ? 'supabase' : 'json' };
 }
 
-module.exports = { TEST_RECORDS_KEY, testRecordsHidden, loadProducts, loadCollections, loadHomeLinks, loadHidden, homeLinksFromSupabase, HOME_LINKS_KEY, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };
+module.exports = { TEST_RECORDS_KEY, testRecordsHidden, loadProducts, loadCollections, loadHomeLinks, homeLinksFromSupabase, HOME_LINKS_KEY, collectionsFromSupabase, markSized, loadSettings, loadTexts, settingsFromSupabase, textsFromSupabase, readEnv, effectiveStatus, toProduct, nameOf, byListingOrder, mediaUrlFor, fromSupabase, familiesOf };

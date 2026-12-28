@@ -371,42 +371,11 @@
       btn.setAttribute('aria-expanded', 'false');
       if (document.contains(btn)) btn.focus();
     });
-    // Nested levels (decision 0271): the dialog holds one layer per level, one shows at a time. A row with
-    // [data-menu-open-level] opens that level, the back button returns to the level it came from, focus follows.
-    var layers = menu.querySelectorAll('[data-menu-level]');
-    function show(id, focusOn) {
-      var shown = null;
-      Array.prototype.forEach.call(layers, function (l) {
-        var on = l.getAttribute('data-menu-level') === id;
-        l.hidden = !on;
-        if (on) shown = l;
-      });
-      if (!shown) return;
-      var target = focusOn && shown.querySelector(focusOn);
-      if (!target) { target = shown.querySelector('h2'); if (target) target.setAttribute('tabindex', '-1'); }
-      if (target) target.focus();
-    }
-    menu.addEventListener('close', function () { show('main'); });   // the next time it opens on the first level (focus goes back to the hamburger in the handler above)
     menu.addEventListener('click', function (e) {
       if (!e.target.closest) return;
       if (e.target.closest('[data-menu-close]')) { menu.close(); return; }
-      var open = e.target.closest('[data-menu-open-level]');
-      if (open) { show(open.getAttribute('data-menu-open-level')); return; }
-      var back = e.target.closest('[data-menu-back]');
-      if (back) {
-        var from = back.closest('[data-menu-level]');
-        show(from.getAttribute('data-menu-parent'), '[data-menu-open-level="' + from.getAttribute('data-menu-level') + '"]');
-        return;
-      }
       if (e.target.closest('a[href]') && menu.open) menu.close();
     });
-  }
-
-  // Shelves pages on mobile (TEMPORARY with 0269, decision 0277): the row of tags starts with the open shelf in view
-  function initShelvesRow() {
-    var row = document.querySelector('[data-shelves-row]');
-    var here = row && row.querySelector('[aria-current="page"]');
-    if (here) row.scrollLeft = Math.max(0, here.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft || 0));
   }
 
   /* ---------------------------------------------------------------- 3. soft navigation */
@@ -2587,7 +2556,6 @@
       initContact();
       initHome();
       initPlpView();
-      initShelvesRow();
       if (window.HighmuzikAccount) window.HighmuzikAccount.init();   // customer account (scripts/account.js, decision 0101)
       if (player && audio) render();
       // screen readers and keyboard: start from the new page's main heading, like a full load would
@@ -2752,7 +2720,6 @@
   initContact();
   initHome();
   initPlpView();
-  initShelvesRow();
   if (window.HighmuzikAccount) window.HighmuzikAccount.init();
   initSelectFocus();
 })();

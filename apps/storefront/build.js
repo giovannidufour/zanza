@@ -87,7 +87,6 @@ const Legal = require('./pages/legal.js');
 const ContactPage = require('./pages/contact.js');
 const Newsletter = require('./pages/newsletter.js');
 const Home = require('./pages/home.js');
-const Shelves = require('./pages/shelves.js');   // TEMPORARY (decision 0269)
 const Account = require('./pages/account.js');
 const NotFound = require('./pages/not-found.js');
 const Z = require(path.join(UI, 'components.js'));
@@ -209,7 +208,7 @@ function write(rel, content) {
 }
 
 // products, in listing order
-const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, loadHidden, readEnv, testRecordsHidden } = require('./data/products.js');
+const { loadProducts, loadSettings, loadTexts, loadCollections, loadHomeLinks, readEnv, testRecordsHidden } = require('./data/products.js');
 const CollectionRules = require('../../packages/collections/collections.js');
 const shippingData = require('./data/shipping.js');
 const sourceArg = (process.argv.find(a => a.startsWith('--source=')) || '').split('=')[1];
@@ -264,14 +263,6 @@ const collections = await loadCollections({ source });
 console.log(`collections: ${collections.length} (${collections.filter(c => c.on_home).length} on the home)`);
 // the home's side column (admin → Collections → Genres and tags on the home, decision 0266): [] = automatic
 const homeLinks = await loadHomeLinks({ source, texts: textRows });
-// TEMPORARY (decision 0269): the Which shelf view sent to the shop. Read here because the header of every page links
-// to /shelves/ while there is one (site.shelvesPreview).
-// The local JSON build reads the example in content/shelves-preview.json, where a record is named by its listing slug.
-const shelfRow = source === 'supabase' ? textRows.find(r => r.key === Shelves.KEY)
-  : { value: JSON.parse(fs.readFileSync(path.join(APP, 'content/shelves-preview.json'), 'utf8')) };
-const shelfView = Shelves.read(shelfRow && shelfRow.value, await loadHidden({ source }));   // hidden genres / tags hide their shelves (decision 0299)
-site.shelvesPreview = !!shelfView;
-site.shelvesMenu = shelfView ? Shelves.menuTree(shelfView, products.filter(p => !p.listing.bargain)) : null;   // the mobile menu's nested levels (decision 0271)
 console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'automatic'}`);
 // decision 0324: after how many records the mobile home shows the newsletter box (admin → Settings → Newsletter on the
 // home), site_texts row `home.newsletter` = { after: n }; no row = after the New in shelf (Home.SHELF_COUNT)
@@ -455,16 +446,6 @@ for (const [kind, facet] of [['artist', Plp.HIDDEN_FACETS[0]], ['label', Plp.HID
 }
 console.log(`entity pages: ${entityCounts.artist} artists, ${entityCounts.label} labels, ${entityCounts.genre} genres (${entityCounts.indexed} indexable from ${ENTITY_MIN_RECORDS} records)`);
 const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.name, href: url(`/collections/${c.slug}/`) }));
-
-// TEMPORARY (decision 0269): /shelves/ and a page per shelf, from the view Gio sent from admin → Play → Which shelf
-// (site_texts `preview.shelves`). Nothing sent: no page. Every public record, sold last.
-if (shelfView) {
-  const shown = Plp.soldLast(products.filter(p => !p.listing.bargain));
-  const shelfPage = (id) => page({ template: 'shelves_preview', title: Shelves.title(shelfView, id), body: renderToStaticMarkup(React.createElement(Shelves.Shelves, { view: shelfView, products: shown, site, url, current: id, collections: homeCollections })) });
-  write('shelves/index.html', shelfPage(null));
-  shelfView.store.list.forEach(s => write(`shelves/${s.id}/index.html`, shelfPage(s.id)));
-  console.log(`shelves preview: "${shelfView.name}", ${shelfView.store.list.length} shelves`);
-}
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
