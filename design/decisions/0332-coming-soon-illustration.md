@@ -7,3 +7,4 @@
 **Rule.** The illustration is never smoothed or rounded (Gio): in code the black-on-transparent PNG (`public/home-illustration.png`) with `image-rendering: pixelated`, in Figma multiply over the page.
 **Where.** `apps/storefront/build-coming-soon.js`, `coming-soon.css`, `site.json` → comingSoon.text.
 Gio 2026-12-28, second draft: desktop = illustration on the left half, logo + intro on the right (`side`); mobile stays as before (logo, intro, illustration under it): `coming soon` is now a set device=desktop | mobile. Copyright never before 2027 (the launch year).
+Gio 2026-12-28, later: `image-rendering: pixelated` removed from the coming soon illustration (the browser's own scaling); this replaces the code half of the Rule above.
