@@ -1,4 +1,4 @@
-# 0346 — Trade says "Propose a trade"
+# 0347 — Trade says "Propose a trade"
 
 `2026-12-28` · accepted (Gio: "sia i dischi trade che i dischi in cui c'è un'offerta economica da fare sono entrambi make an offer… Non è forse un po' confuso?", then "e propose a trade?", "vai, poi merge")
 
