@@ -1,6 +1,6 @@
 # 0156 — Create / Edit listing: Discogs match searches while typing
 
-`2026-11-23` · accepted · Figma: Create → "Discogs match · search while typing (0156)" (2487:32671): `input` search · filled + Trade → `release list` (results) under it
+`2026-11-23` · accepted · Figma: Create → "Discogs match, search while typing (0156)" (2487:32671): `input` search · filled + Trade → `release list` (results) under it
 
 **Context.** Gio: in Create listing, typing in Discogs match should search Discogs and offer results, as Memo's Record field does. Until now the field took only a release link or number, then Fetch Discogs.
 **Decision.**

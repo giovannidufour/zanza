@@ -1,6 +1,6 @@
 # 0262 — Play: sub-shelves at any depth
 
-**Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("vorrei che shelf e sottoshelf siano nestabili all'infinito, potenzialmente, quindi una pagina di dettaglio anche per i sottoshelf") · Figma: page `Play`, `open` on for every `shelf` on "Play - desktop · a shelf"; `note: play`. Replaces "one level only" of [0258](0258-play-sub-shelves.md) and "its own sub-shelves are merged into it" of [0259](0259-play-move-a-whole-shelf.md). Extends [0261](0261-play-shelves-tree.md).
+**Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("vorrei che shelf e sottoshelf siano nestabili all'infinito, potenzialmente, quindi una pagina di dettaglio anche per i sottoshelf") · Figma: page `Play`, `open` on for every `shelf` on "Play - desktop, a shelf"; `note: play`. Replaces "one level only" of [0258](0258-play-sub-shelves.md) and "its own sub-shelves are merged into it" of [0259](0259-play-move-a-whole-shelf.md). Extends [0261](0261-play-shelves-tree.md).
 
 **Context.** One level of sub-shelves was Claude's limit, not Gio's. He sorts by splitting again what he has just split.
 

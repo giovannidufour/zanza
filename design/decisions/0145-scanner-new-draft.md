@@ -1,6 +1,6 @@
 # 0145 — Scanner: New draft from a Discogs release (no form, no photo)
 
-`2026-11-23` · proposed · Figma: BACKEND → `Scanner`: `draft picker` (title row, boolean `new draft`, default ON), section `new draft · components` → `new draft panel` (state results | duplicate | creating | no results), screen "Scanner v3 - new draft from Discogs"
+`2026-11-23` · proposed · Figma: BACKEND → `Scanner`: `draft picker` (title row, boolean `new draft`, default ON), section `new draft components` → `new draft panel` (state results | duplicate | creating | no results), screen "Scanner v3 - new draft from Discogs"
 
 **Context.** Gio (2026-11-23): create a draft straight from the macOS Scanner "with the ease of the Memo": no fields to fill, only pick the Discogs release. Unlike the Memo, no photo of the label (he is always at the laptop): a typed search only.
 **Decision.**

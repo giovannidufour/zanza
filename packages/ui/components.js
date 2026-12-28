@@ -1954,7 +1954,7 @@
   /* ── EntityField + EntityChip ──────────────────────────────────────────
      Figma (Gio approved 2026-11-10, decision 0020): the `input` with `chips` on (field padding 6), `entity chip`
      (page tags; state default | hover | focus) and `entity option` (page input › building blocks; kind entity | alias |
-     create × state default | active). Examples: BACKEND → Create, "Entity field (chips) · examples" (2106:676).
+     create × state default | active). Examples: BACKEND → Create, "Entity field (chips), examples" (2106:676).
      A field whose value is a list of entities (artists, labels, tags): each chosen entity is a chip, text that is not
      a chip is not a value. Suggestions in a menu below the field (WAI-ARIA combobox + listbox, keyboard: arrows,
      Enter, Escape, Backspace on the empty field removes the last chip). `multiple={false}`: one chip, and the text

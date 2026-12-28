@@ -1,6 +1,6 @@
 # 0188 — An accepted offer goes in the Bag from its email link, without signing in
 
-`2026-11-25` · accepted (Gio, after testing 0186 on staging: "è molto macchinoso … anche questa cosa di inviare il code" → proposal "niente login per l'offerta" → "va bene") · replaces the sign-in of 0186 · Figma: FRONTEND → `Offers` (`offer pay` state = ready | expired | paid; `sign in`, `code`, `other account` removed; screen `Offer pay - desktop · ready`; notes "best offer behaviour" and "offer emails"), `Bag` (note "bag behaviour")
+`2026-11-25` · accepted (Gio, after testing 0186 on staging: "è molto macchinoso … anche questa cosa di inviare il code" → proposal "niente login per l'offerta" → "va bene") · replaces the sign-in of 0186 · Figma: FRONTEND → `Offers` (`offer pay` state = ready | expired | paid; `sign in`, `code`, `other account` removed; screen `Offer pay - desktop, ready`; notes "best offer behaviour" and "offer emails"), `Bag` (note "bag behaviour")
 
 **Context.** 0186 asked the buyer to sign in with the offer's email (6-digit code) so the link could not be shared. In practice it was too many steps for one record: open the email, open the link, ask a code, open another email, type it. A password account was considered and dropped: more screens (sign up, sign in, reset), the email still has to be confirmed, "lost password" support and credential risks, for no less friction.
 **Decision.**

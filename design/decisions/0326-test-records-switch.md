@@ -8,6 +8,6 @@
 
 **Where.** `apps/admin/admin.js` (`TestRecordsInShop`), `apps/storefront/data/products.js` (`listing.test`, `testRecordsHidden`), `apps/storefront/build.js`.
 
-**Figma.** BACKEND → Settings → "Settings - desktop · records per page" (2536:4664): instance `test records setting` (2851:395) of `setting` with its switch swapped to `toggle` state=on, after Records per page.
+**Figma.** BACKEND → Settings → "Settings - desktop, records per page" (2536:4664): instance `test records setting` (2851:395) of `setting` with its switch swapped to `toggle` state=on, after Records per page.
 
 **Addendum (2026-12-27, Gio: "dovrebbero essere nascosti anche dalla sezione listings in admin").** Off also leaves the Test import records out of admin → Listings (every tab, search, bulk actions). They stay in Play and in the database; switch on again and they are back in both.

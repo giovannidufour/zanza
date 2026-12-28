@@ -1,6 +1,6 @@
 # 0260 — Play: several views of the shelves
 
-**Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("vorrei che mi permettessi di creare più viste shelves… io ho un'organizzazione 1 e poi posso testare un'organizzazione 2, con la possibilità di duplicare le viste shelf") · Figma: page `Play`, row `views` on "Play - desktop · shelves"; the Drawer is described in `note: play`. Extends [0256](0256-play-which-shelf-board.md), [0258](0258-play-sub-shelves.md).
+**Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("vorrei che mi permettessi di creare più viste shelves… io ho un'organizzazione 1 e poi posso testare un'organizzazione 2, con la possibilità di duplicare le viste shelf") · Figma: page `Play`, row `views` on "Play - desktop, shelves"; the Drawer is described in `note: play`. Extends [0256](0256-play-which-shelf-board.md), [0258](0258-play-sub-shelves.md).
 
 **Context.** The shelves are how Gio looks for the final Genre labels. He wants to try a second way of arranging the same records without losing the first.
 

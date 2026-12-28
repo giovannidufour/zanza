@@ -3,8 +3,8 @@
    Pure functions: data in, React tree out. scripts/site.js runs the forms (initPriceOffer, initOfferConfirm, initOfferPay)
    against the Supabase function `offer` (site.json → offers.endpoint).
    - OfferActions: the PDP actions of a best-offer copy (Figma `offer actions`, state open | reserved | sold)
-   - PriceOffer: /products/<slug>/offer/ — Figma `price offer` + `offer sent · price` (check email), hidden until sent
-   - OfferConfirm: /offer/confirm/?t=… — the email link: confirms the offer (Figma `offer sent · price` confirmed | link expired)
+   - PriceOffer: /products/<slug>/offer/ — Figma `price offer` + `offer sent, price` (check email), hidden until sent
+   - OfferConfirm: /offer/confirm/?t=… — the email link: confirms the offer (Figma `offer sent, price` confirmed | link expired)
    - OfferPay: /offer/pay/?t=… — the link of an accepted offer: the record goes in the Bag, no sign-in
      (decisions 0186, 0188; Figma `offer pay` ready | expired | paid) */
 'use strict';
@@ -79,7 +79,7 @@ function PriceOffer({ product, site, url, countries }) {
           h('a', { className: 'trade-link', href: url('/privacy/') }, 'Privacy')),
         h('p', { className: 'trade-form__error body-small', role: 'alert', hidden: true, 'data-offer-error': '' }),
         h(Z.Button, { type: 'submit', hierarchy: 'primary', className: 'trade-form__send', 'data-offer-send': '' }, 'Send offer')),
-      // Figma `offer sent · price` state=check email: site.js fills the email and the amount
+      // Figma `offer sent, price` state=check email: site.js fills the email and the amount
       h(SentBlock, { site, title: 'Check your email', props: { hidden: true, 'data-price-offer-sent': '' },
         button: h(Z.Button, { hierarchy: 'secondary', href: url('/sale/') }, 'More records for sale') },
         'I sent a link to ', h('span', { 'data-offer-sent-email': '' }), '. Open it to confirm your offer of ', h('span', { 'data-offer-sent-amount': '' }),
@@ -117,7 +117,7 @@ function OfferConfirm({ site, url }) {
 }
 
 // /offer/pay/?t=… — the link of the acceptance email (decision 0188, replaces the sign-in of 0186 and the pay page of
-// 0158). Figma `Offer pay - desktop · ready`, `offer pay` state = ready | expired | paid. site.js reads the offer
+// 0158). Figma `Offer pay - desktop, ready`, `offer pay` state = ready | expired | paid. site.js reads the offer
 // (function `offer`, pay-info): ready → the copy goes in the Bag with the link's token and the Bag opens (the ready block
 // shows only if that fails, e.g. no storage). Expired / paid / closed / invalid as before.
 function OfferPay({ site, url }) {

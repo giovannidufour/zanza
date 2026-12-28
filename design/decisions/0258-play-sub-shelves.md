@@ -1,6 +1,6 @@
 # 0258 — Play: a shelf opens, and holds sub-shelves
 
-**Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("vorrei che per ogni shelf ci fosse l'opzione di entrarci dentro come se fosse un dettaglio dello shelf e creare dei sottoshelf che funzionino alla stessa maniera, in cui posso organizzare i dischi di quello shelf in sottogruppetti") · Figma: page `Play`, set `shelf` (boolean `open`), screen "Play - desktop · a shelf". Extends [0256](0256-play-which-shelf-board.md).
+**Date.** 2026-12-25 · **Status.** accepted · **Asked by.** Gio ("vorrei che per ogni shelf ci fosse l'opzione di entrarci dentro come se fosse un dettaglio dello shelf e creare dei sottoshelf che funzionino alla stessa maniera, in cui posso organizzare i dischi di quello shelf in sottogruppetti") · Figma: page `Play`, set `shelf` (boolean `open`), screen "Play - desktop, a shelf". Extends [0256](0256-play-which-shelf-board.md).
 
 **Context.** With every record on a shelf, some shelves are big and mixed (Digi Beat 19, 70s 18, Modern dancehall 17). Gio wants to sort a shelf further without leaving the way he works on the board.
 

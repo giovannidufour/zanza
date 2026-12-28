@@ -1,6 +1,6 @@
 # 0102 — Trade switch: off means no trace of trade anywhere
 
-`2026-11-15` · accepted · Figma: page `Settings` (BACKEND, after Orders): component `trade setting`, screens Settings - desktop · trade on / off, note "trade switch"
+`2026-11-15` · accepted · Figma: page `Settings` (BACKEND, after Orders): component `trade setting`, screens Settings - desktop, trade on / off, note "trade switch"
 
 **Context.** Gio (2026-11-15): "let me switch the trade service on or off from the admin. If I switch it off, trade appears nowhere, in no way, in no form, not even mentioned."
 **Decision.**

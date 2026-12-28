@@ -1,6 +1,6 @@
 # 0172 — Admin: Bulk create removed
 
-`2026-11-24` · accepted · Figma: BACKEND → `Listings`: `listings head` without the Bulk create button; page `Bulk` renamed "Bulk (removed · 0172, reference only)"
+`2026-11-24` · accepted · Figma: BACKEND → `Listings`: `listings head` without the Bulk create button; page `Bulk` renamed "Bulk (removed, 0172, reference only)"
 
 **Context.** Bulk create (0107) turned named photos and samples into drafts. The Scanner app now makes the drafts (New draft, 0145), names the files and pushes scans and clips to them (Push to admin, 0142). Gio (2026-11-24): "with the new app we designed, bulk upload is no longer needed: remove it completely from the code". Bulk attach by SKU (0139, never merged) is dropped with it.
 **Decision.**

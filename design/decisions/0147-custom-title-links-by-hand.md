@@ -1,6 +1,6 @@
 # 0147 — Custom title: links set by hand
 
-`2026-11-23` · accepted · Figma: BACKEND → Create → `custom title`, `title link bar` (2474:30694), `title link menu` (2474:30739), states in "Custom title · links (0147)" (2474:30749) · migration 0031
+`2026-11-23` · accepted · Figma: BACKEND → Create → `custom title`, `title link bar` (2474:30694), `title link menu` (2474:30739), states in "Custom title, links (0147)" (2474:30749) · migration 0031
 
 **Context.** Gio: with a custom title (typed, or filled by From Discogs, 0111) it was not clear what becomes clickable in the shop and where it goes: the links were derived at build from the release's artists, invisible in the admin, and an alias or abbreviation ("D. Brown") was never linked. A support text that named the links (first draft of this decision) was not enough. Gio asked for: select part of the title, pick an artist, see it underlined in the field; Clear on exactly the selected characters (e.g. only " -"); no help text around the field (the form is already crowded).
 **Decision.** Custom title is a `LinkedInput`: the links are character ranges of the title, underlined in the field.

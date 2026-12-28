@@ -1,6 +1,6 @@
 # 0248 — Play → Checklist: every question on one page, as checkboxes
 
-**Date.** 2026-12-19 · **Status.** accepted, to try next to the Quiz · **Asked by.** Gio ("un tipo di vista in cui un disco alla volta, sulla destra una serie di checkboxes, con logiche simili a quelle che usiamo nel quiz, con possibilità di aggiungere e fare merge… in modo tale che non ci siano troppe dipendenze e che io possa associare cose senza troppo pensare, e poi analizzare alla fine i risultati") · Figma: BACKEND → `Play` (`play checklist question`, screen "Play - desktop · checklist", row in the games screen).
+**Date.** 2026-12-19 · **Status.** accepted, to try next to the Quiz · **Asked by.** Gio ("un tipo di vista in cui un disco alla volta, sulla destra una serie di checkboxes, con logiche simili a quelle che usiamo nel quiz, con possibilità di aggiungere e fare merge… in modo tale che non ci siano troppe dipendenze e che io possa associare cose senza troppo pensare, e poi analizzare alla fine i risultati") · Figma: BACKEND → `Play` (`play checklist question`, screen "Play - desktop, checklist", row in the games screen).
 
 **Context.** The Quiz asks one question at a time, one answer each, and some answers step aside by decade. Gio wants to try the opposite in parallel: see everything, tick what fits, think later.
 

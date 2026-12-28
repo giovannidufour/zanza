@@ -1,6 +1,6 @@
 # 0100 — Admin Orders, and Sell again for a sold copy
 
-`2026-11-15` · accepted · Figma: page `Orders` (BACKEND, after Memo): component `order block`, screens Orders - desktop / mobile, Order - desktop / mobile, note "orders behaviour"; `admin bar` and `admin menu` gain Orders; page `Create` → "Edit listing · sold · side"
+`2026-11-15` · accepted · Figma: page `Orders` (BACKEND, after Memo): component `order block`, screens Orders - desktop / mobile, Order - desktop / mobile, note "orders behaviour"; `admin bar` and `admin menu` gain Orders; page `Create` → "Edit listing, sold, side"
 
 **Context.** Stripe Checkout (0098, migration 0021) writes orders, but Gio could only see them in Stripe and by email. Gio (2026-11-15): orders in the admin; and a sold record can go on sale again as a twin listing with a new SKU.
 **Decision.**

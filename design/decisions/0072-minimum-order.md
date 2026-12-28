@@ -1,6 +1,6 @@
 # 0072 — Minimum order: records only, set in admin Shipping, the bag says what is missing and Checkout waits
 
-`2026-11-13` · accepted (Gio: "Solo subtotale dischi") · Figma: Bag → `bag summary` variant `minimum` = reached | below + text `minimum note`, screens `Bag - desktop · below minimum` (2247:1721) / `Bag - mobile · below minimum` (2247:2132); BACKEND → Shipping → component `minimum order` (2247:3101)
+`2026-11-13` · accepted (Gio: "Solo subtotale dischi") · Figma: Bag → `bag summary` variant `minimum` = reached | below + text `minimum note`, screens `Bag - desktop, below minimum` (2247:1721) / `Bag - mobile, below minimum` (2247:2132); BACKEND → Shipping → component `minimum order` (2247:3101)
 
 **Context.** Gio wants a minimum order value, editable from the admin and reflected in the bag. Records are a few euros each and shipping is a fixed cost per parcel: tiny orders are not worth packing. The bag is static HTML plus `site.js`; create-checkout (hold + Stripe session) is not built yet.
 **Decision.**
