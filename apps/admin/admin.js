@@ -3678,6 +3678,7 @@
           .filter(function (x) { return x.heading || x.text; });
         if (f.kind === 'steps') clean[f.name] = (clean[f.name] || []).map(function (x) { return { title: String(x.title || '').trim(), text: String(x.text || '').trim() }; })
           .filter(function (x) { return x.title || x.text; });
+        if (f.kind === 'checkbox') clean[f.name] = clean[f.name] === undefined || clean[f.name] === null ? !!f.default : !!clean[f.name];
         if (f.kind === 'number') clean[f.name] = /^\d+$/.test(String(clean[f.name]).trim()) ? parseInt(clean[f.name], 10) : clean[f.name];
       });
       var found = CT.problems(key, clean);
@@ -3717,6 +3718,7 @@
     function removeAt(items, i) { var n = (items || []).slice(); n.splice(i, 1); props.onChange(n); }
     if (f.kind === 'text') return h(Z.Input, { id: id, label: f.label, value: v || '', supportText: f.help, onChange: function (e) { props.onChange(e.target.value); } });
     if (f.kind === 'textarea') return h(Z.Input, { id: id, variant: 'text-area', label: f.label, value: v || '', supportText: f.help, rows: 4, onChange: function (e) { props.onChange(e.target.value); } });
+    if (f.kind === 'checkbox') return h(Z.Checkbox, { id: id, label: f.label, checked: v === undefined || v === null ? !!f.default : !!v, onChange: function (e) { props.onChange(e.target.checked); } });
     if (f.kind === 'number') return h(Z.Input, { id: id, label: f.label, value: v === undefined || v === null ? '' : String(v), inputMode: 'numeric', supportText: f.help, onChange: function (e) { props.onChange(e.target.value); } });
     if (f.kind === 'links') return h('div', { className: 'admin-content__list', role: 'group', 'aria-labelledby': id + '-head' },
       h(Z.ContentGroupHead, { heading: f.label, headingId: id + '-head', help: f.help }),
