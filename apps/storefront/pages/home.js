@@ -20,7 +20,7 @@ const React = require('react');
 const Z = require('../../../packages/ui/components.js');
 const h = React.createElement;
 const { SiteHeader, ProductCardFor, plpHref, textOf, imageOf, IMAGE_SIZES, IMAGE_MAX, productNameLinked, releaseInfoLinked,
-  productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText, photoBadge } = require('./shell.js');
+  productHref, productName, formatPrice, sampleAttrs, isOffers, isUnpriced, priceText, photoBadge, TRADE_CARD_LABEL } = require('./shell.js');
 
 const SHELF_COUNT = 12;   // New in: 3 rows of 4 tiles on desktop (decisions 0232, 0304)
 const RECENT_COUNT = 12;  // Recent, Figma `home shelf` more records: 3 rows of 4 (decisions 0167, 0304)
@@ -62,7 +62,12 @@ function TileFor({ product, url }) {
     }, sampleAttrs(product, s, url)), String(i + 1))) : null,
     // best offer (decision 0158): a link to the offer page instead of Add to bag; reserved, a button like any copy's that
     // site.js makes "(Reserved) Notify me" (0189)
-    action: isOffers(listing)
+    // trade (decision 0345): as the list card, a link to the offer page while available, else its state; never Add to bag
+    action: listing.section === 'trade'
+      ? (listing.status === 'available'
+        ? h(Z.Button, { hierarchy: 'secondary', href: url(`/products/${listing.slug}/offer/`) }, TRADE_CARD_LABEL.available)
+        : h(Z.Button, { hierarchy: 'secondary', disabled: true }, TRADE_CARD_LABEL[listing.status] || TRADE_CARD_LABEL.reserved))
+      : isOffers(listing)
       ? (listing.status === 'available'
         ? h(Z.Button, { hierarchy: 'secondary', href: url(`/products/${listing.slug}/offer/`) }, 'Make an offer')
         : h(Z.Button, { hierarchy: 'secondary', 'data-add-to-bag': listing.id, 'data-listing-status': listing.status,
