@@ -1,4 +1,4 @@
-# 0344 — Newsletter "sent" answer in a support-1 box, body/medium
+# 0346 — Newsletter "sent" answer in a support-1 box, body/medium
 
 `2026-12-28` · accepted (Gio, on the coming soon page: "fammelo con testo più grosso e in un box color support-1") · Figma: page `footer` → `footer newsletter` state=sent → `status box`
 

@@ -9,7 +9,7 @@
 (function () {
   'use strict';
 
-  // kind 'sent' (decision 0344): Figma `footer newsletter` state=sent, the answer in a surface/support-1 box, body/medium;
+  // kind 'sent' (decision 0346): Figma `footer newsletter` state=sent, the answer in a surface/support-1 box, body/medium;
   // anything else (errors) stays plain body/small
   function show(el, text, kind) {
     if (!el) return;

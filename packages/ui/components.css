@@ -1436,7 +1436,7 @@ button.hm-menu-item { width: 100%; margin: 0; border-width: 0 0 1px; border-styl
 .hm-footer-newsletter__row[hidden] { display: none; }   /* after a signup the answer takes its place (decision 0103) */
 .hm-footer-newsletter__input { flex: 1 1 auto; min-width: 0; }
 .hm-footer-newsletter__note, .hm-footer-newsletter__status { margin: 0; }
-/* Figma `footer newsletter` state=sent → `status box` (decision 0344): surface/support-1, padding medium-small (small on mobile, Gio
+/* Figma `footer newsletter` state=sent → `status box` (decision 0346): surface/support-1, padding medium-small (small on mobile, Gio
    2026-12-28), body/medium (the class is set by scripts/newsletter.js); text-strong on it ~13:1 */
 .hm-footer-newsletter__status[data-kind="sent"] { background: var(--surface-support-1); color: var(--text-strong); padding: var(--medium-small); }
 @media (--mobile) { .hm-footer-newsletter__status[data-kind="sent"] { padding: var(--small); } }
