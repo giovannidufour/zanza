@@ -39,12 +39,12 @@ const css = {
 };
 const escape = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Figma `coming soon` → `logo` (the wordmark, 64 tall, decision 0183): the shop Header with only the home link and no
+// Figma `coming soon` → `logo` type=mega-raster (the shop's wordmark, 64 tall, decisions 0183, 0311, 0332): the shop Header with only the home link and no
 // rule under it (coming-soon.css); the store name is its accessible name
 const header = h(Z.Header, {
   className: 'coming-soon__header',
   device: 'desktop',   // no menu button: there is nothing to navigate to
-  logo: h(Z.Logo),
+  logo: h(Z.Logo, { type: 'mega-raster', src: '/assets/logo-lofi.png' }),
   storeName: site.storeName,
   homeHref: '/'
 });
@@ -94,14 +94,18 @@ write('_headers', '/*\n  X-Robots-Tag: noindex\n');
 
 // Figma `coming soon`: store name, then intro (page title, divider, text, newsletter), then the bottom row
 const nl = site.newsletter || {};
+// Figma `coming soon` → content (decision 0332): intro and the illustration (`zanza logo`, boolean illustration) side by
+// side on desktop, the illustration under the intro on mobile
 const home = h('div', { className: 'hm-page coming-soon' },
   header,
-  h('main', { className: 'coming-soon__intro' },
-    h('h1', { className: 'coming-soon__title body-large' }, cs.title || 'Opening soon'),
-    h(Z.Divider),
-    h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
-    nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
-      note: [`New records in your inbox. You confirm ${nl.endpoint && nl.autoConfirm !== false ? 'with one click in an email' : 'by email'} and can leave anytime. `, h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null),
+  h('main', { className: 'coming-soon__content' },
+    h('div', { className: 'coming-soon__intro' },
+      h('h1', { className: 'coming-soon__title body-large' }, cs.title || 'Opening soon'),
+      h(Z.Divider),
+      h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
+      nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
+        note: ['New records as they’re listed. Leave anytime. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null),
+    h('img', { className: 'coming-soon__illustration', src: '/assets/home-illustration.png', alt: '', width: 186, height: 180 })),
   bottom);
 write('index.html', page({ title: site.storeName, description: cs.text, body: renderToStaticMarkup(home) }));
 
