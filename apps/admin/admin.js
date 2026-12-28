@@ -2081,7 +2081,8 @@
     var homeRank = null;
     if (tab === 'live' && !personal) {
       homeRank = {};
-      all.filter(function (r) { return r.section === 'sale' && !r.bargain && (r.eff === 'available' || r.eff === 'reserved'); })
+      // sold records count too: the home shows them in their place (decision 0337)
+      all.filter(function (r) { return r.section === 'sale' && !r.bargain && (r.eff === 'available' || r.eff === 'reserved' || r.eff === 'sold'); })
         .slice(0, HOME_NEW_IN).forEach(function (r, i) { homeRank[r.id] = i + 1; });
     }
     // the search narrows every tab, and the tab counts follow it (where the matches are)
