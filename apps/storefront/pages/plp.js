@@ -191,7 +191,10 @@ const groupHeading = (group, title) => h(Z.SectionHead, { className: 'wantlist-g
 // every PLP (Gio 2026-11-24, decision 0174): the records for sale first, the sold ones at the end, each group in the
 // listing order. Reserved copies are paused, not gone: they stay with the ones for sale. Stable, so the order inside
 // each group is the one given.
-const soldLast = (list) => list.filter((p) => !isSold(p)).concat(list.filter(isSold));
+// OFF for now (Gio 2026-12-28, decision 0334): sold records keep their place in the listing order. Turn SOLD_LAST back
+// on here and in scripts/site.js (applySort) to restore it.
+const SOLD_LAST = false;
+const soldLast = (list) => SOLD_LAST ? list.filter((p) => !isSold(p)).concat(list.filter(isSold)) : list.slice();
 
 // pagination (Gio 2026-11-24, decision 0179, Figma `pagination`): site.perPage records a page (admin → Settings →
 // Records per page; 20 by default). Every card is in the HTML (filters, sort and search work on all of them, and search

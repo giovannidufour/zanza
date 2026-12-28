@@ -332,7 +332,7 @@ for (const product of products) {
 // PLP: the listing of the "For sale" section (Figma: PLP - desktop); "For trade" has no products yet.
 // A reserved copy stays in the list with its "Reserved" button: it is paused, not gone (Gio 2026-11-12)
 // Sold copies stay too, behind the "Show sold out" filter, ticked by default (Gio 2026-11-12, Figma page `Search`)
-// Every PLP: for sale first, sold at the end (Gio 2026-11-24, decision 0174: Plp.soldLast)
+// Every PLP: for sale first, sold at the end (Gio 2026-11-24, decision 0174: Plp.soldLast; off for now, decision 0334)
 const forSale = Plp.soldLast(products.filter(p => p.listing.section === 'sale' && ['available', 'reserved', 'sold'].includes(p.listing.status)));
 writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall records for sale', description: 'Reggae and dancehall records for sale from a DJ\u2019s own crates: 7\u201d, 12\u201d and LPs, every copy graded side by side, with samples to listen to.', robots: forSale.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) });
 
