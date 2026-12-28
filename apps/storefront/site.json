@@ -5,12 +5,15 @@
   "basePath": "/highmuzik",
   "mediaBaseUrl": "https://media.highmuzik.com",
   "liveHostsNote": "Hosts that show the live favicon (decision 0127). Every other host (staging.highmuzik.com, *.pages.dev, gio-d.xyz, local) shows the staging one. Live = the illustration on grey, staging = on support-1 green (decision 0329).",
-  "liveHosts": ["highmuzik.com", "www.highmuzik.com"],
+  "liveHosts": [
+    "highmuzik.com",
+    "www.highmuzik.com"
+  ],
   "owner": {
-    "note": "Who runs the shop (Figma page Trade / About). PLACEHOLDERS until Gio fills them: name, bio, Instagram and Mixes links. Discogs (highmuzik) and Instagram (giouann) are real (Gio, 2026-11-12/13); Facebook is real too (Gio, 2026-11-13), used only for the verification button, not listed on About (the profile URL carries his full name); stats show only the join year until the ratings are checked. No legal name or address here (that is the Impressum).",
-    "name": "",
-    "djName": "DJ name",
-    "bio": "Placeholder: who you are in three lines. DJ and collector, what you play, where. These records come from my own crates.",
+    "note": "Who runs the shop (Figma page Trade / About). The live values come from admin → Content → Profile (site_texts); these are the fallback for the JSON build. Bio = Gio's About text (2026-12-28, same as Figma About - desktop 2885:40542). Discogs (highmuzik) and Instagram (giouann) are real (Gio, 2026-11-12/13); Facebook is real too (Gio, 2026-11-13), used only for the verification button, not listed on About (the profile URL carries his full name); stats show only the join year until the ratings are checked. No legal name or address here (that is the Impressum).",
+    "name": "Gio",
+    "djName": "Hi",
+    "bio": "My name is Gio, and I decided to sell part of my personal collection, and to do it on a website of my own.\n\nSome records have a fixed price. Some don't, so send me your offer. And some are only for trade.\n\nI encourage trades, barters, swaps. Record for record, music for music, with no money in between. Things keep moving instead of piling up. We both end up with something new to play and enjoy. All it takes is communication and building trust.\n\nThis site is for selling and trading music, but also for discovering it. Sold records stay visible, so the music keeps going around.\n\nI've been into reggae music for almost 20 years, you can find me playing as Giouann, and hear us on the Tropic Disco Sound System and the Berlin party series “Merger”. Enjoy and have fun!",
     "links": [
       {
         "label": "Instagram",
