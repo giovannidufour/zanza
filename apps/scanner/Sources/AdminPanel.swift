@@ -127,7 +127,7 @@ struct DraftResult: View {
             .frame(width: 40, height: 40).clipped()
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
-                    Text(kicker ?? "SKU \(draft.skuText) · \(draft.statusText)").labelStyle(10, color: Theme.textModerate)
+                    Text(kicker ?? "SKU \(draft.skuText), \(draft.statusText)").labelStyle(10, color: Theme.textModerate)
                     Spacer()
                     pushButton
                 }
@@ -177,7 +177,7 @@ struct ImageSlotRow: View {
             .onTapGesture { if slot.scanned { open() } }   // click a scanned thumbnail: lightbox
             .help(slot.scanned ? "Show the scan" : "")
             VStack(alignment: .leading, spacing: 2) {
-                Text("Image \(index + 1) · \(label)").labelStyle(10, color: Theme.textModerate)
+                Text("Image \(index + 1), \(label)").labelStyle(10, color: Theme.textModerate)
                 Text(name).bodyStyle(13, color: slot.scanned || isTarget ? Theme.textStrong : Theme.textModerate)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -270,7 +270,7 @@ struct DraftDetail: View {
 
     func draftHead(_ d: DraftSummary) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("SKU \(d.skuText) · \(d.statusText)").labelStyle(12, color: Theme.textModerate)
+            Text("SKU \(d.skuText), \(d.statusText)").labelStyle(12, color: Theme.textModerate)
             Text(d.title).labelStyle(16).lineLimit(3).help(d.title)
         }
     }
@@ -327,7 +327,7 @@ struct Lightbox: View {
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("Image \(i + 1) · \(i < drafts.names.count ? drafts.names[i].label : "")").labelStyle(10, color: Theme.textModerate)
+                            Text("Image \(i + 1), \(i < drafts.names.count ? drafts.names[i].label : "")").labelStyle(10, color: Theme.textModerate)
                             Text(i < drafts.names.count ? drafts.names[i].name : "").bodyStyle(14)
                         }
                         Spacer()

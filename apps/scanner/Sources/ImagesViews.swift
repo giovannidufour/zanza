@@ -66,7 +66,7 @@ struct ImagesColumn: View {
         VStack(alignment: .leading, spacing: 24) {
             DraftHead(drafts: drafts)
             VStack(alignment: .leading, spacing: 16) {
-                Text("Images · automatic").labelStyle(12)
+                Text("Images: automatic").labelStyle(12)
                 if drafts.isArchive {
                     FolderField(title: "Rips folder", url: drafts.archive.folder) { model.chooseArchiveFolder() }
                 } else {

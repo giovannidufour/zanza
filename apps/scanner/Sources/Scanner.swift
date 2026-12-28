@@ -26,9 +26,9 @@ enum SizePreset: String, CaseIterable, Identifiable {
     var zoneMM: CGSize { CGSize(width: 1000, height: 1000) }
     var menuTitle: String {
         switch self {
-        case .record7: return "7\" · whole record + 3.8\" label"
-        case .record10, .record12: return "\(rawValue) · centre (fits the glass) + 4\" label"
-        case .wholeGlass: return "Whole glass · one file"
+        case .record7: return "7\", whole record + 3.8\" label"
+        case .record10, .record12: return "\(rawValue), centre (fits the glass) + 4\" label"
+        case .wholeGlass: return "Whole glass, one file"
         }
     }
 }
@@ -97,7 +97,7 @@ final class ScannerController: NSObject, ObservableObject, ICDeviceBrowserDelega
         scannedURL = nil; cancelled = false
         self.completion = completion
         busy = true; progressInfo.value = 0
-        status = "\(scannerName) · scanning"
+        status = "\(scannerName), scanning"
         timer = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] _ in
             guard let self, let u = self.flatbed else { return }
             let v = (Double(u.scanProgressPercentDone)).rounded() / 100
@@ -121,7 +121,7 @@ final class ScannerController: NSObject, ObservableObject, ICDeviceBrowserDelega
     private func finish(_ result: Result<CGImage, Error>) {
         timer?.invalidate(); timer = nil
         busy = false
-        status = ready ? "\(scannerName) · ready" : status
+        status = ready ? "\(scannerName), ready" : status
         let done = completion; completion = nil
         done?(result)
     }
@@ -132,7 +132,7 @@ final class ScannerController: NSObject, ObservableObject, ICDeviceBrowserDelega
         guard scanner == nil, let s = device as? ICScannerDevice else { return }
         scanner = s
         s.delegate = self
-        status = "\(s.name ?? "Scanner") · opening"
+        status = "\(s.name ?? "Scanner"), opening"
         s.requestOpenSession()
     }
 
@@ -170,7 +170,7 @@ final class ScannerController: NSObject, ObservableObject, ICDeviceBrowserDelega
         let list = functionalUnit.supportedResolutions.map { $0 }
         if !list.isEmpty { resolutions = list }
         ready = true
-        status = "\(scannerName) · ready"
+        status = "\(scannerName), ready"
     }
 
     /// A copy of the image in memory (sRGB, 8 bits), independent of the file it came from

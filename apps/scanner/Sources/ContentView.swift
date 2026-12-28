@@ -25,6 +25,7 @@ struct ContentView: View {
                 case .scans: ScanColumn(scanner: scanner)
                 case .samples: SessionPanel(session: model.session).padding(24)
                 case .images: ImagesPanel(drafts: model.drafts)
+                case .videos: VideosPanel(drafts: model.drafts)
                 case .price: PricePanel(pricing: model.pricing, drafts: model.drafts)
                 case .info: InfoPanel(drafts: model.drafts)
                 }
@@ -36,6 +37,7 @@ struct ContentView: View {
                 case .scans: RecordColumn(scanner: scanner)
                 case .samples: SamplesColumn(scanner: scanner)
                 case .images: ImagesColumn(drafts: model.drafts, jobs: model.jobs)
+                case .videos: VideosColumn(drafts: model.drafts)
                 case .price: PriceColumn(pricing: model.pricing, drafts: model.drafts)
                 case .info: InfoColumn(drafts: model.drafts)
                 }
@@ -146,7 +148,7 @@ struct DraftHead: View {
             let rec = drafts.record(d.id)
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(rec?.kicker ?? "SKU \(d.skuText) · \(d.statusText)").labelStyle(12, color: Theme.textModerate)
+                    Text(rec?.kicker ?? "SKU \(d.skuText), \(d.statusText)").labelStyle(12, color: Theme.textModerate)
                     Text(d.title).labelStyle(16).lineLimit(3).help(d.title)
                 }
                 Spacer(minLength: 8)
@@ -280,7 +282,7 @@ struct SamplesColumn: View {
                 Spacer(minLength: 0)
             }
             ExportPanel(session: model.session, drafts: model.drafts, jobs: model.jobs)
-            Text(model.drafts.isArchive ? (model.drafts.signIn.isSignedIn ? "Archive · Personal collection of the admin" : "Archive · signed out: sign in under Shop to sync") : model.drafts.signIn.isSignedIn ? "Signed in" : "Signed out").bodyStyle(12, color: Theme.textModerate)
+            Text(model.drafts.isArchive ? (model.drafts.signIn.isSignedIn ? "Archive: Personal collection of the admin" : "Archive, signed out: sign in under Shop to sync") : model.drafts.signIn.isSignedIn ? "Signed in" : "Signed out").bodyStyle(12, color: Theme.textModerate)
         }
         .padding(24)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -405,7 +407,7 @@ struct ScanCaption: View {
     let busy: Bool
     @ObservedObject var progress: ScanProgress
     var body: some View {
-        Text(busy ? "\(text) · \(Int(progress.value * 100))%" : text)
+        Text(busy ? "\(text), \(Int(progress.value * 100))%" : text)
             .bodyStyle(14, color: Theme.textModerate).lineLimit(2).multilineTextAlignment(.center)
     }
 }
