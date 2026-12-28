@@ -13,7 +13,7 @@ const GRADES = ["M", "NM", "NM-", "EX+", "EX", "EX-", "VG+", "VG", "VG-", "G+", 
 // Gio 2026-11-13: the conversation is by email (Reply-To = the trader); the profiles only prove who they are.
 // decision 0070: a short phrase the trader sends Gio from their Discogs and from their Instagram/Facebook, so Gio knows
 // the profiles are theirs. Gio: "we are humans, not computers" → two friendly words, not a code. Easy to spell, nothing
-// that could read as a drug, religion or politics. 48 × 48 = 2304 phrases: plenty for a few offers a week (it only
+// that could read as a drug, religion or politics. Starting lists 48 × 48 = 2304 phrases: plenty for a few offers a week (it only
 // pairs a message with an offer, it is not a secret). Not stored: it is in Gio's email and on the trader's screen.
 const PHRASE_ADJECTIVES = [
   "golden", "mellow", "sunny", "heavy", "deep", "sweet", "easy", "lucky", "humble", "steady", "rolling", "gentle",
@@ -28,7 +28,20 @@ const PHRASE_NOUNS = [
   "selector", "singer", "guitar", "organ", "piano", "trumpet", "saxophone", "harbour", "beach", "rainbow", "lantern", "kite",
 ];
 const pick = (list: string[]) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
-const makePhrase = () => `${pick(PHRASE_ADJECTIVES)} ${pick(PHRASE_NOUNS)}`;
+// Gio edits the two lists in admin → Content → "Trade: record page and offer" (site_texts short.trade, fields
+// passwordFirst / passwordSecond, words split by commas or new lines). The lists above are the fallback: no row, an
+// empty field or a database error. Keep them equal to the defaults in packages/content/content.js.
+const words = (v: unknown) => String(v ?? "").split(/[,\n]/).map((w) => w.trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
+async function phraseLists(): Promise<[string[], string[]]> {
+  const key = env("SUPABASE_ANON_KEY");
+  const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/site_texts?select=value&key=eq.short.trade`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
+    .catch(() => null);
+  const rows = r && r.ok ? await r.json().catch(() => []) : [];
+  const v = (rows[0] && rows[0].value) || {};
+  const first = words(v.passwordFirst), second = words(v.passwordSecond);
+  return [first.length ? first : PHRASE_ADJECTIVES, second.length ? second : PHRASE_NOUNS];
+}
+const makePhrase = async () => { const [a, n] = await phraseLists(); return `${pick(a)} ${pick(n)}`; };
 const MAX_RECORDS = 5;
 
 function allowedOrigin(origin: string | null) {
@@ -78,7 +91,7 @@ Deno.serve(async (req) => {
   // deno-lint-ignore no-explicit-any
   let b: any;
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
-  if (clip(b.website, 200)) return json({ ok: true, phrase: makePhrase() });   // honeypot: pretend it went through
+  if (clip(b.website, 200)) return json({ ok: true, phrase: await makePhrase() });   // honeypot: pretend it went through
 
   const slug = clip(b.listing, 200);
   const records = (Array.isArray(b.records) ? b.records : []).slice(0, MAX_RECORDS).map((r: Record<string, unknown>) => ({
@@ -112,7 +125,7 @@ Deno.serve(async (req) => {
   // a profile link (facebook.com/…) is kept as typed; a bare username becomes a link
   const fbUrl = !offer.facebook ? "" : /^https?:\/\/([a-z0-9-]+\.)*facebook\.com\//i.test(offer.facebook) ? offer.facebook
     : /^[\w.]+$/.test(offer.facebook.replace(/^@/, "")) ? `https://www.facebook.com/${offer.facebook.replace(/^@/, "")}` : "";
-  const phrase = makePhrase();
+  const phrase = await makePhrase();
   const proof = `Phrase: "${phrase}". The offer is theirs only when this phrase reaches you from their Discogs AND their Instagram or Facebook.`;
   const releaseUrl = (r: Rec) => (r.release ? `https://www.discogs.com/release/${r.release}` : "");
   const recLine = (r: Rec, i: number) =>
@@ -129,7 +142,7 @@ Deno.serve(async (req) => {
   ].join("\n");
   const link = (u: string) => (u ? `<a href="${escapeHtml(u)}">${escapeHtml(u)}</a>` : "-");
   const html = `<p>New trade offer for <a href="${escapeHtml(href)}">${escapeHtml(href)}</a></p>` +
-    `<p><strong>Phrase: “${phrase}”</strong><br>The offer is theirs only when this phrase reaches you from their Discogs AND their Instagram or Facebook.</p>` +
+    `<p><strong>Phrase: “${escapeHtml(phrase)}”</strong><br>The offer is theirs only when this phrase reaches you from their Discogs AND their Instagram or Facebook.</p>` +
     `<p><strong>Offered</strong><br>${records.map((r: Rec, i: number) => escapeHtml(recLine({ ...r, release: "" }, i)) + (r.release ? ` ${link(releaseUrl(r))}` : "")).join("<br>")}</p>` +
     `<p><strong>Pitch</strong><br>${escapeHtml(offer.pitch || "-").replace(/\n/g, "<br>")}</p>` +
     `<p><strong>About them</strong><br>${escapeHtml(offer.about).replace(/\n/g, "<br>")}</p>` +
