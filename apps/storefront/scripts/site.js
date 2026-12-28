@@ -403,13 +403,6 @@
     });
   }
 
-  // Shelves pages on mobile (TEMPORARY with 0269, decision 0277): the row of tags starts with the open shelf in view
-  function initShelvesRow() {
-    var row = document.querySelector('[data-shelves-row]');
-    var here = row && row.querySelector('[aria-current="page"]');
-    if (here) row.scrollLeft = Math.max(0, here.offsetLeft - row.offsetLeft - parseFloat(getComputedStyle(row).paddingLeft || 0));
-  }
-
   /* ---------------------------------------------------------------- 3. soft navigation */
 
   function shouldIntercept(e, a) {
@@ -2586,7 +2579,6 @@
       initContact();
       initHome();
       initPlpView();
-      initShelvesRow();
       if (window.HighmuzikAccount) window.HighmuzikAccount.init();   // customer account (scripts/account.js, decision 0101)
       if (player && audio) render();
       // screen readers and keyboard: start from the new page's main heading, like a full load would
@@ -2762,7 +2754,6 @@
   initContact();
   initHome();
   initPlpView();
-  initShelvesRow();
   if (window.HighmuzikAccount) window.HighmuzikAccount.init();
   initSelectFocus();
 })();

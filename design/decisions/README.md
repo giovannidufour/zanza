@@ -321,6 +321,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0326](0326-test-records-switch.md) | Settings (temporary): Toggle that shows or hides every Test import record in the shop, as a build filter | 2026-12-27 |
 | [0327](0327-landscape-4x3-video.md) | 4:3 landscape record videos / images (1440×1080, label full height on its grooves, suffix `_4x3`): admin Format select, Scanner clip tick + Images tab, Rips Videos 4x3 / Photos 4x3 |
 | [0331](0331-seo-foundation.md) | SEO: meta, Product JSON-LD (sold = SoldOut, still indexed), artist / label / genre pages indexable from 2 records, 404, sitemap, /grading/; hidden until launch | 2026-12-28 |
+| [0333](0333-shelves-preview-removed.md) | The temporary Shelves preview leaves the shop (pages, header tab, menu levels, admin controls); Which shelf stays in admin | 2026-12-28 |
 | [0332](0332-coming-soon-illustration.md) | Coming soon: illustration beside the intro (under it on mobile), logo type=mega-raster, new text and newsletter note; illustration never smoothed | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
 | [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live/staging grey, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |

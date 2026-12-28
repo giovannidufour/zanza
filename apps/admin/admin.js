@@ -3841,7 +3841,6 @@
           'aria-labelledby': 'settings-per-page', 'aria-describedby': 'settings-per-page-help', value: perPage,
           onChange: function (e) { setPerPage(e.target.value); setProblem(null); } }))) : null,
       h(TestRecordsInShop),
-      h(ShelvesInShop),
       h(HomeNewsletterAfter),
       h(PhotoSizes),
       h(LevelSamples));
@@ -3876,50 +3875,6 @@
       h('p', { className: 'body-small', id: 'settings-test-records-help' }, plural(data.count, 'record') + ' from Test import batches. Off: the shop leaves them out everywhere (home, lists, collections, search, shelves, their pages, bag and wantlist) and so does Listings here. They stay in Play and in the database as they are. Applied at once, without Save; the shop updates in about 2 minutes.'),
       h('div', null, h(Z.Toggle, { id: 'settings-test-records-toggle', label: 'Show test records in the shop', checked: !data.hidden, disabled: busy,
         'aria-describedby': 'settings-test-records-help', onChange: function (e) { set(e.target.checked); } })));
-  }
-
-  /* Settings → Shelves in the shop (TEMPORARY with 0269, decision 0275): which view of Play → Which shelf the shop
-     shows at /shelves/ (and the Shelves tab, 0270), or none. The choice is applied at once, not by Save: it copies the
-     view into the site_texts row `preview.shelves` (admin_set_text, which rebuilds the shop); None empties the row.
-     Same data as Which shelf → Edit views → "Show this view in the shop". */
-  function ShelvesInShop() {
-    var st = useState(null), data = st[0], setData = st[1];   // { views, rows: { subject: answer }, placedFirst, shown }
-    var bs = useState(false), busy = bs[0], setBusy = bs[1];
-    var er = useState(null), error = er[0], setError = er[1];
-    useEffect(function () {
-      Promise.all([sb.from('play_answers').select('game,subject,answer').in('game', [QUIZ_DEF, 'shelf']),
-        sb.from('site_texts').select('value').eq('key', PREVIEW_KEY).maybeSingle()]).then(function (res) {
-        if (res[0].error) { setError(res[0].error.message); return; }
-        var rows = {}, placedFirst = {};
-        res[0].data.forEach(function (a) { if (a.game === QUIZ_DEF) rows[a.subject] = a.answer; else placedFirst[a.subject] = a.answer; });
-        var v = res[1].data && res[1].data.value;
-        setData({ views: SH.views(rows[VIEWS_ROW]), rows: rows, placedFirst: placedFirst, shown: v && v.view ? v.view : '' });
-      });
-    }, []);
-    if (error) return null;   // Play is not set up (migration 0054): nothing to choose
-    if (!data) return null;
-    function valueOf(id) {
-      if (!id) return {};
-      var own = data.rows[SH.viewRow(id)], store = SH.clean(own), from = id === SH.FIRST ? data.placedFirst : (own && own.placed) || {}, placed = {};
-      Object.keys(from).forEach(function (r) { var a = from[r]; if (a && a.shelf) placed[r] = a.sub ? { shelf: a.shelf, sub: a.sub } : { shelf: a.shelf }; });
-      return { view: id, name: SH.viewOf(data.views, id).name, n: store.n, list: store.list, placed: placed };
-    }
-    function choose(e) {
-      var id = e.target.value, was = data.shown;
-      setBusy(true); setData(Object.assign({}, data, { shown: id }));
-      sb.rpc('admin_set_text', { p_key: PREVIEW_KEY, p_value: valueOf(id) }).then(function (res) {
-        setBusy(false);
-        if (res.error) { setData(Object.assign({}, data, { shown: was })); toast('Not saved: ' + res.error.message); return; }
-        toast((id ? 'The shop shows “' + SH.viewOf(data.views, id).name + '” at /shelves/.' : 'The shop shows no shelves.') + ' It updates in about 2 minutes.');
-      });
-    }
-    return h('section', { className: 'admin-shipping__section', 'aria-labelledby': 'settings-shelves' },
-      h('h2', { id: 'settings-shelves', className: 'label-medium' }, 'Shelves in the shop'),
-      h('p', { className: 'body-small', id: 'settings-shelves-help' }, 'Which view of Play → Which shelf the shop shows as categories: the page /shelves/, the Shelves tab in the header and Browse shelves in the mobile menu. None: no page and no tab. Applied as soon as you choose, without Save. While a view is shown, the changes you make to it in Which shelf reach the shop by themselves.'),
-      h('div', { className: 'admin-settings__select' }, h(Z.Input, { variant: 'select', id: 'settings-shelves-view', label: 'View', value: data.shown, disabled: busy,
-        'aria-describedby': 'settings-shelves-help', onChange: choose },
-        h('option', { value: '' }, 'None'),
-        data.views.list.map(function (v) { return h('option', { key: v.id, value: v.id }, v.name); }))));
   }
 
   /* Settings → Newsletter on the home (decision 0324): after how many records the newsletter box comes on the phone
@@ -4699,7 +4654,6 @@
      The logic is packages/taxonomy/shelves.js. */
   var SH = window.HighmuzikShelves, SHELVES_ROW = 'shelves', VIEWS_ROW = 'shelf_views', TREE_KEY = 'highmuzik-shelves-layout';
   var SYNC_WAIT_MS = 4000;   // the main view writes to the shop this long after the last change (decision 0295)
-  var PREVIEW_KEY = 'preview.shelves', PREVIEW_WAIT_MS = 60000;   // the view shown in the shop at /shelves/ (TEMPORARY, decision 0269)
   function PlayShelves(props) {
     var parent = props.parent || null;   // a shelf id: its page, where its records go into sub-shelves (decision 0258)
     var st = useState(null), data = st[0], setData = st[1];   // { records: { id: record }, ids, store, placed, measures }
@@ -5005,50 +4959,6 @@
       syncTimer.current = setTimeout(sync, SYNC_WAIT_MS);
       return function () { clearTimeout(syncTimer.current); };
     }, [isMain, attrs, loaded, data && data.store, data && data.placed]);
-
-    // ── the shop preview (TEMPORARY, decision 0269): one view is shown in the shop at /shelves/. Its copy is the
-    // site_texts row `preview.shelves` (admin_set_text, which rebuilds the shop). While that view is on show here,
-    // every change goes to the shop by itself, once he has stopped for a minute (one rebuild, not one per record).
-    var pv = useState(undefined), preview = pv[0], setPreview = pv[1];   // undefined: not read yet · null: none · the saved value
-    var previewRef = useRef(null), previewTimer = useRef(null);
-    previewRef.current = preview;
-    useEffect(function () {
-      // a value without a view = none on show (Settings → Shelves in the shop → None, decision 0275)
-      sb.from('site_texts').select('value').eq('key', PREVIEW_KEY).maybeSingle().then(function (res) { var v = res.data && res.data.value; setPreview(v && v.view ? v : null); });
-    }, []);
-    function previewOf(d) {
-      var placed = {};
-      Object.keys(d.placed || {}).forEach(function (id) { var a = d.placed[id]; if (a && a.shelf) placed[id] = a.sub ? { shelf: a.shelf, sub: a.sub } : { shelf: a.shelf }; });
-      return { view: d.view, name: SH.viewOf(d.views, d.view).name, n: d.store.n, list: d.store.list, placed: placed };
-    }
-    function sendPreview(value, say) {
-      clearTimeout(previewTimer.current); previewTimer.current = null;
-      setPreview(value);
-      return sb.rpc('admin_set_text', { p_key: PREVIEW_KEY, p_value: value }).then(function (res) {
-        if (res.error) { setError('Shop preview not updated: ' + res.error.message); return; }
-        if (say) toast('“' + value.name + '” is the view in the shop. Live in about 2 minutes.');
-      });
-    }
-    useEffect(function () {
-      var d = dataRef.current, saved = previewRef.current;
-      clearTimeout(previewTimer.current); previewTimer.current = null;
-      if (!d || !saved || saved.view !== d.view) return;   // another view on show here: the shop keeps the one it has
-      if (JSON.stringify(previewOf(d)) === JSON.stringify(saved)) return;
-      previewTimer.current = setTimeout(function () {
-        var now = dataRef.current, was = previewRef.current;
-        if (now && was && was.view === now.view) sendPreview(previewOf(now));
-      }, PREVIEW_WAIT_MS);
-    }, [data && data.store, data && data.placed, data && data.views, data && data.view, preview]);
-    // leaving the page with a change still waiting: send it now
-    // (also when the tab is hidden or closed, or the phone locks, decision 0280: before, a change made less than a
-    // minute before closing the tab never reached the shop until this page was opened again)
-    useEffect(function () {
-      function flush() { var now = dataRef.current, was = previewRef.current; if (previewTimer.current && now && was && was.view === now.view) sendPreview(previewOf(now)); }
-      function onHide() { if (document.visibilityState === 'hidden') flush(); }
-      document.addEventListener('visibilitychange', onHide);
-      window.addEventListener('pagehide', flush);
-      return function () { document.removeEventListener('visibilitychange', onHide); window.removeEventListener('pagehide', flush); flush(); };
-    }, []);
 
     function stamp() { return new Date().toISOString(); }
     function failed(res) {
@@ -5356,15 +5266,7 @@
               : 'One view can be the main one: its shelves become the shop’s genres and tags, and every change there goes to the shop by itself.' + (data.views.main ? ' Now: “' + SH.viewOf(data.views, data.views.main).name + '”.' : '')),
             h('div', { className: 'admin-play__tools' },
               isMain ? h(Z.Button, { hierarchy: 'secondary', onClick: stopMain }, 'Stop updating the shop from this view')
-                : h(Z.Button, { hierarchy: 'secondary', onClick: askMain }, 'Make this the main view'))) : null,
-          // TEMPORARY (decision 0269): the view the shop shows at /shelves/
-          h('div', { className: 'admin-shelves__detail' },
-            h('p', { className: 'body-small admin-play__moderate' }, preview && preview.view === data.view
-              ? 'This view is the one in the shop. What you change here goes there by itself, about a minute after you stop, live about 2 minutes later.'
-              : 'One view can be shown in the shop, on a page nothing links to, to see its shelves as categories.' + (preview ? ' Now: “' + preview.name + '”.' : '')),
-            h('div', { className: 'admin-play__tools' },
-              h(Z.Button, { hierarchy: 'secondary', disabled: preview === undefined || !!(preview && preview.view === data.view), onClick: function () { sendPreview(previewOf(dataRef.current), true); } }, 'Show this view in the shop'),
-              shopHref('/shelves/') && preview ? h(Z.Button, { hierarchy: 'secondary', href: shopHref('/shelves/'), target: '_blank', rel: 'noopener' }, 'Open the shop page') : null))));
+                : h(Z.Button, { hierarchy: 'secondary', onClick: askMain }, 'Make this the main view'))) : null));
     } else if (open && open.shelf && SH.find(data.store, open.shelf)) {
       var sh = SH.find(data.store, open.shelf), at = SH.place(data.store, sh.id), inside = recordsOf(sh);
       var goes = SH.targets(data.store, sh.id), pick = into.split(':'), under = SH.below(data.store, sh.id).length;
