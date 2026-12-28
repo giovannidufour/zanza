@@ -1518,7 +1518,8 @@ button.hm-menu-item { width: 100%; margin: 0; border-width: 0 0 1px; border-styl
 .hm-discogs-card__label { color: var(--text-moderate); }
 .hm-discogs-card__link { color: inherit; text-decoration: underline; align-self: flex-start; }
 .hm-step { display: flex; gap: var(--medium-small); color: var(--text-strong); }
-.hm-step__number { flex: none; width: 24px; }
+/* decision 0343: the number sits in a 40 circle (Figma `number circle`) */
+.hm-step__number { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; box-sizing: border-box; border: 1px solid var(--border-divider-strong); border-radius: 50%; }
 .hm-step__text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .hm-step__title, .hm-step__body { margin: 0; }
 
