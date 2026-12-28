@@ -305,7 +305,7 @@
     var addr = q('[data-account-address]');
     addr.textContent = '';
     addressLines(o).forEach(function (line, i) { if (i) addr.appendChild(document.createElement('br')); addr.appendChild(document.createTextNode(line)); });
-    document.title = 'Order ' + o.ref + document.title.replace(/^[^·]*/, ' ');
+    document.title = 'Order ' + o.ref + document.title.replace(/^[^|]*/, ' ');
   }
 
   function renderDetails(data, s) {

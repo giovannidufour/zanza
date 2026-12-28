@@ -804,8 +804,8 @@
     var body = result
       ? h(React.Fragment, null,
           h('div', { className: 'admin-crate__crops' },
-            h(Z.CropPreview, { caption: 'Full · 180 mm' }, h('canvas', Object.assign({ ref: fullRef, className: 'admin-crate__turn' }, dragProps()))),
-            h(Z.CropPreview, { caption: 'Label · 3.8″ · 96.52 mm' }, h('canvas', Object.assign({ ref: labelRef, className: 'admin-crate__turn' }, dragProps())))),
+            h(Z.CropPreview, { caption: 'Full, 180 mm' }, h('canvas', Object.assign({ ref: fullRef, className: 'admin-crate__turn' }, dragProps()))),
+            h(Z.CropPreview, { caption: 'Label, 3.8″, 96.52 mm' }, h('canvas', Object.assign({ ref: labelRef, className: 'admin-crate__turn' }, dragProps())))),
           h(Z.TurnBar, { angle: CP.angleText(angle), onTurn: function () { turnTo(angleRef.current + 90, false); }, onReset: function () { turnTo(0, false); } }),
           checks.length ? h('div', { className: 'admin-crate__checks' }, checks.map(function (c, i) { return h(Z.CheckLine, { key: i, state: c.state }, c.text); })) : null,
           h('div', { className: 'admin-crate__keep' },
@@ -980,9 +980,9 @@
         for (var attempt = 1; ; attempt++) {
           try {
             var out = await saveRecord(no, made, where, size);
-            setNote(out.flagError ? 'Record ' + no + ' saved · SKU ' + out.sku + (out.personal ? ', but its Full photos are not saved: ' : ', but not flagged Bargain crate: ') + out.flagError
-              : out.personal ? 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Personal collection'
-              : 'Record ' + no + ' saved · SKU ' + out.sku + ' · in Drafts');
+            setNote(out.flagError ? 'Record ' + no + ' saved, SKU ' + out.sku + (out.personal ? ', but its Full photos are not saved: ' : ', but not flagged Bargain crate: ') + out.flagError
+              : out.personal ? 'Record ' + no + ' saved, SKU ' + out.sku + ', in Personal collection'
+              : 'Record ' + no + ' saved, SKU ' + out.sku + ', in Drafts');
             return;
           } catch (e) {
             if (attempt >= 5) { setNote('Record ' + no + ' not saved: ' + e.message); return; }
@@ -1002,7 +1002,7 @@
         side === 'A' && state === 'taken' ? h('canvas', { ref: thumbRef }) : null);
     }
     var destName = PHOTO_DESTS.filter(function (x) { return x[0] === dest; })[0][1];
-    var head = h(Z.CratePhotoHead, { title: 'Take photos', listing: 'Record ' + recordNo + ' · ' + destName + ' · ' + format + '″ · ' + (review ? 'check and save' : 'side ' + step) });
+    var head = h(Z.CratePhotoHead, { title: 'Take photos', listing: 'Record ' + recordNo + ', ' + destName + ', ' + format + '″, ' + (review ? 'check and save' : 'side ' + step) });
     // where the record goes and its size: chosen before a record starts (the size sets the crops of both sides)
     var choose = !review && !shots.A && !working ? h('div', { className: 'admin-crate__choose' },
       h(Z.SideSwitch, { sides: PHOTO_DEST_BUTTONS, value: dest, onChange: setDest, 'aria-label': 'Where the record goes' }),
@@ -1011,8 +1011,8 @@
       ? h(React.Fragment, null,
           h('div', { className: 'admin-crate__crops' }, ['A', 'B'].map(function (side) {
             var v = shots[side];
-            if (v === 'skip') return h(Z.CropPreview, { key: side, caption: 'Label ' + side + ' · none' });
-            return h(Z.LabelReview, { key: side, caption: 'Label ' + side + ' · ' + CP.angleText(v ? v.angle : 0), disabled: working,
+            if (v === 'skip') return h(Z.CropPreview, { key: side, caption: 'Label ' + side + ', none' });
+            return h(Z.LabelReview, { key: side, caption: 'Label ' + side + ', ' + CP.angleText(v ? v.angle : 0), disabled: working,
               onTurn: function () { turnSide(side, shotsRef.current[side].angle + 90, false); }, onRetake: function () { retake(side); } },
               h('canvas', Object.assign({ ref: canvasRefs[side] }, dragProps(side))));
           })),
@@ -1241,8 +1241,8 @@
         createdAt: x.createdAt || new Date(now).toISOString() }; });
       if (d.status !== 'draft' || wasPublic) setShopAt(now);
       // decision 0118: the result in a toast; the status block at the top of the side column says the new state
-      toast(d.status === 'available' ? (wasPublic ? 'Updated' : 'Published') + ' · SKU ' + d.sku + '. The shop updates in about 2 minutes.'
-        : cur.section === 'personal' ? 'Saved · SKU ' + d.sku + '.' : d.status === 'draft' ? 'Draft saved · SKU ' + d.sku + '.' + (andNew ? ' Next one: a new listing.' : '') : 'Saved · SKU ' + d.sku + '.');
+      toast(d.status === 'available' ? (wasPublic ? 'Updated' : 'Published') + ', SKU ' + d.sku + '. The shop updates in about 2 minutes.'
+        : cur.section === 'personal' ? 'Saved, SKU ' + d.sku + '.' : d.status === 'draft' ? 'Draft saved, SKU ' + d.sku + '.' + (andNew ? ' Next one: a new listing.' : '') : 'Saved, SKU ' + d.sku + '.');
       if (!cur.listingId) history.replaceState(null, '', '#edit-' + d.listing_id);
       // a new history entry, so Back returns to the draft just saved; the hash changes, so the form remounts blank
       if (andNew) { location.hash = cur.section === 'personal' ? '#new-personal' : '#new'; window.scrollTo(0, 0); }
@@ -1407,7 +1407,7 @@
       var bar = x.uploading ? h(Z.ProgressBar, { key: 'progress', value: x.progress || 0,
         'aria-label': (x.phase === 'converting' ? 'Converting ' : 'Uploading ') + x.name }) : null;
       return h(Z.FileItem, Object.assign({
-        key: x.id, name: x.uploading ? x.name + ' · ' + (PHASE_TEXT[x.phase] || PHASE_TEXT.uploading) : x.name,
+        key: x.id, name: x.uploading ? x.name + ', ' + (PHASE_TEXT[x.phase] || PHASE_TEXT.uploading) : x.name,
         onRemove: removeFrom(listName, x.id)
       }, extra), children || bar ? h(React.Fragment, null, children || null, bar) : null);
     }
@@ -1577,7 +1577,7 @@
       var hasImgs = f.images.some(function (x) { return x.url && !x.uploading; });
       var options = ready.map(function (x, i) {
         var role = sampleRole(x), title = sampleTitleOf(x);
-        return h('option', { key: x.id, value: x.id }, (role ? role.toUpperCase() : String(i + 1)) + ' · ' + (title || x.name));
+        return h('option', { key: x.id, value: x.id }, (role ? role.toUpperCase() : String(i + 1)) + ', ' + (title || x.name));
       });
       function select(key, label) {
         return h(Z.Input, { variant: 'select', id: 'combined-video-' + key, label: label, value: pick[key] || '', disabled: busy,
@@ -1590,7 +1590,7 @@
     }
     function overviewSampleItem(s) {
       var clip = s.length === 'clip', long = (s.full && s.full.duration) || s.duration;
-      return fileItem('samples', Object.assign({}, s, { name: s.duration ? s.name + ' · ' + mmss(s.duration) : s.name }),
+      return fileItem('samples', Object.assign({}, s, { name: s.duration ? s.name + ', ' + mmss(s.duration) : s.name }),
         { playing: playing === s.id, onTogglePlay: function () { togglePlay(s); } },
         h(React.Fragment, null,
           h(Z.Input, { id: 'sample-title-' + s.id, 'aria-label': 'Title of ' + s.name, value: sampleTitleOf(s),
@@ -1631,7 +1631,7 @@
     var discogsLink = discogsId(f.discogs) !== null ? h(Z.DiscogsLink, { href: 'https://www.discogs.com/release/' + discogsId(f.discogs) }) : null;
     var listingStatus = h(Z.ListingStatus, {
       status: isNew ? 'Not saved yet' : personal ? 'Personal collection' : f.status === 'available' ? 'Published' : STATUS_LABEL[f.status] || f.status,
-      details: typeof details === 'string' ? details : details.filter(Boolean).join(' · '),
+      details: typeof details === 'string' ? details : details.filter(Boolean).join(', '),
       unsaved: !isNew && dirty,
       shopUpdate: !!shopAt
     });
@@ -1903,7 +1903,7 @@
     var page = h('div', { className: 'admin-page admin-page--edit', style: camera ? { display: 'none' } : undefined }, main, side,
       // mobile: the status block scrolls away with the form, so the bar repeats Unsaved changes above the buttons
       mobile && (publishBtn || draftBtn) ? h(Z.ActionBar, { status: note || (!isNew && dirty ? h(Z.Alert, null, 'Unsaved changes') : null) }, publishBtn, draftBtn) : null, player);
-    return h(React.Fragment, null, camera ? h(CratePhoto, { sku: f.sku, listing: [f.sku, previewName(f)].filter(Boolean).join(' · ') || 'New listing', onAdd: addTaken }) : null, page);
+    return h(React.Fragment, null, camera ? h(CratePhoto, { sku: f.sku, listing: [f.sku, previewName(f)].filter(Boolean).join(', ') || 'New listing', onAdd: addTaken }) : null, page);
   }
 
   // ── Listings ──────────────────────────────────────────────────────────────
@@ -1935,7 +1935,7 @@
     return m;
   }
   function incomplete(row) { return effectiveStatus(row) === 'draft' && missingOf(row).length > 0; }
-  function statusText(row) { var s = STATUS_LABEL[effectiveStatus(row)] || row.status; return incomplete(row) ? s + ' · Incomplete' : s; }
+  function statusText(row) { var s = STATUS_LABEL[effectiveStatus(row)] || row.status; return incomplete(row) ? s + ', Incomplete' : s; }
   /* Figma BACKEND → Listings (2026-11-10, decisions 0024, 0025): status tabs, a bulk bar that is always there (fixed
      height: no layout shift), a table whose first column selects. Every action asks first in a Dialog; Publish /
      Unpublish / Archive then offer Undo. Each action moves only the rows it is allowed for. */
@@ -2198,10 +2198,10 @@
       setConfirm(null);
       setSelected([]);
       await load();
-      if (failed.length) setMessage({ error: true, text: 'Not copied: ' + failed.join(' · ') });
+      if (failed.length) setMessage({ error: true, text: 'Not copied: ' + failed.join(', ') });
       else setMessage(null);
       if (!made.length) return;
-      var text = (made.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === made[0].from; })[0] || {}) + '” copied to the shop · SKU ' + made[0].sku
+      var text = (made.length === 1 ? '“' + nameOf(ok.filter(function (r) { return r.id === made[0].from; })[0] || {}) + '” copied to the shop, SKU ' + made[0].sku
         : plural(made.length, 'record') + ' copied to the shop') + ', in Drafts.';
       toast(text, function () {
         sb.rpc('admin_delete_listings', { p_ids: made.map(function (m) { return m.id; }) }).then(function (res) {
@@ -2234,7 +2234,7 @@
         var vj = await sb.from('video_jobs').insert(jobs.data.map(function (j) { return Object.assign({}, j, { listing_id: d.listing_id }); }));
         if (vj.error) problems.push('Videos: ' + vj.error.message);
       }
-      if (problems.length) toast('SKU ' + d.sku + ' made, but not copied: ' + problems.join(' · '));
+      if (problems.length) toast('SKU ' + d.sku + ' made, but not copied: ' + problems.join(', '));
       return { id: d.listing_id, sku: d.sku, from: id };
     }
     function confirmed() {
@@ -2436,7 +2436,7 @@
       return h(React.Fragment, null,
         h('ul', Object.assign({ id: 'listings-table', className: 'admin-rows admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
           return h(Z.ListingRow, Object.assign({ href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r), handle: handle(r, i),
-            meta: (props.personal ? [r.sku, r.eff === 'archived' ? 'Archived' : null] : [r.sku, statusText(r), r.section]).filter(Boolean).join(' · '),
+            meta: (props.personal ? [r.sku, r.eff === 'archived' ? 'Archived' : null] : [r.sku, statusText(r), r.section]).filter(Boolean).join(', '),
             price: props.personal ? null : listPrice(r),
             status: INFO_COLUMNS.filter(function (c) { return c[4]; }).map(function (c) { return statusChip(c, r); }),
             select: check(r) }, d.rowProps(i)));
@@ -2475,7 +2475,7 @@
         .then(function (res) {
           if (res.error) { setFailed(true); setItems([]); return; }
           setItems(res.data.filter(function (r) { return tab[2](effectiveStatus(r)); }).map(function (r) {
-            return { id: r.id, title: nameOf(r), meta: [r.sku, listPrice(r)].filter(Boolean).join(' · '), thumb: thumbOf(r).src,
+            return { id: r.id, title: nameOf(r), meta: [r.sku, listPrice(r)].filter(Boolean).join(', '), thumb: thumbOf(r).src,
               href: '#edit-' + r.id, current: r.id === props.currentId, search: haystack(r) };
           }));
         });
@@ -2514,11 +2514,11 @@
     return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   }
   function offerStatus(o) {
-    if (o.state === 'accepted') return 'Accepted · held for the buyer until ' + dateTime(o.expires_at);
-    if (o.state === 'expired') return 'Expired · not paid in 48 h';
-    if (o.state === 'paid') return o.order_id ? h(React.Fragment, null, 'Paid · ', h('a', { href: '#orders/' + o.order_id }, 'order ' + orderRef({ id: o.order_id }))) : 'Paid';
+    if (o.state === 'accepted') return 'Accepted, held for the buyer until ' + dateTime(o.expires_at);
+    if (o.state === 'expired') return 'Expired, not paid in 48 h';
+    if (o.state === 'paid') return o.order_id ? h(React.Fragment, null, 'Paid, ', h('a', { href: '#orders/' + o.order_id }, 'order ' + orderRef({ id: o.order_id }))) : 'Paid';
     if (o.state === 'declined') return 'Declined';
-    if (o.state === 'closed') return 'Closed · record sold';
+    if (o.state === 'closed') return 'Closed, record sold';
     return o.state;
   }
 
@@ -2544,7 +2544,7 @@
         setConfirm(null);
         await load();
         var what = (accept ? 'Offer accepted' : 'Offer declined');
-        if (r && r.emailed) toast(what + ' · email sent to ' + o.email + '.');
+        if (r && r.emailed) toast(what + ', email sent to ' + o.email + '.');
         else setMessage({ error: true, text: what + ', but the email to ' + o.email + ' did not go out: write to them by hand.' });
       } catch (e) {
         setConfirm(null);
@@ -2583,8 +2583,8 @@
         var pending = o.state === 'pending', live = o.listing_status === 'available';
         return h(Z.OfferRow, { key: o.id,
           record: { image: thumbOf({ photo_keys: [o.photo_key] }), title: o.name || o.slug, href: '#edit-' + o.listing_id,
-            meta: [o.sku, STATUS_LABEL[o.listing_status] || o.listing_status, OFFERS_PRICE].filter(Boolean).join(' · '), price: euro(o.amount_cents) },
-          buyer: o.email + ' · ships to ' + regionName(o.country),
+            meta: [o.sku, STATUS_LABEL[o.listing_status] || o.listing_status, OFFERS_PRICE].filter(Boolean).join(', '), price: euro(o.amount_cents) },
+          buyer: o.email + ', ships to ' + regionName(o.country),
           note: o.note ? '“' + o.note + '”' : null,
           date: dateTime(o.confirmed_at || o.created_at),
           // Accept only while the record is live (one accepted offer per copy at a time: the database checks it too)
@@ -2638,7 +2638,7 @@
       mobile ? h('ul', { id: 'orders-table', className: 'admin-rows' }, visible.length ? visible.map(function (o) {
         // the order ref is the link (Gio 2026-11-24): title = ref, the buyer goes into the meta
         return h(Z.ListingRow, { key: o.id, href: '#orders/' + o.id, title: orderRef(o),
-          meta: [buyerOf(o), shortDate(o.created_at), orderStatus(o)].join(' · '), price: euro(o.total_cents) });
+          meta: [buyerOf(o), shortDate(o.created_at), orderStatus(o)].join(', '), price: euro(o.total_cents) });
       }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
       : h('div', { className: 'admin-table-wrap' },
           h('table', { id: 'orders-table', className: 'admin-table body-small' },
@@ -2739,14 +2739,14 @@
 
     var main = h('div', { className: 'admin-main' },
       h('h1', { className: 'label-extra-large' }, 'Order ' + ref),
-      h('p', { className: 'body-small' }, [when, 'Paid', orderStatus(o)].filter(function (x, i, all) { return all.indexOf(x) === i; }).join(' · ')),
+      h('p', { className: 'body-small' }, [when, 'Paid', orderStatus(o)].filter(function (x, i, all) { return all.indexOf(x) === i; }).join(', ')),
       o.attention ? h(Z.Alert, null, o.attention) : null,
       h('section', { className: 'admin-order__records', 'aria-labelledby': 'order-records' },
         h('h2', { id: 'order-records', className: 'label-medium' }, 'Records'),
         h('ul', { className: 'admin-rows' }, (o.items || []).map(function (it) {
           var l = it.listing || {};
           return h(Z.ListingRow, { key: l.id, href: '#edit-' + l.id, title: nameOf(l), image: thumbOf(l),
-            meta: [l.sku, l.release && l.release.format, STATUS_LABEL[l.status] || l.status].filter(Boolean).join(' · '),
+            meta: [l.sku, l.release && l.release.format, STATUS_LABEL[l.status] || l.status].filter(Boolean).join(', '),
             price: euro(it.price_cents) });
         }))),
       h('div', { className: 'admin-order__details' },
@@ -2929,7 +2929,7 @@
         onCancel: function () { setConfirm(null); }, onConfirm: confirmed,
         choices: h(Z.RadioGroup, { legend: 'Keep which ' + kind.one, hideLegend: true, value: keep, onValueChange: setKeep },
           confirm.rows.map(function (r) {
-            return h(Z.Radio, { key: r.id, value: r.id, label: [r.name, plural(r.records, 'record')].concat(r.discogs_id ? ['Discogs ' + r.discogs_id] : []).join(' · ') });
+            return h(Z.Radio, { key: r.id, value: r.id, label: [r.name, plural(r.records, 'record')].concat(r.discogs_id ? ['Discogs ' + r.discogs_id] : []).join(', ') });
           })) },
         h('p', null, 'Keep one. ' + (others === 1 ? 'The other’s records move' : 'The others’ records move') + ' to it' +
           (kind.aliases ? ', ' + (others === 1 ? 'its name and spellings become' : 'their names and spellings become') + ' aliases' : '') +
@@ -2953,7 +2953,7 @@
         h(Z.Button, { hierarchy: 'secondary', href: '#attributes/' + kind.key + '/new' }, 'New ' + kind.one)),
       mobile ? h('ul', { id: 'attributes-table', className: 'admin-rows' }, visible.length ? visible.map(function (r) {
         var meta = (kind.aliases ? [(r.aliases || []).length ? 'Also ' + r.aliases.join(', ') : null, r.discogs_id ? 'Discogs ' + r.discogs_id : null] : [])
-          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record')]).filter(Boolean).join(' · ');
+          .concat([insideOf(r) ? 'In ' + insideOf(r) : null, plural(r.records, 'record')]).filter(Boolean).join(', ');
         return h(Z.ListingRow, { key: r.id, href: '#attributes/' + kind.key + '/' + r.id, title: r.name, meta: meta, status: canHide ? shopBox(r) : null,
           select: h(Z.Checkbox, { id: 'select-' + r.id, hideLabel: true, label: 'Select ' + r.name,
             checked: selected.indexOf(r.id) >= 0, onChange: function (e) { toggle(r.id, e.target.checked); } }) });
@@ -3051,7 +3051,7 @@
         onChange: function (e) { setQuery(e.target.value); } }),
       h('ul', { className: 'admin-rows', 'aria-label': 'Records with ' + kind.one + ' “' + props.name + '”' }, visible.length ? visible.map(function (r) {
         return h(Z.ListingRow, { key: r.id, href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r),
-          meta: [r.sku, statusText(r), r.section].filter(Boolean).join(' · '),
+          meta: [r.sku, statusText(r), r.section].filter(Boolean).join(', '),
           select: h(Z.Checkbox, { id: 'has-' + r.id, hideLabel: true, label: props.name + ' on ' + nameOf(r) + ' (' + r.sku + ')',
             checked: !!on[r.release_id], 'aria-busy': busy[r.release_id] || undefined,
             onChange: function (e) { toggle(r, e.target.checked); } }) });
@@ -3222,7 +3222,7 @@
       isNew || kind.links ? null : h('section', { className: 'admin-section', 'aria-labelledby': 'records-title' },
         h('h2', { id: 'records-title', className: 'label-medium' }, 'Records ' + n),   // Figma: one text "Records 2"
         n ? h('ul', { className: 'admin-links body-small' }, records.map(function (r) {
-          return h('li', { key: r.id }, h('a', { href: '#edit-' + r.id }, [String(r.sku), nameOf(r), STATUS_LABEL[effectiveStatus(r)] || r.status].join(' · ')));
+          return h('li', { key: r.id }, h('a', { href: '#edit-' + r.id }, [String(r.sku), nameOf(r), STATUS_LABEL[effectiveStatus(r)] || r.status].join(', ')));
         })) : h('p', { className: 'body-small' }, 'Not on any record.')),
       isNew || !n ? null : h(Z.Divider),
       isNew || !n ? null : h('section', { className: 'admin-section', 'aria-labelledby': 'replace-title' },
@@ -3333,7 +3333,7 @@
     var list = mobile
       ? h('ul', Object.assign({ className: 'admin-rows admin-sortable' }, d.listProps), resolved.length ? resolved.map(function (c, i) {
           return h(Z.ListingRow, Object.assign({ key: c.id, href: '#collections/' + c.id, title: c.name, handle: handle(c, i),
-            meta: [CR.summary(c) || 'No rules', c.on_home ? 'On home' : 'Not on home', plural(countOf(c), 'record')].join(' · ') }, d.rowProps(i)));
+            meta: [CR.summary(c) || 'No rules', c.on_home ? 'On home' : 'Not on home', plural(countOf(c), 'record')].join(', ') }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
       : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-collections body-small' },
           h('thead', null, h('tr', null,
@@ -3474,7 +3474,7 @@
       var id = (x.release || {}).id;
       if (!id || seenRelease[id]) return;
       seenRelease[id] = true;
-      recordOptions.push({ id: id, name: x.sku + ' · ' + nameOf(x), aliases: [] });
+      recordOptions.push({ id: id, name: x.sku + ', ' + nameOf(x), aliases: [] });
     });
     var recordChips = f.records.map(function (c) {
       var o = recordOptions.filter(function (x) { return x.id === c.id; })[0];
@@ -3571,7 +3571,7 @@
         var rl = r.release || {};
         return h(Z.ListingRow, { key: r.id, href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r),
           meta: [r.sku, yearText(rl.year, rl.year_precision) || null, STATUS_LABEL[effectiveStatus(r)] || r.status,
-            CR.byHand(rules, { id: rl.id }) ? 'Added by hand' : null].filter(Boolean).join(' · ') });
+            CR.byHand(rules, { id: rl.id }) ? 'Added by hand' : null].filter(Boolean).join(', ') });
       }) : h('li', { className: 'body-small admin-rows__empty' }, q ? 'Nothing matches “' + query.trim() + '”.' : CR.hasAny(rules) ? 'No record matches these rules yet.' : 'Fill in a rule or add a record to see the records.'))));
 
     var dialog = h(Z.Dialog, { open: !!confirm, busy: saving, title: 'Delete 1 collection?', confirmLabel: 'Delete 1 collection',
@@ -3697,7 +3697,7 @@
     var shownSection = {};
 
     return h('div', { className: 'admin-section admin-content admin-content-editor' },
-      h(Z.ContentEditorHead, { backHref: '#content', title: block.title, where: 'Shown on: ' + block.where + (block.shows ? ' \u00b7 ' + CONDITION[block.shows].toLowerCase() : ''),
+      h(Z.ContentEditorHead, { backHref: '#content', title: block.title, where: 'Shown on: ' + block.where + (block.shows ? ', ' + CONDITION[block.shows].toLowerCase() : ''),
         actions: mobile ? null : h(React.Fragment, null, viewBtn, saveBtn) }),
       loadError ? h('p', { className: 'body-small admin-status--error', role: 'alert' }, 'Could not read the saved text (' + loadError + '): showing today\u2019s text.') : null,
       mobile ? null : status,
@@ -3732,9 +3732,9 @@
         list(v, function (x, i) {
           var n = i + 1;
           return h(Z.SectionRow, { key: i, onRemove: (v || []).length > 1 ? function () { removeAt(v, i); } : undefined,
-            heading: h(Z.Input, { id: id + '-' + i + '-h', label: steps ? 'Step ' + n : 'Section ' + n + ' \u00b7 heading', optional: !steps && i === 0,
+            heading: h(Z.Input, { id: id + '-' + i + '-h', label: steps ? 'Step ' + n : 'Section ' + n + ', heading', optional: !steps && i === 0,
               value: (steps ? x.title : x.heading) || '', onChange: function (e) { update(v, i, steps ? { title: e.target.value } : { heading: e.target.value }); } }),
-            text: h(Z.Input, { id: id + '-' + i + '-t', variant: 'text-area', rows: 5, label: steps ? 'Text' : 'Section ' + n + ' \u00b7 text', value: x.text || '',
+            text: h(Z.Input, { id: id + '-' + i + '-t', variant: 'text-area', rows: 5, label: steps ? 'Text' : 'Section ' + n + ', text', value: x.text || '',
               supportText: /\{\{|\[\[p:/.test(x.text || '') ? 'Keep {{…}} as it is: the shop fills it in. [[p:…]] = a value still to confirm.' : undefined,
               onChange: function (e) { update(v, i, { text: e.target.value }); } }) });
         }),
@@ -4198,11 +4198,11 @@
         var counts = {}; pc.items.forEach(function (it) { counts[it.format] = (counts[it.format] || 0) + 1; });
         var parts = Object.keys(counts).map(function (f) { return (counts[f] > 1 ? counts[f] + ' × ' : '') + weights[f] + ' g'; });
         var euros = function (c) { return centsToText(c).replace('.', ',') + '€'; };
-        return pc.package.name + ' · ' + parts.join(' + ') + ' + ' + pc.package.weight_g + ' g packaging = ' + pc.weight_g + ' g → ' +
-          pc.rate.service + ' · ' + euros(pc.rate.price_cents) +
+        return pc.package.name + ', ' + parts.join(' + ') + ' + ' + pc.package.weight_g + ' g packaging = ' + pc.weight_g + ' g → ' +
+          pc.rate.service + ', ' + euros(pc.rate.price_cents) +
           (pc.packaging_cents > 0 ? ' + ' + euros(pc.packaging_cents) + ' packaging = ' + euros(pc.price_cents) : '');
       });
-      result = lines.join('\n') + (est.parcels.length > 1 ? '\n' + est.parcels.length + ' parcels · ' + centsToText(est.price_cents).replace('.', ',') + '€' : '');
+      result = lines.join('\n') + (est.parcels.length > 1 ? '\n' + est.parcels.length + ' parcels, ' + centsToText(est.price_cents).replace('.', ',') + '€' : '');
     }
 
     async function save() {
@@ -4298,7 +4298,7 @@
   function releaseFromLookup(d) {
     var fmt = d.format || {}, desc = (fmt.descriptions || []).slice(0, 2).join(', ') || fmt.name || '';
     return { id: d.releaseId, title: (d.artist || 'Unknown') + ' – ' + (d.title || ''), thumb: '',
-             meta: [d.label, d.catNo, d.year, d.country, desc].filter(function (x) { return x && String(x) !== '0'; }).join(' · '),
+             meta: [d.label, d.catNo, d.year, d.country, desc].filter(function (x) { return x && String(x) !== '0'; }).join(', '),
              uri: 'https://www.discogs.com/release/' + d.releaseId };
   }
   /* Record: the offer form's "Which record" (Figma `which record`, 0069) for the admin. ARIA 1.2 combobox: focus stays
@@ -4439,7 +4439,7 @@
           if (n !== seq.current) return;
           if (!got.read) continue;
           var r = got.read;
-          var said = [r.artist, r.title, [r.label, r.catno].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
+          var said = [r.artist, r.title, [r.label, r.catno].filter(Boolean).join(' ')].filter(Boolean).join(', ');
           if (props.onText) props.onText(got.query);
           setSt({ state: 'reading', text: 'Looking for it on Discogs…' });
           creep(97, 3);
@@ -4531,7 +4531,7 @@
       return { id: id, name: nameOf(row), genres: r.genres || [],
         tags: (r.tag_rows || []).map(function (t) { return t.tag && t.tag.name; }).filter(Boolean),
         year: r.year, discogs: r.discogs_release_id ? 'https://www.discogs.com/release/' + r.discogs_release_id : null,
-        meta: [r.label_entity && r.label_entity.name, yearText(r.year, r.year_precision) || 'No year', r.format, r.country].filter(Boolean).join(' · '),
+        meta: [r.label_entity && r.label_entity.name, yearText(r.year, r.year_precision) || 'No year', r.format, r.country].filter(Boolean).join(', '),
         photos: photos.slice(0, 2).map(mediaUrl).filter(Boolean),
         samples: (r.samples || []).slice().sort(function (a, b) { return a.sort - b.sort || String(a.track_position).localeCompare(String(b.track_position)); }) };
     });
@@ -4580,7 +4580,7 @@
     var m = (((answers[QUIZ_DEF] || {})[MEASURES_ROW] || {}).by || {})[id];
     if (!m || !m.bpm) return null;
     var feel = m.swing < 0.54 ? 'straight' : m.swing < 0.62 ? 'light swing' : 'triplet swing';
-    return 'Measured from the clip: ' + Math.round(m.bpm) + ' BPM (' + Math.round(m.bpm / 2) + ') · swing ' + Math.round(m.swing * 100) + '%, ' + feel + (m.sure ? '' : ' · not reliable');
+    return 'Measured from the clip: ' + Math.round(m.bpm) + ' BPM (' + Math.round(m.bpm / 2) + '), swing ' + Math.round(m.swing * 100) + '%, ' + feel + (m.sure ? '' : ', not reliable');
   }
   var GROUPS_ROW = 'groups';   // the candidate labels of Play → Groups (decision 0246), next to the cascade
   function groupsOf(answers, def) { return GR.clean(def, (answers[QUIZ_DEF] || {})[GROUPS_ROW]); }
@@ -5198,7 +5198,7 @@
         h('div', { className: 'admin-shelves__head', onPointerDown: function (e) { startDrag(e, { type: 'shelf', id: s.id, label: s.name }); } },
           h('h2', { className: 'label-small' }, nameLink(s.id, s.name)),
           kindChip(s),
-          h('span', { className: 'body-small admin-play__moderate' }, all.length + (subs ? ' · ' + plural(subs, 'sub-shelf', 'sub-shelves') : '')),
+          h('span', { className: 'body-small admin-play__moderate' }, all.length + (subs ? ', ' + plural(subs, 'sub-shelf', 'sub-shelves') : '')),
           h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play/shelf/' + s.id, 'aria-label': 'Open ' + word + ' ' + s.name, onPointerDown: hold }, 'Open'),
           h(Z.Button, { hierarchy: 'secondary', size: 'small', 'aria-label': 'Edit ' + word + ' ' + s.name, onPointerDown: hold,
             onClick: function () { setInto(''); setName(s.name); setOpen({ shelf: s.id }); } }, 'Edit')),
@@ -5353,7 +5353,7 @@
     var playingRecord = dock.openId ? data.ids.map(function (id) { return data.records[id]; }).filter(function (r) { return r.samples.some(function (s) { return s.id === dock.openId; }); })[0] : null;
     return h('div', { className: 'admin-section admin-play admin-shelves' },
       h('div', { className: 'admin-play__top' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', href: !sc ? '#play' : sc.parent ? '#play/shelf/' + sc.parent : '#play/shelf' }, !sc ? 'Back' : sc.parent ? SH.find(data.store, sc.parent).name : 'All shelves'),
-        h('p', { className: 'label-small admin-play__step' }, 'Which shelf · ' + (data.views.list.length > 1 ? SH.viewOf(data.views, data.view).name + ' · ' : '') + (mine.length - looseIds.length) + ' of ' + plural(mine.length, 'record') + (sc ? ' in a sub-shelf' : ' on a shelf'))),
+        h('p', { className: 'label-small admin-play__step' }, 'Which shelf, ' + (data.views.list.length > 1 ? SH.viewOf(data.views, data.view).name + ', ' : '') + (mine.length - looseIds.length) + ' of ' + plural(mine.length, 'record') + (sc ? ' in a sub-shelf' : ' on a shelf'))),
       error ? h(Z.Alert, null, error) : null,
       h(Z.Dialog, { open: !!(apply && apply.changes), busy: !!(apply && apply.busy), title: apply && apply.main ? 'Make this the main view?' : 'Apply to listings?', confirmLabel: apply && apply.main ? 'Make it the main view' : 'Apply',
         onCancel: function () { setApply(null); }, onConfirm: doApply },
@@ -5533,7 +5533,7 @@
       var keys = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a]; });
       var left = playPool(round.game, data.records, data.answers).length, notes = [];
       return h('div', { className: 'admin-section admin-play' },
-        h('p', { className: 'label-small admin-play__step' }, title + ' · round done'),
+        h('p', { className: 'label-small admin-play__step' }, title + ', round done'),
         h('h1', { className: 'label-extra-large', tabIndex: -1, ref: headRef }, real.length ? plural(real.length, 'answer') + ' saved' : 'Nothing answered this round'),
         keys.length ? h('ul', { className: 'admin-play__counts body-medium' }, keys.map(function (k) { return h('li', { key: k }, h('span', null, k), h('span', null, counts[k])); })) : null,
         notes.map(function (n) { return h('p', { key: n, className: 'body-medium' }, n); }),
@@ -5554,7 +5554,7 @@
         var uses = data.records.filter(function (r) { return (w.kind === 'genre' ? r.genres : r.tags).some(function (x) { return x.toLowerCase() === w.word.toLowerCase(); }); });
         return h('div', { className: 'admin-play__word' },
           h('h2', { className: 'label-large' }, w.word),
-          h('p', { className: 'body-small admin-play__moderate' }, (w.kind === 'tag' ? 'Tag' : 'Genre') + ' · ' + (uses.length ? plural(uses.length, 'record') : 'no record uses it')),
+          h('p', { className: 'body-small admin-play__moderate' }, (w.kind === 'tag' ? 'Tag' : 'Genre') + ', ' + (uses.length ? plural(uses.length, 'record') : 'no record uses it')),
           uses.length ? h('ul', { className: 'body-small' }, uses.slice(0, 3).map(function (r) { return h('li', { key: r.id }, r.name); })) : null);
       };
       body = h('div', { className: 'admin-play__pair', tabIndex: -1, ref: headRef }, side(pair.a), side(pair.b));
@@ -5734,7 +5734,7 @@
     return h('div', { className: 'admin-section admin-play' + (sheet ? ' admin-play--sheet' : '') },
       h('div', { className: 'admin-play__top' },
         h(Z.Button, { hierarchy: 'secondary', size: 'small', href: '#play' }, 'Stop'),
-        h('p', { className: 'label-small admin-play__step' }, title + ' · ' + (round.i + 1) + ' of ' + round.queue.length + (playStore(round.game) === 'quiz' && ((data.answers.quiz || {})[current] || {}).redo ? ' · to redo' : ''))),
+        h('p', { className: 'label-small admin-play__step' }, title + ', ' + (round.i + 1) + ' of ' + round.queue.length + (playStore(round.game) === 'quiz' && ((data.answers.quiz || {})[current] || {}).redo ? ', to redo' : ''))),
       h(Z.ProgressBar, { value: round.i / round.queue.length * 100, 'aria-label': 'Round progress' }),
       // the Checklist puts the record on the left and every question on the right (one column on phones)
       sheet ? h('div', { className: 'admin-play__sheet' },
@@ -5772,7 +5772,7 @@
       defs.map(function (d) {
         return h('div', { key: d.style },
           h('p', { className: 'body-medium' }, d.style, h('span', { className: 'body-small admin-play__moderate' }, ' ' + plural(d.n, 'record'))),
-          h('p', { className: 'body-small admin-play__moderate' }, d.answers.length ? d.answers.map(function (g) { return g.text + ' ' + g.n; }).join(' · ') : 'No answer is common to these records yet.'));
+          h('p', { className: 'body-small admin-play__moderate' }, d.answers.length ? d.answers.map(function (g) { return g.text + ' ' + g.n; }).join(', ') : 'No answer is common to these records yet.'));
       }));
   }
 
@@ -5909,7 +5909,7 @@
       h('p', { className: 'body-medium' }, 'Questions are asked top to bottom. You say what you hear, nothing else: the labels come later, from the groups.'),
       error ? h(Z.Alert, null, error) : null,
       h('ul', { className: 'admin-rows' }, def.questions.map(function (x, i) {
-        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ' · ' + plural(x.opts.length, 'answer') + (x.skip ? ' · sometimes skipped' : '') });
+        return h(Z.ListingRow, { key: x.id, href: '#play/cascade/' + x.id, title: x.q || 'New question', meta: (i + 1) + ', ' + plural(x.opts.length, 'answer') + (x.skip ? ', sometimes skipped' : '') });
       })),
       h('div', { className: 'admin-play__tools' },
         h(Z.Button, { hierarchy: 'secondary', size: 'small', onClick: function () {
@@ -5972,7 +5972,7 @@
       if (x.kinds.length) bits.push(x.kinds.map(function (k) { return k.label + ' ' + k.n; }).join(', '));
       if ((x.inside || []).length) bits.push('inside: ' + x.inside.map(function (c) { return c.name + ' ' + c.n; }).join(', '));
       var v = GR.verdict(GR.measure(x.n, total)); if (v) bits.push(v);
-      return h(Z.ListingRow, { key: GR.key(x.where), href: '#play/groups/' + GR.key(x.where), title: x.name || x.label, meta: bits.join(' · '), price: count(x.n) });
+      return h(Z.ListingRow, { key: GR.key(x.where), href: '#play/groups/' + GR.key(x.where), title: x.name || x.label, meta: bits.join(', '), price: count(x.n) });
     }
 
     // ── one group ──
@@ -6067,7 +6067,7 @@
         var bits = [c.text], v = GR.verdict(c);
         if (v) bits.push(v);
         c.also.forEach(function (o) { bits.push(o.inside ? 'inside ' + o.name : o.holds ? 'holds ' + o.name : 'shares ' + o.n + ' with ' + o.name); });
-        return h(Z.ListingRow, { key: c.id, href: '#play/groups/' + c.key, title: c.name, meta: bits.join(' · '), price: count(c.n) });
+        return h(Z.ListingRow, { key: c.id, href: '#play/groups/' + c.key, title: c.name, meta: bits.join(', '), price: count(c.n) });
       })) : null,
       recs.length ? h('h2', { className: 'label-medium' }, 'All the described records') : null,
       recs.length ? h(Z.Input, { variant: 'select', id: 'groups-by', label: 'Group by', value: by || '', onChange: function (e) { location.hash = '#play/groups/' + e.target.value; } },
@@ -6157,7 +6157,7 @@
     var f = dashboardFigures(data, period);
     var periodText = { month: 'this month', year: 'this year', all: 'so far' }[period];
     var valueNote = plural(f.fixed, 'record') + ' at a fixed price.' + (f.bestOffer ? ' ' + plural(f.bestOffer, 'record') + ' on best offer ' + (f.bestOffer === 1 ? 'has' : 'have') + ' no price and ' + (f.bestOffer === 1 ? 'is' : 'are') + ' not counted.' : '');
-    var soldNote = [statCount(f.online) + ' online', statCount(f.offSite) + ' off the site'].concat(f.traded ? [statCount(f.traded) + ' traded'] : []).join(' · ') +
+    var soldNote = [statCount(f.online) + ' online', statCount(f.offSite) + ' off the site'].concat(f.traded ? [statCount(f.traded) + ' traded'] : []).join(', ') +
       (f.orphan ? '. ' + plural(f.orphan, 'record') + ' still sold without an order (deleted or refunded): not counted.' : '');
     var takenNote = 'Records only, before Stripe fees. Shipping ' + statMoney(f.shipping) + ' on top. Off-site sales at list price.' +
       (f.offSiteNoPrice ? ' ' + plural(f.offSiteNoPrice, 'off-site sale') + ' without a price not counted.' : '');
@@ -6169,11 +6169,11 @@
     return h('div', { className: 'admin-dashboard' },
       h('h1', { className: 'label-extra-large' }, 'Dashboard'),
       section('dashboard-now', 'Now', null, [
-        h(Z.Stat, { key: 'live', label: 'Online now', value: statCount(f.live), note: statCount(f.liveSale) + ' for sale · ' + statCount(f.liveTrade) + ' for trade' }),
+        h(Z.Stat, { key: 'live', label: 'Online now', value: statCount(f.live), note: statCount(f.liveSale) + ' for sale, ' + statCount(f.liveTrade) + ' for trade' }),
         h(Z.Stat, { key: 'value', label: 'Inventory value', value: statMoney(f.value), note: valueNote }),
         h(Z.Stat, { key: 'ship', label: 'To ship', value: statCount(f.toShip), note: 'Paid, not shipped yet', href: '#orders', linkLabel: 'View orders' }),
         h(Z.Stat, { key: 'offers', label: 'Offers waiting', value: statCount(f.pending), note: statCount(f.accepted) + ' accepted, waiting for payment', href: '#offers', linkLabel: 'View offers' }),
-        h(Z.Stat, { key: 'drafts', label: 'Drafts', value: statCount(f.drafts), note: statCount(f.drafts - f.incomplete) + ' ready to publish · ' + statCount(f.incomplete) + ' incomplete', href: '#listings/draft', linkLabel: 'View drafts' })
+        h(Z.Stat, { key: 'drafts', label: 'Drafts', value: statCount(f.drafts), note: statCount(f.drafts - f.incomplete) + ' ready to publish, ' + statCount(f.incomplete) + ' incomplete', href: '#listings/draft', linkLabel: 'View drafts' })
       ]),
       section('dashboard-sales', 'Sales',
         h(Z.Tabs, { value: period, onValueChange: pickPeriod, 'aria-label': 'Period' },
@@ -6222,7 +6222,7 @@
     ids = ids || []; placeholders = placeholders || {};
     var slots = ids.filter(function (id) { return placeholders[id]; }).length;
     var missing = index ? ids.filter(function (id) { return !index[id] && !placeholders[id]; }).length : 0;
-    return plural(ids.length - slots - missing, 'track') + (slots ? ' · ' + plural(slots, 'placeholder') : '') + (missing ? ' (' + missing + ' no longer found)' : '');
+    return plural(ids.length - slots - missing, 'track') + (slots ? ', ' + plural(slots, 'placeholder') : '') + (missing ? ' (' + missing + ' no longer found)' : '');
   }
   function newPlaylist(name, ids, markers, placeholders, plays) {
     // first in the list: one less than the smallest sort_order
@@ -6276,7 +6276,7 @@
     var list = mobile
       ? h('ul', Object.assign({ className: 'admin-rows admin-sortable' }, d.listProps), rows.length ? rows.map(function (r, i) {
           return h(Z.ListingRow, Object.assign({ key: r.id, href: '#playlists/' + r.id, title: r.name, handle: handle(r, i),
-            meta: trackCount(r.sample_ids, data.index, r.placeholders) + ' · ' + whenText(r.updated_at) }, d.rowProps(i)));
+            meta: trackCount(r.sample_ids, data.index, r.placeholders) + ', ' + whenText(r.updated_at) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
       : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-playlists body-small' },
           h('thead', null, h('tr', null,
@@ -6566,7 +6566,7 @@
           ? h(Z.PlayerButton, { playing: dock.playing === t.key, onClick: function () { play(q); } }, x.title)
           : h('span', { className: 'body-small' }, x ? x.title : 'No longer found')),
         slot ? null : h('td', { className: 'admin-playlist__record' }, x ? x.record.name : missingMark(),
-          x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) + (plays[t.id] ? ' → plays ' + clockText(plays[t.id]) : '') : null, x.record.meta].filter(Boolean).join(' · ')) : null,
+          x ? h('span', { className: 'admin-playlist__meta body-extra-small' }, [lengthOf(t.id) ? clockText(lengthOf(t.id)) + (plays[t.id] ? ' → plays ' + clockText(plays[t.id]) : '') : null, x.record.meta].filter(Boolean).join(', ')) : null,
           // override (decision 0290): empty = the whole clip
           x ? h('div', { className: 'admin-playlist__plays' }, h(Z.Input, { key: 'p' + t.id + (plays[t.id] || ''), id: 'plays-' + t.key, label: 'Plays for', size: 'compact', suffix: 'min', inputMode: 'decimal',
             defaultValue: plays[t.id] ? clockText(plays[t.id]) : '', placeholder: lengthOf(t.id) ? clockText(lengthOf(t.id)) : 'whole',
@@ -6604,7 +6604,7 @@
             ? h(Z.PlayerButton, { playing: dock.playing === x.sample.id, onClick: function () { play(preview, true); } }, x.title)
             : h('span', { className: 'body-small' }, x.title)),
           h('td', { className: 'admin-playlist__record' }, x.record.name,
-            h('span', { className: 'admin-playlist__meta body-extra-small' }, [x.record.meta, x.record.genres.concat(x.record.tags).join(', '), inList[x.sample.id] > 1 ? 'In this playlist ×' + inList[x.sample.id] : null].filter(Boolean).join(' · '))));
+            h('span', { className: 'admin-playlist__meta body-extra-small' }, [x.record.meta, x.record.genres.concat(x.record.tags).join(', '), inList[x.sample.id] > 1 ? 'In this playlist ×' + inList[x.sample.id] : null].filter(Boolean).join(', '))));
       }))));
 
 
@@ -6617,7 +6617,7 @@
           h(Z.Button, { hierarchy: 'primary', disabled: !queue.length, onClick: playAll }, 'Play all'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: duplicate }, 'Duplicate'),
           h(Z.Button, { hierarchy: 'secondary', disabled: busy, onClick: function () { setConfirmDelete(true); } }, 'Delete'))),
-      h('p', { className: 'body-small' }, [trackCount(tracks.map(function (t) { return t.id; }), index, slots), totalText(), tracks.length > 1 ? 'drag to reorder' : null].filter(Boolean).join(' · ')),
+      h('p', { className: 'body-small' }, [trackCount(tracks.map(function (t) { return t.id; }), index, slots), totalText(), tracks.length > 1 ? 'drag to reorder' : null].filter(Boolean).join(', ')),
       h('div', { className: 'admin-playlist__markers' },
         h(Z.Input, { id: 'playlist-marker', label: 'Add marker', suffix: 'min', inputMode: 'decimal', value: markerInput, placeholder: '30',
           onChange: function (e) { setMarkerInput(e.target.value); }, onKeyDown: function (e) { if (e.key === 'Enter') { e.preventDefault(); addMarker(); } } }),

@@ -314,7 +314,7 @@
     var t = String(r.title || ''), best = 0;
     var rt = t.split(/\s+[\u2013-]\s+/).slice(1).join(' ') || t;   // the title part of "Artist – Title"
     [q.title].concat(files.map(function (f) { return f.title; })).forEach(function (x) { best = Math.max(best, titleScore(rt, x), similarity(t, q.artist + ' ' + x)); });
-    var lab = String(r.meta || '').split(' · ')[0];
+    var lab = String(r.meta || '').split(', ')[0];
     return best + (q.artist && norm(t).indexOf(norm(q.artist)) >= 0 ? 0.5 : 0) + (q.label && sameLabel(q.label, lab) ? 0.5 : 0) +
       (q.catno && compact(r.meta).indexOf(compact(q.catno)) >= 0 ? 1 : 0);
   }
@@ -464,7 +464,7 @@
     }
     function resultOf(d) {
       return { id: d.releaseId, title: (d.artist || '') + ' – ' + (d.title || ''), uri: 'https://www.discogs.com/release/' + d.releaseId,
-        meta: [d.label, d.catNo, d.year, d.country, ((d.format || {}).descriptions || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') };
+        meta: [d.label, d.catNo, d.year, d.country, ((d.format || {}).descriptions || []).slice(0, 2).join(', ')].filter(Boolean).join(', ') };
     }
     async function searchAll() {
       if (searching.current) return;
@@ -710,7 +710,7 @@
       [autos ? autos + ' matched automatically' : '', doubts ? doubts + ' to check' : '', pending ? pending + ' still being analysed…' : ''].filter(Boolean).join(', ').replace(/^$/, 'all matched') + '.') : null;
     if (g) {
       var options = (g.results || []).map(function (r) {
-        return h(Z.Radio, { key: r.id, value: String(r.id), label: h('span', null, r.title, ' · ', h('span', { className: 'body-small' }, r.meta || ''), ' · ',
+        return h(Z.Radio, { key: r.id, value: String(r.id), label: h('span', null, r.title, ', ', h('span', { className: 'body-small' }, r.meta || ''), ', ',
           h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, 'Discogs ↗')) });
       });
       options.push(h(Z.Radio, { key: 'tags', value: 'tags', label: 'Not on Discogs: use the tags as they are' }));
@@ -721,7 +721,7 @@
         h('ul', { className: 'body-medium' }, g.files.map(function (id) {
           var x = files[id].info;
           return h('li', { key: id }, [x.position || x.track, [x.artist, x.title].filter(Boolean).join(' – ')].filter(Boolean).join('. '),
-            h('span', { className: 'body-small' }, ' · ' + [x.album, x.label, x.catno, x.year].filter(Boolean).join(' · ') + ' · ' + x.name + (x.hasPicture ? ' · cover' : '')),
+            h('span', { className: 'body-small' }, ', ' + [x.album, x.label, x.catno, x.year].filter(Boolean).join(', ') + ', ' + x.name + (x.hasPicture ? ', cover' : '')),
             ' ', g.files.length > 1 ? h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { split(g, id); } }, 'Not this record') : null);
         })),
         h(Z.RadioGroup, { legend: (g.results || []).length ? 'Which release is it?' : 'Nothing found. Search below or use the tags.',
@@ -741,13 +741,13 @@
     var failed = confirmed.filter(function (x) { return x.imp === 'failed'; }).length;
     var left = confirmed.filter(function (x) { return x.choice !== 'skip' && (!x.imp || x.imp === 'working'); }).length;
     var summary = confirmed.length ? h('section', { className: 'admin-dashboard__section' },
-      h('h2', { className: 'label-large' }, left ? 'Matched · importing into ' + batch + ', ' + left + ' to go' : 'Matched · imported into ' + batch),
+      h('h2', { className: 'label-large' }, left ? 'Matched, importing into ' + batch + ', ' + left + ' to go' : 'Matched, imported into ' + batch),
       h('ul', { className: 'body-medium' }, confirmed.map(function (x) {
         var r = (x.results || []).filter(function (y) { return String(y.id) === x.choice; })[0];
         return h('li', { key: x.id }, recordName(x, files) + ' (' + plural(x.files.length, 'file') + ') → ',
-          x.choice === 'skip' ? 'skipped' : x.choice === 'tags' ? 'the tags, not on Discogs' : r ? h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, r.title + (r.meta ? ' · ' + r.meta : '')) : 'Discogs ' + x.choice,
-          h('span', { className: 'body-small' }, x.state === 'auto' ? ' · automatic' : ' · by you'),
-          x.choice !== 'skip' ? h('span', { className: x.imp === 'failed' ? 'body-small admin-status--error' : 'body-small' }, ' · ' + (x.imp ? x.note : 'waiting to import')) : null, ' ',
+          x.choice === 'skip' ? 'skipped' : x.choice === 'tags' ? 'the tags, not on Discogs' : r ? h('a', { href: r.uri, target: '_blank', rel: 'noopener' }, r.title + (r.meta ? ', ' + r.meta : '')) : 'Discogs ' + x.choice,
+          h('span', { className: 'body-small' }, x.state === 'auto' ? ', automatic' : ', by you'),
+          x.choice !== 'skip' ? h('span', { className: x.imp === 'failed' ? 'body-small admin-status--error' : 'body-small' }, ', ' + (x.imp ? x.note : 'waiting to import')) : null, ' ',
           !x.imp || x.imp === 'failed' ? h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { change(x); } }, 'Change') : null);
       })),
       failed ? h('div', null, h(Z.Button, { hierarchy: 'primary', onClick: retryFailed }, 'Retry ' + plural(failed, 'failed record'))) : null) : null;
@@ -758,7 +758,7 @@
       batches === null ? h('p', { className: 'body-medium' }, 'Loading…')
         : !batches.length ? h('p', { className: 'body-medium' }, 'No test batch in the admin.')
         : h('ul', { className: 'body-medium' }, batches.map(function (b) {
-            return h('li', { key: b.batch }, b.batch + ' · ' + plural(b.rows.length, 'record') + ' ',
+            return h('li', { key: b.batch }, b.batch + ', ' + plural(b.rows.length, 'record') + ' ',
               h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { exportBatch(b).catch(function (e) { setError(e.message); }); } }, 'Download categories'), ' ',
               h(Z.Button, { hierarchy: 'secondary', size: 'extra-small', onClick: function () { setDel(b); } }, 'Delete batch'));
           })));

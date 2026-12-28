@@ -16,7 +16,6 @@ const { OfferTarget } = require('./trade.js');
 
 const offerHref = (product, url) => url(`/products/${product.listing.slug}/offer/`);
 const DEFAULT_COUNTRY = 'DE';   // as the Bag: Germany first, else the first country the shop ships to
-const signature = (site) => ((site.owner || {}).name ? `— ${site.owner.name}` : null);
 
 // Figma `offer actions`: open → Make an offer; reserved (an accepted offer is being paid) → (Reserved) Notify me, or for
 // the offer's buyer (accepted, 0190) Add to bag; sold → Sold out
@@ -40,13 +39,12 @@ function OfferActions({ product, url }) {
       ACTION_TEXT[st] ? h('p', { className: 'body-small', 'data-offer-note': st === 'reserved' ? listing.id : undefined }, ACTION_TEXT[st]) : null));
 }
 
-// the sent / confirmed / expired blocks share Figma `offer sent` (divider, title, body, signature, button)
+// the sent / confirmed / expired blocks share Figma `offer sent` (divider, title, body, button; no signature, Gio 2026-12-28)
 function SentBlock({ title, children, site, button, props }) {
   return h('div', Object.assign({ className: 'trade-col trade-col--2 trade-sent' }, props),
     h(Z.Divider),
     h('h2', { className: 'label-small', 'data-offer-state-title': '' }, title),
     h('p', { className: 'body-medium', 'data-offer-state-body': '' }, children),
-    signature(site) && h('p', { className: 'trade-sent__signature body-small' }, signature(site)),
     button);
 }
 

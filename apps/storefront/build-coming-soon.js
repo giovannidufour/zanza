@@ -119,7 +119,7 @@ write('index.html', page({ title: site.storeName, description: cs.text, body: re
       h(Z.Divider),
       h(Newsletter.ConfirmStates, { site, signup: h('a', { key: 's', href: '/' }, 'Sign up again') })),
     bottom);
-  write('newsletter/confirm/index.html', page({ title: `${Newsletter.title} · ${site.storeName}`, body: renderToStaticMarkup(confirm) }));
+  write('newsletter/confirm/index.html', page({ title: `${Newsletter.title} | ${site.storeName}`, body: renderToStaticMarkup(confirm) }));
 }
 
 // Privacy: a short text for this page only (content/legal/privacy-coming-soon.md, Gio 2026-11-15: no personal data on
@@ -127,7 +127,7 @@ write('index.html', page({ title: site.storeName, description: cs.text, body: re
 {
   const { title, body, missing } = Legal.legalPage('privacy-coming-soon', { site, url, shipping: null, countries: [], header });
   const withBottom = h('div', { className: 'hm-page coming-soon' }, ...React.Children.toArray(body.props.children), bottom);
-  write('privacy/index.html', page({ title: `${title} · ${site.storeName}`, body: renderToStaticMarkup(withBottom) }));
+  write('privacy/index.html', page({ title: `${title} | ${site.storeName}`, body: renderToStaticMarkup(withBottom) }));
   if (missing.length) console.log(`    to fill: ${missing.join(' · ')}`);
 }
 console.log('done: dist-coming-soon/');

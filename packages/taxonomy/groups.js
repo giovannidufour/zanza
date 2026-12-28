@@ -59,7 +59,7 @@
   function title(def, where) {
     return def.questions.filter(function (q) { return where[q.id]; }).map(function (q) {
       return where[q.id].map(function (id) { return QZ.fullLabel(def, q.id, id); }).join(' + ');
-    }).join(' · ');
+    }).join(', ');
   }
   // [{ q: 'How do the drums play?', answers: ['Steppers', 'Rockers'] }]: the definition, readable
   function describe(def, where) {

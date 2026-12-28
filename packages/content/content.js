@@ -42,7 +42,7 @@
 
   var BLOCKS = [
     { key: 'profile', path: '/about/',  group: 'about', title: 'Profile', shows: 'identity-on',
-      where: 'About · the About box on the home · trade pages · footer',
+      where: 'About, the About box on the home, trade pages, footer',
       fields: [
         { name: 'name', kind: 'text', label: 'Name', help: 'Signs your notes on trade records and the offer page.' },
         { name: 'djName', kind: 'text', label: 'DJ name', help: 'The name at the top of the About page.' },
@@ -55,22 +55,22 @@
         { name: 'facebook', kind: 'text', label: 'Facebook profile link', section: 'Profiles', help: 'Only for the verification button of offers: never shown on About.' }
       ] },
     { key: 'store_profile', path: '/about/',  group: 'about', title: 'Store profile', shows: 'identity-off',
-      where: 'About · the About box on the home · footer',
+      where: 'About, the About box on the home, footer',
       fields: [
         { name: 'about', kind: 'textarea', label: 'About the shop', help: 'About page and the About box on the home. No names, no personal profiles. An empty line starts a new paragraph.' },
         { name: 'links', kind: 'links', label: 'Links', help: 'The shop’s own accounts, if any. Your personal ones stay in Profile.' }
       ] },
-    { key: 'page.shipping', path: '/shipping/',  group: 'pages', title: 'Shipping', page: 'shipping', where: '/shipping/ · linked from the footer and the Bag',
+    { key: 'page.shipping', path: '/shipping/',  group: 'pages', title: 'Shipping', page: 'shipping', where: '/shipping/, linked from the footer and the Bag',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
-    { key: 'page.grading', path: '/grading/',  group: 'pages', title: 'Grading', page: 'grading', where: '/grading/ · linked from the footer and the menu',
+    { key: 'page.grading', path: '/grading/',  group: 'pages', title: 'Grading', page: 'grading', where: '/grading/, linked from the footer and the menu',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
-    { key: 'page.terms', path: '/terms/',  group: 'pages', title: 'Terms', page: 'terms', where: '/terms/ · linked from the footer',
+    { key: 'page.terms', path: '/terms/',  group: 'pages', title: 'Terms', page: 'terms', where: '/terms/, linked from the footer',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
-    { key: 'page.privacy', path: '/privacy/',  group: 'pages', title: 'Privacy', page: 'privacy', where: '/privacy/ · linked from the footer and the forms',
+    { key: 'page.privacy', path: '/privacy/',  group: 'pages', title: 'Privacy', page: 'privacy', where: '/privacy/, linked from the footer and the forms',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
     { key: 'page.how_trading', path: '/how-trading-works/',  group: 'pages', title: 'How trading works', shows: 'trade', where: '/how-trading-works/',
       fields: [{ name: 'steps', kind: 'steps', label: 'Steps', default: STEPS.map(function (s) { return { title: s[0], text: s[1] }; }) }] },
-    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home · the welcome line at the top',
+    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home, the welcome line at the top',
       fields: [
         { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' }
       ] },
@@ -79,16 +79,16 @@
         { name: 'intro', kind: 'textarea', label: 'Intro', default: 'Questions about a record, an order{{#trade}} or a trade{{/trade}}? Write to me by email or with the form, and I answer by email.' },
         { name: 'sent', kind: 'textarea', label: 'Message sent', help: 'Shown in place of the form after sending.', default: 'Thanks, your message is on its way. I answer by email, usually within a few days.' }
       ] },
-    { key: 'short.order', path: '/checkout/thanks/',  group: 'short', title: 'Order confirmed', where: '/checkout/thanks/ · after paying',
+    { key: 'short.order', path: '/checkout/thanks/',  group: 'short', title: 'Order confirmed', where: '/checkout/thanks/, after paying',
       fields: [
         { name: 'note', kind: 'textarea', label: 'Note', help: 'Under “Your order is confirmed”.', default: 'I pack every record by hand and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.' }
       ] },
-    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade · Make an offer',
+    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade, Make an offer',
       fields: [
         { name: 'pitch', kind: 'textarea', label: 'Under “Make an offer”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
         { name: 'reserved', kind: 'textarea', label: 'Record reserved', default: 'I’ve accepted an offer for this record. If it falls through, it’s open again.' },
         { name: 'traded', kind: 'textarea', label: 'Record traded', default: 'This one found a new home.' },
-        { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'I don’t trade with strangers. Tell me who you are and where I can see your records and your trades: that’s how I learn to trust you.' },
+        { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'Tell me who you are and where I can see your music activity: I’ll share mine with you, and that’s how we learn to trust each other.' },
         { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' },
         { name: 'replyDays', kind: 'number', label: 'Reply within (days)', help: 'After sending: “I answer you by email within N days.”', default: 3 }
       ] }

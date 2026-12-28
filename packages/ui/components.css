@@ -1489,9 +1489,8 @@ button.hm-menu-item { width: 100%; margin: 0; border-width: 0 0 1px; border-styl
 
 /* ── Trade (Figma page `Trade`, proposal 2026-11-12) ── */
 .hm-trade-note { display: flex; flex-direction: column; gap: var(--small); color: var(--text-strong); }
-.hm-trade-note__title, .hm-trade-note__signature { margin: 0; }
+.hm-trade-note__title { margin: 0; }
 .hm-trade-note__body p { margin: 0; }
-.hm-trade-note__signature { color: var(--text-moderate); }
 .hm-discogs-card { display: flex; flex-direction: column; gap: 4px; padding: var(--small); border: 1px solid var(--border-divider-strong); color: var(--text-strong); }
 .hm-discogs-card p { margin: 0; }
 .hm-discogs-card__label { color: var(--text-moderate); }
