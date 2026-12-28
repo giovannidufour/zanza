@@ -3678,6 +3678,9 @@
           .filter(function (x) { return x.heading || x.text; });
         if (f.kind === 'steps') clean[f.name] = (clean[f.name] || []).map(function (x) { return { title: String(x.title || '').trim(), text: String(x.text || '').trim() }; })
           .filter(function (x) { return x.title || x.text; });
+        if (f.kind === 'wordlist') clean[f.name] = CT.wordRows(clean[f.name]).map(function (w) { return { word: String(w.word || '').trim().replace(/\s+/g, ' '), on: w.on !== false }; })
+          .filter(function (w) { return w.word; });
+        if (f.kind === 'checkbox') clean[f.name] = clean[f.name] === undefined || clean[f.name] === null ? !!f.default : !!clean[f.name];
         if (f.kind === 'number') clean[f.name] = /^\d+$/.test(String(clean[f.name]).trim()) ? parseInt(clean[f.name], 10) : clean[f.name];
       });
       var found = CT.problems(key, clean);
@@ -3717,7 +3720,18 @@
     function removeAt(items, i) { var n = (items || []).slice(); n.splice(i, 1); props.onChange(n); }
     if (f.kind === 'text') return h(Z.Input, { id: id, label: f.label, value: v || '', supportText: f.help, onChange: function (e) { props.onChange(e.target.value); } });
     if (f.kind === 'textarea') return h(Z.Input, { id: id, variant: 'text-area', label: f.label, value: v || '', supportText: f.help, rows: 4, onChange: function (e) { props.onChange(e.target.value); } });
+    if (f.kind === 'checkbox') return h(Z.Checkbox, { id: id, label: f.label, checked: v === undefined || v === null ? !!f.default : !!v, onChange: function (e) { props.onChange(e.target.checked); } });
     if (f.kind === 'number') return h(Z.Input, { id: id, label: f.label, value: v === undefined || v === null ? '' : String(v), inputMode: 'numeric', supportText: f.help, onChange: function (e) { props.onChange(e.target.value); } });
+    // wordlist (trade passwords): one row per word, a checkbox to use it or leave it out, Remove; Add word below
+    if (f.kind === 'wordlist') v = CT.wordRows(v);
+    if (f.kind === 'wordlist') return h('div', { className: 'admin-content__list', role: 'group', 'aria-labelledby': id + '-head' },
+      h(Z.ContentGroupHead, { heading: f.label, headingId: id + '-head', help: f.help }),
+      list(v, function (w, i) {
+        return h(Z.LinkRow, { key: i, onRemove: function () { removeAt(v, i); },
+          label: h(Z.Checkbox, { id: id + '-' + i + '-on', label: 'Use', checked: w.on !== false, onChange: function (e) { update(v, i, { on: e.target.checked }); } }),
+          link: h(Z.Input, { id: id + '-' + i + '-word', label: 'Word ' + (i + 1), value: w.word || '', onChange: function (e) { update(v, i, { word: e.target.value }); } }) });
+      }),
+      h('div', null, h(Z.Button, { hierarchy: 'secondary', type: 'button', onClick: function () { props.onChange((v || []).concat([{ word: '', on: true }])); } }, f.addLabel || 'Add')));
     if (f.kind === 'links') return h('div', { className: 'admin-content__list', role: 'group', 'aria-labelledby': id + '-head' },
       h(Z.ContentGroupHead, { heading: f.label, headingId: id + '-head', help: f.help }),
       list(v, function (l, i) {

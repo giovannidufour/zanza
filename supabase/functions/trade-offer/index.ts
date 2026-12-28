@@ -28,20 +28,34 @@ const PHRASE_NOUNS = [
   "selector", "singer", "guitar", "organ", "piano", "trumpet", "saxophone", "harbour", "beach", "rainbow", "lantern", "kite",
 ];
 const pick = (list: string[]) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
-// Gio edits the two lists in admin → Content → "Trade: record page and offer" (site_texts short.trade, fields
-// passwordFirst / passwordSecond, words split by commas or new lines). The lists above are the fallback: no row, an
-// empty field or a database error. Keep them equal to the defaults in packages/content/content.js.
-const words = (v: unknown) => String(v ?? "").split(/[,\n]/).map((w) => w.trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
-async function phraseLists(): Promise<[string[], string[]]> {
+// Gio edits the passwords in admin → Content → "Trade: record page and offer" (site_texts short.trade): usePairs +
+// passwordFirst / passwordSecond (one word from each), useWhole + passwordWhole (complete passwords, used as they
+// are); each list = rows { word, on }, unticked rows left out. Both kinds on = either kind, half the time each. Nothing usable
+// (no row, nothing ticked, empty lists, a database error) = the built-in pairs above; keep them equal to the defaults
+// in packages/content/content.js.
+// a list is rows { word, on } (admin rows with a checkbox each); a plain comma string (first version) still works
+const words = (v: unknown) => (Array.isArray(v) ? v.filter((w) => w && w.on !== false).map((w) => w.word) : String(v ?? "").split(/[,\n]/))
+  .map((w) => String(w ?? "").trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
+const rand = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+async function passwordSettings() {
   const key = env("SUPABASE_ANON_KEY");
   const r = await fetch(`${env("SUPABASE_URL")}/rest/v1/site_texts?select=value&key=eq.short.trade`, { headers: { apikey: key, Authorization: `Bearer ${key}` } })
     .catch(() => null);
   const rows = r && r.ok ? await r.json().catch(() => []) : [];
-  const v = (rows[0] && rows[0].value) || {};
+  // deno-lint-ignore no-explicit-any
+  const v: any = (rows[0] && rows[0].value) || {};
   const first = words(v.passwordFirst), second = words(v.passwordSecond);
-  return [first.length ? first : PHRASE_ADJECTIVES, second.length ? second : PHRASE_NOUNS];
+  return {
+    pairs: v.usePairs !== false, whole: v.useWhole === true ? words(v.passwordWhole) : [],
+    first: first.length ? first : PHRASE_ADJECTIVES, second: second.length ? second : PHRASE_NOUNS,
+  };
 }
-const makePhrase = async () => { const [a, n] = await phraseLists(); return `${pick(a)} ${pick(n)}`; };
+const makePhrase = async () => {
+  const s = await passwordSettings();
+  // both kinds ticked = heads or tails between them, so a short whole list is not drowned by the pairs
+  const useWhole = s.whole.length > 0 && (!s.pairs || rand(2) === 0);
+  return useWhole ? pick(s.whole) : `${pick(s.first)} ${pick(s.second)}`;
+};
 const MAX_RECORDS = 5;
 
 function allowedOrigin(origin: string | null) {
