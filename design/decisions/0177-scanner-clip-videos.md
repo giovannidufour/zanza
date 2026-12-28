@@ -1,6 +1,6 @@
 # 0177 — Scanner: a square video per clip (label of its side + the clip), for Instagram feed and Reels
 
-`2026-11-24` · accepted · Figma: BACKEND → `Scanner`: section `videos · components` (`record video` + notes), `clip slot` (state filled: `outputs` row WAV + Video), `export panel` (`videos to`)
+`2026-11-24` · accepted · Figma: BACKEND → `Scanner`: section `videos components` (`record video` + notes), `clip slot` (state filled: `outputs` row WAV + Video), `export panel` (`videos to`)
 
 **Context.** Gio (2026-11-23) wants videos of the records for Instagram (feed, Reels) and YouTube: the sample with its label. First asked for the whole-record scan in 1:1 and 9:16, then changed his mind: always square, with the label crop. Chose a still image over a spinning record (decision card).
 **Decision.**

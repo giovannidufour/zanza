@@ -1,6 +1,6 @@
 # 0196 — Scanner Price tab: sale type, price and conditions of a draft, written to the listing's own columns
 
-`2026-11-26` · proposed · Figma: BACKEND → `Scanner`: section `price · components` (`price panel` = the Create page's Price block with `price fields` + divider + Conditions block, `price fields` exposed; `price save` = "In the shop" preview lines, Save, Save and next, status); `scanner tabs` gets a third tab and `mode=price`; `media status` gets `kind=price` (some | partial | none) with its own TEXT property `price`; `draft row` shows it after the clips chip; screens "Scanner v3 - price tab, editing" (2601:16571) and "Scanner v3 - price tab, best offer, no cover" (2601:18220)
+`2026-11-26` · proposed · Figma: BACKEND → `Scanner`: section `price components` (`price panel` = the Create page's Price block with `price fields` + divider + Conditions block, `price fields` exposed; `price save` = "In the shop" preview lines, Save, Save and next, status); `scanner tabs` gets a third tab and `mode=price`; `media status` gets `kind=price` (some | partial | none) with its own TEXT property `price`; `draft row` shows it after the clips chip; screens "Scanner v3 - price tab, editing" (2601:16571) and "Scanner v3 - price tab, best offer, no cover" (2601:18220)
 
 **Context.** Gio (2026-11-26): besides Scans and Samples, a tab in the Scanner where he enters prices and conditions of his drafts. Until now they could only be typed in the admin's Create / Edit form, one record at a time.
 **Decision.**

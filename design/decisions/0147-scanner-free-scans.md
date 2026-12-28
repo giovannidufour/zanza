@@ -1,6 +1,6 @@
 # 0147 — Scanner: deselect the draft, Free scans
 
-`2026-11-23` · proposed · Figma: BACKEND → `Scanner`: `draft head` boolean `deselect` (×, default ON); section `free scan · components` → `free scan head`; screen "Scanner v3 - free scan (no draft)"
+`2026-11-23` · proposed · Figma: BACKEND → `Scanner`: `draft head` boolean `deselect` (×, default ON); section `free scan components` → `free scan head`; screen "Scanner v3 - free scan (no draft)"
 
 **Context.** Gio (2026-11-23): once a draft is picked he wants to deselect it, so the scanner works "generic": scans that belong to no draft, scans for himself.
 **Decision.**

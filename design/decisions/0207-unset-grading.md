@@ -1,6 +1,6 @@
 # 0207 — Side A grading "Unset": publish before grading and pricing
 
-`2026-11-27` · accepted · Figma: BACKEND → `Create` → `Side A grading · Unset (0207)` (2626:49649); BACKEND → `Listings` → `Listings · Unset grading (0207)` (2626:49741); COMPONENTS → `product card` boolean `button` (on in the main component)
+`2026-11-27` · accepted · Figma: BACKEND → `Create` → `Side A grading, Unset (0207)` (2626:49649); BACKEND → `Listings` → `Listings, Unset grading (0207)` (2626:49741); COMPONENTS → `product card` boolean `button` (on in the main component)
 
 **Context.** Gio (2026-11-27): an "Unset" in the side A grading list of Create / Edit listing, to publish a record (e.g. on staging) before giving it a grading and a price, and to find later the copies whose grading is still temporary.
 **Decision.**

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The Price tab (decision 0196, Figma page Scanner → `price · components`, screens "Scanner v3 - price tab, …"):
+/// The Price tab (decision 0196, Figma page Scanner → `price components`, screens "Scanner v3 - price tab, …"):
 /// sale type, price and conditions of a draft, the same listing columns the admin's form writes
 /// (packages/listing-draft/listing-draft.js → payloadOf). One source of truth: the app reads and writes those columns.
 

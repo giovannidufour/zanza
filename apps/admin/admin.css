@@ -107,7 +107,7 @@ h1, h2, p { margin: 0; }
 .admin-bulk__message[hidden] { display: none; }
 
 /* Figma BACKEND → Content (decision 0106): list = groups (gap 24; head + rows, gap 8); editor form column 480
-   (Memo), 640 for the page sections (Content - desktop · Shipping); links gap 16, sections gap 24 */
+   (Memo), 640 for the page sections (Content - desktop, Shipping); links gap 16, sections gap 24 */
 .admin-content { gap: 24px; }
 .admin-content__group { display: flex; flex-direction: column; gap: 8px; }
 .admin-content__form { display: flex; flex-direction: column; gap: 16px; max-width: 480px; }
@@ -374,7 +374,7 @@ body[data-player-open] .hm-action-bar { bottom: var(--admin-player-height, 0px);
 .admin-play__defs ul { list-style: none; margin: 0; padding: 0; }
 .admin-play__tools { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* Play → Which shelf (decision 0256; Figma BACKEND → Play → `shelf`, `shelf record`, `crate card`, screen "Play - desktop · shelves").
+/* Play → Which shelf (decision 0256; Figma BACKEND → Play → `shelf`, `shelf record`, `crate card`, screen "Play - desktop, shelves").
    The board: three rows of shelves side by side; a shelf = 1px divider/strong box, padding 8, its records as 40px
    thumbnails. The crate stays at the bottom of the window (above the player) so a card is always within reach.
    Drop target = surface/hover; what is being dragged fades; no motion. */

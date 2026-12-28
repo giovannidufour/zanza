@@ -1,6 +1,6 @@
 # 0118 — Create / Edit listing: status at the top, save feedback
 
-`2026-11-17` · accepted · Figma: BACKEND → `listing form` → `listing status` (2369:23575), `change status` (2369:23585); Create → "Create / Edit side · states (0118)" (2369:23644), side of "Create listing - desktop" and the mobile viewport frame
+`2026-11-17` · accepted · Figma: BACKEND → `listing form` → `listing status` (2369:23575), `change status` (2369:23585); Create → "Create / Edit side, states (0118)" (2369:23644), side of "Create listing - desktop" and the mobile viewport frame
 
 **Context.** Gio: the right column of Create / Edit was scattered (SKU as a read-only field, the save result in a small line, the Status as a read-only field at the very bottom after the Preview, a separate "can no longer be edited" note) and gave no clear feedback after Publish / Update.
 **Decision.**

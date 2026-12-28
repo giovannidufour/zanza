@@ -1,6 +1,6 @@
 # 0199 — Admin Edit listing: Back as a Button + Jump to (listings of the same tab)
 
-`2026-11-27` · proposed · Figma: page `admin` → `listing nav` (2606:47524, boolean `show jump to`, on) and `jump to menu` (2606:47559, content results | no results); page `Trade` → `release option` gets `state=current`; BACKEND → Create: both Create listing frames use `listing nav` (replaces `back link`, removed), state frame "Edit listing · Jump to open" (2606:47612)
+`2026-11-27` · proposed · Figma: page `admin` → `listing nav` (2606:47524, boolean `show jump to`, on) and `jump to menu` (2606:47559, content results | no results); page `Trade` → `release option` gets `state=current`; BACKEND → Create: both Create listing frames use `listing nav` (replaces `back link`, removed), state frame "Edit listing, Jump to open" (2606:47612)
 
 **Context.** Gio (2026-11-27): the Back link of the listing detail should follow the buttons' UI, with a leading icon; next to it a "Jump to" select that opens a menu with the listings of the same category, with image previews and a search field.
 **Decision.**

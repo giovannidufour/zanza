@@ -1,6 +1,6 @@
 # 0106 — Admin Content: Gio edits the shop's texts in his own voice
 
-`2026-11-17` · accepted · Figma: page `Content` (BACKEND, after Settings): components `content group head`, `content row`, `content editor head`, `link row`, `step row`, `admin page intro`; screens Content - desktop / mobile, Content - desktop · Profile, Content - desktop · Shipping, Content - mobile · Contact; note "content behaviour"
+`2026-11-17` · accepted · Figma: page `Content` (BACKEND, after Settings): components `content group head`, `content row`, `content editor head`, `link row`, `step row`, `admin page intro`; screens Content - desktop / mobile, Content - desktop, Profile, Content - desktop, Shipping, Content - mobile, Contact; note "content behaviour"
 
 **Context.** Gio (2026-11-17): today every text change on the shop goes through Claude; he wants an admin section to manage his info and the small texts himself. Today these texts live in `site.json` (owner, comingSoon), `content/legal/*.md` and as constants in `pages/*.js` (trade pitch, How trading works steps, contact, bag and checkout notes, newsletter messages).
 **Decision.**

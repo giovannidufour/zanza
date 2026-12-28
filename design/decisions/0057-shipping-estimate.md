@@ -1,6 +1,6 @@
 # 0057 — Shipping: rate tables, max records per package, an estimate in the bag by country
 
-`2026-11-12` · accepted (Gio: "costruisci") · Figma: BACKEND → `Shipping` (2201:4782), Bag → `bag summary` destination=served | not served (2201:4454), `Bag - desktop · country not served` (2201:4524)
+`2026-11-12` · accepted (Gio: "costruisci") · Figma: BACKEND → `Shipping` (2201:4782), Bag → `bag summary` destination=served | not served (2201:4454), `Bag - desktop, country not served` (2201:4524)
 
 **Context.** Shipping depends on destination, weight and parcel size, all driven by the formats and number of records. Gio sells privately from Germany: carrier rate APIs (DHL business) need a contract, aggregators cost a monthly fee. Stripe Checkout fixes its shipping options when the session is created.
 **Decision.**

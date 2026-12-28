@@ -1,6 +1,6 @@
 # 0256 — Play: Which shelf is a board of shelves Gio makes himself
 
-**Date.** 2026-12-24 · **Status.** accepted · **Asked by.** Gio ("in alto dei box dove posso droppare determinati dischi. Ogni box rappresenta uno shelf… posso creare, eliminare e riorganizzare… al massimo su 2 o 3 righe… in basso in modo random una serie di dischi, 6-7, sempre con la possibilità di fare play… questo perché è quello che faccio nella vita reale") · Figma: BACKEND → `Play` (`shelf`, `crate card`, screen "Play - desktop · shelves"). Replaces the Which shelf round of [0240](0240-admin-play.md).
+**Date.** 2026-12-24 · **Status.** accepted · **Asked by.** Gio ("in alto dei box dove posso droppare determinati dischi. Ogni box rappresenta uno shelf… posso creare, eliminare e riorganizzare… al massimo su 2 o 3 righe… in basso in modo random una serie di dischi, 6-7, sempre con la possibilità di fare play… questo perché è quello che faccio nella vita reale") · Figma: BACKEND → `Play` (`shelf`, `crate card`, screen "Play - desktop, shelves"). Replaces the Which shelf round of [0240](0240-admin-play.md).
 
 **Context.** Which shelf asked one record at a time to pick a style from a list Claude proposed. Gio files records at home on shelves that follow his own order, and wants to do the same here: the shelves are his, not a list.
 

@@ -1,6 +1,6 @@
 # 0089 — Admin on mobile: bar + menu, rows instead of tables, actions at the bottom
 
-`2026-11-15` · accepted · Figma: COMPONENTS → `admin` (page 2299:1725): `admin bar` (device desktop | mobile), `admin menu`, `listing row`, `bulk bar`, `action bar`; BACKEND → Listings: `Listings - mobile`, `· selection`, `Admin menu - mobile · open`; BACKEND → Create: `Create listing - mobile`, `· viewport (sticky actions)`
+`2026-11-15` · accepted · Figma: COMPONENTS → `admin` (page 2299:1725): `admin bar` (device desktop | mobile), `admin menu`, `listing row`, `bulk bar`, `action bar`; BACKEND → Listings: `Listings - mobile`, `· selection`, `Admin menu - mobile, open`; BACKEND → Create: `Create listing - mobile`, `· viewport (sticky actions)`
 
 **Context.** Gio wants to build listings and browse the admin from the phone (photograph a record, list it). At 375px the admin was a desktop page squeezed: the top bar took three rows, the tables ran off the screen (505px), Publish / Save sat above 2800px of form, Shipping's fixed columns did not fit, Label overlapped Country (fixed in #120).
 **Decision.** One breakpoint (`--mobile`, 0004); the JS that must render differently reads the same query (`config.js` → `media.mobile`, from tokens.json by `build.js`).

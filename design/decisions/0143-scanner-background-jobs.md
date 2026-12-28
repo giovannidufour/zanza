@@ -1,6 +1,6 @@
 # 0143 — Scanner: export (and push) run as background jobs, with progress on the draft row and in an activity bar
 
-`2026-11-23` · proposed · Figma: BACKEND → `Scanner`: section `samples · components` → `job progress` (state running | waiting | done | failed), `draft row` (new boolean `progress`), `activity bar` (state running | done | failed); screen "Scanner v3 - samples, assigning" (activity bar at the bottom, SKU 71590 exporting while 48213 is selected)
+`2026-11-23` · proposed · Figma: BACKEND → `Scanner`: section `samples components` → `job progress` (state running | waiting | done | failed), `draft row` (new boolean `progress`), `activity bar` (state running | done | failed); screen "Scanner v3 - samples, assigning" (activity bar at the bottom, SKU 71590 exporting while 48213 is selected)
 
 **Context.** Gio (2026-11-23): exporting 2 clips should show progress, he wants to switch SKU without stopping the export, and the progress must stay visible somewhere.
 **Decision.**

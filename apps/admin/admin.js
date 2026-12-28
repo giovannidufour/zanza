@@ -2769,7 +2769,7 @@
   }
 
   // ── Sell again ────────────────────────────────────────────────────────────
-  /* Figma BACKEND → Create › "Edit listing · sold · side" (decision 0100, Gio 2026-11-15): a sold copy can be put on
+  /* Figma BACKEND → Create › "Edit listing, sold, side" (decision 0100, Gio 2026-11-15): a sold copy can be put on
      sale again as a twin: a NEW listing (new SKU from the trigger of 0020, its own slug) of the same release (same
      pressing: lines, samples, label), with the sold copy's price, conditions, notes and photos, as a draft. The sold
      listing stays sold (its order keeps pointing at it). Then the form opens on the twin to adjust and publish. */
@@ -3060,7 +3060,7 @@
       }) : h('li', { className: 'body-small admin-rows__empty' }, q ? 'Nothing matches “' + query.trim() + '”.' : 'No records yet.')));
   }
 
-  /* Figma BACKEND → Attributes › Artist - desktop · edit (2123:3216) and · split confirm (2123:4664) */
+  /* Figma BACKEND → Attributes › Artist - desktop, edit (2123:3216) and · split confirm (2123:4664) */
   function AttributeForm(props) {
     var mobile = useIsMobile();
     var kind = kindOf(props.kind), isNew = props.id === 'new';

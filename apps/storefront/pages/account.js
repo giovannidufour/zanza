@@ -21,7 +21,7 @@ function AccountNav({ url, view }) {
     h(Z.Tab, { value: 'details', size: 'extra-small', href: url('/account/details/') }, 'Details'));
 }
 
-// Figma: Account - desktop · sign in / · code / · wrong code. Two forms, one shown at a time (scripts/account.js).
+// Figma: Account - desktop, sign in / · code / · wrong code. Two forms, one shown at a time (scripts/account.js).
 // The code request answers the same whether or not the email has orders (no one can test which emails bought here).
 function SignIn() {
   return h('section', { className: 'account-signin', 'data-account-signin': '', hidden: true, 'aria-label': 'Sign in' },
@@ -44,7 +44,7 @@ function SignIn() {
       h('p', { className: 'body-small' }, 'No email? Check your spam folder. You can ask for a new code after 60 seconds.')));
 }
 
-// Figma: Account - desktop · orders / · orders · empty
+// Figma: Account - desktop, orders / · orders · empty
 function Orders({ url }) {
   return h(React.Fragment, null,
     h('ul', { className: 'account-list', 'data-account-orders': '' }),
@@ -55,7 +55,7 @@ function Orders({ url }) {
       h(Z.Button, { hierarchy: 'secondary', href: url('/sale/'), className: 'account-hug' }, 'Browse records for sale')));
 }
 
-// Figma: Account - desktop · order detail. Lines in `main`, status / totals / address / help in `order aside`.
+// Figma: Account - desktop, order detail. Lines in `main`, status / totals / address / help in `order aside`.
 function Order({ url }) {
   const block = (name, children) => h('section', { className: `account-aside__block account-aside__${name}`, 'data-account-block': name }, h(Z.Divider), children);
   const row = (key, label) => h('div', { className: 'account-totals__row' },
@@ -80,7 +80,7 @@ function Order({ url }) {
         h(Z.Button, { key: 'b', hierarchy: 'secondary', href: url('/contact/'), className: 'account-hug account-fill--mobile' }, 'Write to us')])));
 }
 
-// Figma: Account - desktop · details (+ · delete account dialog). "Change email" is left out: orders are found by
+// Figma: Account - desktop, details (+ · delete account dialog). "Change email" is left out: orders are found by
 // email, so a new email would lose them (design/open.md).
 function Details() {
   const block = (name, children) => h('section', { className: 'account-details__block', 'data-account-block': name }, children);

@@ -30,7 +30,7 @@
 .account-list { display: flex; flex-direction: column; gap: var(--medium-small); margin: 0; padding: 0; list-style: none; }
 .account-list > li { display: flex; flex-direction: column; gap: var(--medium-small); }
 
-/* order detail (Figma: Account - desktop · order detail): nav + order (back, heading, lines) in cols 1–8, the aside
+/* order detail (Figma: Account - desktop, order detail): nav + order (back, heading, lines) in cols 1–8, the aside
    (`order aside`) in cols 9–12 from the top of `main` */
 .account-content--order .account-main {
   grid-column: 1 / -1;

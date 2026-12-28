@@ -6,6 +6,6 @@
 
 **Replace on purpose.** Right-click a row → *Push and Replace Admin Files*: the Scanner's files take the place of the admin's for the positions and lines it has (mode `replace`), still without a question.
 
-**Supersedes.** 0142's "ask each time before replacing" and 0165's batch question (Figma `push · replace confirm` 2458:28040 and `push all · replace confirm` 2519:7935 are no longer used).
+**Supersedes.** 0142's "ask each time before replacing" and 0165's batch question (Figma `push, replace confirm` 2458:28040 and `push all, replace confirm` 2519:7935 are no longer used).
 
 **Where.** `apps/scanner/Sources/AppModel.swift` (`push(_:replace:)`, `pushAll`), `AdminPanel.swift` and `ArchiveViews.swift` (row context menu).

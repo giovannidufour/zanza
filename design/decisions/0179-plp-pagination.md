@@ -1,6 +1,6 @@
 # 0179 — PLP pagination: records per page from admin Settings, page numbers with a gap, fluid on desktop
 
-`2026-11-24` · accepted (Gio: "una classica paginazione con successiva, precedente, la pagina in cui sei, il poter cliccare su altre pagine, poter andare alla fine … un limite di prodotti visibili per pagina a 20"; "su desktop vorrei che la paginazione fosse fluid come la griglia"; "Ok, vai") · Figma: page `pagination` → `pagination` (2536:3462, device × position) + `_pagination gap` (2536:2749) + note; page `PLP` → `PLP - desktop / paginated`, `PLP - mobile / paginated`; BACKEND `Settings` → `number setting` + `Settings - desktop · records per page`
+`2026-11-24` · accepted (Gio: "una classica paginazione con successiva, precedente, la pagina in cui sei, il poter cliccare su altre pagine, poter andare alla fine … un limite di prodotti visibili per pagina a 20"; "su desktop vorrei che la paginazione fosse fluid come la griglia"; "Ok, vai") · Figma: page `pagination` → `pagination` (2536:3462, device × position) + `_pagination gap` (2536:2749) + note; page `PLP` → `PLP - desktop / paginated`, `PLP - mobile / paginated`; BACKEND `Settings` → `number setting` + `Settings - desktop, records per page`
 
 **Context.** PLPs listed every record on one page. Gio wants a limit set in the admin (20 to start) and a classic pagination.
 **Decision.**

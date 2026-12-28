@@ -1,6 +1,6 @@
 # 0155 — Create / Edit listing: Save draft and new
 
-`2026-11-23` · accepted · Figma: BACKEND → `listing form` → `action panel` (2120:1908), slot `secondary 2` ON with "Save draft and new" on "Create listing - desktop" and on Create → "Create / Edit side · states (0118)": new, draft · unsaved, error
+`2026-11-23` · accepted · Figma: BACKEND → `listing form` → `action panel` (2120:1908), slot `secondary 2` ON with "Save draft and new" on "Create listing - desktop" and on Create → "Create / Edit side, states (0118)": new, draft · unsaved, error
 
 **Context.** Gio creates many drafts in a row. After Save draft the form stayed on the saved draft and a new one took a trip back to Listings → Create listing.
 **Decision.**

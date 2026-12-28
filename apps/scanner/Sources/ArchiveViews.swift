@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// `environment switch` (0218, Figma `archive · components`): Shop | Archive at the top of the left column;
+/// `environment switch` (0218, Figma `archive components`): Shop | Archive at the top of the left column;
 /// selected = primary (black), the other secondary. ⇧⌘1 / ⇧⌘2.
 struct EnvironmentSwitch: View {
     @ObservedObject var drafts: DraftSession
