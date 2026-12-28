@@ -1248,7 +1248,7 @@
   }
 
   function addToBag(id) {
-    if (!id) return;
+    if (!id || tradeIds[id]) return;   // trade copies are offered, not bought (0345)
     var ids = readBag();
     if (ids.indexOf(id) === -1) { ids.push(id); writeBag(ids); track('bag_add', { listing_id: id, bag_size: ids.length }); }
     // a toast too (owner, decision 0050), even if the button and the header count already change: View bag = the header
@@ -1435,7 +1435,12 @@
     });
   }
   function renderBag() {
-    var ids = readBag();
+    // a copy for trade never stays in the bag (0345: the grid tile once let it in)
+    var ids = readBag(), noTrade = ids.filter(function (id) { return !tradeIds[id]; });
+    if (noTrade.length !== ids.length) {
+      try { window.localStorage.setItem(BAG_KEY, JSON.stringify(noTrade)); } catch (e) { /* ignore */ }
+      ids = noTrade;
+    }
     readBagOffers(false);
     applyStatus();
     var known = renderBagPage(ids);
@@ -1678,6 +1683,7 @@
       syncAddButton(b, holder.getAttribute('data-listing-id'), ids);
     });
     Array.prototype.forEach.call(document.querySelectorAll('[data-add-to-bag]'), function (b) {
+      if (tradeIds[b.getAttribute('data-add-to-bag')]) return;   // 0345
       syncAddButton(b, b.getAttribute('data-add-to-bag'), ids);
     });
     var add = player && player.querySelector('.site-player__add');
@@ -1719,6 +1725,7 @@
   var live = {};        // listing id -> status read from Supabase (fresher: wins over the page)
   var heard = {};       // listing id -> build-time status of a copy queued in the player (kept across pages)
   var holdKind = {};    // listing id -> 'checkout' | 'manual' (reserved copies only)
+  var tradeIds = {};    // listing ids known to be for trade (page or Supabase): never in the bag (decision 0345)
   var lastLiveRead = 0;
   var LIVE_MIN_GAP = 30000;   // ms between two reads (page load, soft navigation, tab back in view)
   function statusFor(id) { return live[id] || seeded[id] || heard[id] || 'available'; }
@@ -1730,6 +1737,10 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-listing-status]'), function (el) {
       var id = listingIdOf(el);
       if (id) seeded[id] = el.getAttribute('data-listing-status');
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-listing-section="trade"]'), function (el) {
+      var id = listingIdOf(el);
+      if (id) tradeIds[id] = true;
     });
   }
   // Reserved -> the "Reserved" dialog (proposal, design/open.md): explains the hold and offers "Notify me" (one email
@@ -1943,6 +1954,7 @@
       var seen = {};
       rows.forEach(function (r) {
         live[r.id] = r.status; seen[r.id] = true;
+        if (r.section === 'trade') tradeIds[r.id] = true;
         if (r.status === 'reserved') holdKind[r.id] = r.checkout_hold === false ? 'manual' : 'checkout';
       });
       // not returned = no longer public (unpublished, archived, deleted): unavailable, like a copy that left the shop
