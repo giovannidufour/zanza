@@ -80,7 +80,10 @@
       state('pending');
       fetch(endpoint, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'confirm', token: token }) })
         .then(function (res) {
-          if (res.ok) state('done', 'You’re subscribed');
+          if (res.ok) {
+            state('done', 'You’re subscribed');
+            if (window.HighmuzikAnalytics) window.HighmuzikAnalytics.track('newsletter_confirmed', {});   // decision 0348: the real signups
+          }
           else if (res.status === 410) state('expired', 'Link expired');
           else state('error', 'Something went wrong');
         })

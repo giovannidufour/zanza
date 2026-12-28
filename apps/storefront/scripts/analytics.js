@@ -19,7 +19,7 @@
   var ph = window.posthog;
 
   function template() {
-    var page = document.querySelector('.hm-page[data-template]');
+    var page = document.querySelector('.hm-page[data-template]') || document.querySelector('body[data-template]');
     return page ? page.getAttribute('data-template') : 'other';
   }
 
@@ -62,8 +62,17 @@
       mask_all_element_attributes: false,
       mask_all_text: false,
       // every event: which page template it happened on
+      // every event: which page template it happened on, and which site (decision 0348: `shop` or `coming_soon`)
       before_send: function (event) {
-        if (event && event.properties) event.properties.template = template();
+        if (event && event.properties) {
+          event.properties.template = template();
+          event.properties.site = config.site || 'shop';
+          // never the part after # (the newsletter confirm link carries its token there, decision 0103)
+          ['$current_url', '$referrer', '$initial_current_url'].forEach(function (k) {
+            var v = event.properties[k];
+            if (typeof v === 'string' && v.indexOf('#') !== -1) event.properties[k] = v.split('#')[0];
+          });
+        }
         return event;
       }
     });
