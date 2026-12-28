@@ -1662,6 +1662,10 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-link-row__link { flex: 1 1 auto; min-width: 0; }
 .hm-link-row .hm-input { width: 100%; }
 .hm-link-row > .hm-button { flex: none; }
+/* a Checkbox in the label slot (admin Content, trade passwords: Figma `word row`): centred on the 38px field, not on the
+   row's bottom line: (38 field - 24 box) / 2 = 7 */
+.hm-link-row:not([data-layout="stacked"]) > .hm-link-row__label > .hm-checkbox { margin-bottom: 7px; }
+@media (--mobile) { .hm-link-row > .hm-link-row__label > .hm-checkbox { margin-bottom: 0; } }   /* stacked: no field beside it */
 .hm-link-row[data-layout="stacked"] { flex-direction: column; align-items: stretch; gap: 8px; }
 .hm-link-row[data-layout="stacked"] > .hm-link-row__label { flex: none; }
 .hm-link-row[data-layout="stacked"] > .hm-button { align-self: flex-start; }
