@@ -8,3 +8,5 @@
 **Where.** `packages/ui/components.js` (`icon-arrow-up`, `icon-arrow-down`, `ArrowUpIcon`, `ArrowDownIcon`), `apps/storefront/pages/trade.js` (`OfferHead`, given column), `apps/storefront/trade.css` (`.offer-head`, `.trade-given__list`), `apps/storefront/scripts/site.js` (`showGiven`, release title / thumb kept on the hidden input), `packages/content/content.js` (introduce default).
 
 Gio 2026-12-28, later: no signature ("— Gio") anywhere: removed from the trade note (PDP), the trade offer sent state and the Best offer pages (Figma `trade note`, `offer sent`, `offer sent · price`, `offer pay`; DS `TradeNote` loses `signature`). The offer target lines (release, record, cover) stack on their own lines instead of being joined by a middle dot.
+
+**Addendum 2026-12-28 (Instagram link).** "Send it on Instagram" opens Gio's Instagram profile (`https://www.instagram.com/<handle>/`), no longer `ig.me/m/<handle>`: on desktop Chrome ig.me lands on `instagram.com/m/<handle>`, which says "Sorry, this page isn't available". The profile has a Message button on the web and in the app. Rule: no ig.me links; Facebook keeps m.me, Discogs the compose link.
