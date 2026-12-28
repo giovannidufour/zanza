@@ -112,8 +112,9 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean
   const sale = products.filter((p) => p.listing.section === 'sale' && !p.listing.bargain);
   // the shelves follow Gio's order of admin → Listings → Live (decision 0232, replaces 0129's "home stays by date"):
-  // products arrive sorted by sort_order (byListingOrder), Live = available + reserved
-  const onSale = sale.filter((p) => ['available', 'reserved'].includes(p.listing.status));
+  // products arrive sorted by sort_order (byListingOrder), Live = available + reserved. Sold records too, in their place
+  // (Gio 2026-12-28, decision 0337, as the PLPs since 0334): they read "Sold out"
+  const onSale = sale.filter((p) => ['available', 'reserved', 'sold'].includes(p.listing.status));
   const newIn = onSale.slice(0, SHELF_COUNT);
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
   const nl = site.newsletter || {};
