@@ -175,7 +175,8 @@
       name: p.name || '', djName: p.djName || '', bio: p.bio || '',
       links: (p.links || []).filter(function (l) { return l && l.label && l.href; }),
       discogs: dg ? { username: dg, href: 'https://www.discogs.com/user/' + dg, stats: p.discogsStats || '', message: 'https://www.discogs.com/messages/compose?to=' + dg } : {},
-      instagram: ig ? { handle: ig, href: 'https://www.instagram.com/' + ig + '/', message: 'https://ig.me/m/' + ig } : {},
+      // Instagram: the profile, not ig.me/m/ (on desktop it lands on instagram.com/m/<user>, "page isn't available"); the profile has a Message button on web and app (2026-12-28)
+      instagram: ig ? { handle: ig, href: 'https://www.instagram.com/' + ig + '/', message: 'https://www.instagram.com/' + ig + '/' } : {},
       facebook: fb ? { href: fb, message: fbSlug ? 'https://m.me/' + fbSlug : '' } : {}
     };
   }
