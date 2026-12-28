@@ -2320,7 +2320,7 @@
           form.hidden = true;
           if (sent) sent.hidden = false;
           var title = document.querySelector('[data-offer-title]');
-          if (title) { title.textContent = 'Offer sent'; title.setAttribute('tabindex', '-1'); title.focus(); }
+          if (title) { title.textContent = 'Proposal sent'; title.setAttribute('tabindex', '-1'); title.focus(); }
           window.scrollTo(0, 0);
         })
         .catch(function () {
