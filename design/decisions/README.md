@@ -335,6 +335,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0343](0343-step-number-circle.md) | Step: number in a 40 circle, title body/large, body body/small; How trading works texts by Gio; mobile drawn | 2026-12-28 |
 | [0344](0344-trade-plp-how-link.md) | For trade: a How trading works collection card on top of the list, as wide as the list | 2026-12-28 |
 | [0345](0345-trade-never-in-bag.md) | Trade copies never go in the bag: the grid tile shows Make an offer / its state; site.js refuses and removes trade ids | 2026-12-28 |
+| [0346](0346-newsletter-sent-box.md) | Newsletter success answer in a surface/support-1 box, body/medium (all newsletter forms); errors stay plain | 2026-12-28 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
 | [0330](0330-widescreen-16x9-video.md) | 16:9 video (1920×1080): label full height + grooves left and right, as 4:3; admin, server, Scanner, Images, A+B | accepted |
 | [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live grey, staging `support-1`, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
