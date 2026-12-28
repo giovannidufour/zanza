@@ -7,14 +7,23 @@
 /* Figma: the store name stands alone, no rule under it (the divider is under the title) */
 .coming-soon__header .hm-header__rule { display: none; }
 
-/* Figma `intro`: half the page on desktop (503 of 1008 = 6 of 12 columns, gutter-small), full width on mobile */
+/* Figma `content` (decision 0332): intro + illustration, two halves (6 + 6 columns, gutter-small) on desktop; on mobile
+   the illustration wraps under the intro (row gap medium-small) */
+.coming-soon__content {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--medium-small) var(--gutter-small);
+  align-items: start;
+}
+/* Figma `intro` */
 .coming-soon__intro {
   display: flex;
   flex-direction: column;
   gap: var(--medium-small);
-  width: calc((100% - var(--gutter-small)) / 2);
   color: var(--text-strong);
 }
+/* Figma `illustration` (instance of `zanza logo`, blend multiply): black on transparent PNG, square, pixels kept sharp */
+.coming-soon__illustration { display: block; width: 100%; height: auto; aspect-ratio: 1; object-fit: contain; image-rendering: pixelated; }
 .coming-soon__title, .coming-soon__text { margin: 0; }
 /* links inside running text are underlined (decision 0076 rule, WCAG 1.4.1) */
 .coming-soon__intro a { color: inherit; text-decoration: underline; }
@@ -36,5 +45,5 @@
 .coming-soon .newsletter-confirm p { margin: 0; }
 
 @media (--mobile) {
-  .coming-soon__intro { width: auto; }
+  .coming-soon__content { grid-template-columns: minmax(0, 1fr); }
 }
