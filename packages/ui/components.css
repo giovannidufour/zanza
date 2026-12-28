@@ -491,7 +491,11 @@ a.hm-tag:focus-visible,
   color: var(--action-floating-foreground-default);
   /* type: label carries body-medium */
   white-space: nowrap;
+  max-width: 100%;          /* never wider than its row (a long track name widened the PDP at 320 px) */
+  text-align: left;
 }
+/* a track name longer than the row breaks onto a second line; short ones stay on one line */
+.hm-player-button__label { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
 .hm-player-button[data-state="hover"]    { color: var(--action-floating-foreground-hover);    background: var(--action-floating-background-hover); }
 @media (hover: hover) { .hm-player-button:hover { color: var(--action-floating-foreground-hover); background: var(--action-floating-background-hover); } }   /* 0043 */
 .hm-player-button:active,
@@ -1175,7 +1179,9 @@ body[data-drawer-docked] { padding-right: min(480px, 100vw); }
   background: var(--surface-support-1);
   color: var(--text-strong);
   white-space: nowrap;
+  max-width: 100%;          /* never wider than its row: a long name ends in "…" (the chip has one fixed height) */
 }
+.hm-entity-chip__label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .hm-entity-chip__remove {
   display: inline-flex; align-items: center; justify-content: center;
   width: 24px; height: 24px; flex: none;
