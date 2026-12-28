@@ -6,8 +6,10 @@
 - Shop: no `/shelves/` pages, no "Shelves" tab in the header, no "Shelves" / "Browse shelves" in the mobile menu. Removed: `pages/shelves.js`, `content/shelves-preview.json`, the build block, `loadHidden`, the `shelves_preview` template, the page and row styles, `initShelvesRow`, the narrower header search (three tabs fit again at 280).
 - Admin: Settings → "Shelves in the shop" and Which shelf → Edit views → "Show this view in the shop" / "Open the shop page" are gone, with the automatic sending of the view.
 - Stays: admin → Play → Which shelf as it is (views, kinds, ties to genres and tags, main view, Apply to listings): it is how Gio manages genres and tags. What the shelves decided reaches the shop through genres, tags, nested filters and the home, not through pages of their own.
-- Stays in the design system: `Tag` `kind` (0278), `FilterChildren` (0296), `GenreLinks` at 44 (0302), `MenuLayer` `back` and the menu's level mechanics (no level uses them now).
+- Stays in the design system: `Tag` `kind` (0278), `FilterChildren` (0296), `GenreLinks` at 44 (0302), `MenuLayer` `back` (a generic prop, no user now). The level mechanics of the mobile menu (`initMenu`, 0271) are removed with the levels.
 
 **Rule.** Shelves are an admin tool. The shop shows genres, tags and collections, never the shelves themselves.
 
 **Open (design/open.md).** `MenuLayer` `back` without a user; the orphan `site_texts` row `preview.shelves`.
+
+**Asked again.** Gio 2026-12-28: "ti avevo detto di eliminare ogni riferimento agli shelves".
