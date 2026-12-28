@@ -2272,7 +2272,10 @@
           var text = el('div', 'offer-target__text');
           text.appendChild(el('p', 'offer-target__label body-small', 'Record ' + (i + 1)));
           text.appendChild(el('p', 'body-large', name));
-          text.appendChild(el('p', 'body-small', ['Record ' + media, sleeve === 'none' ? 'No cover' : sleeve ? 'Cover ' + sleeve : ''].filter(Boolean).join(' \u00b7 ')));
+          // one fact per line, never a middle dot (Gio 2026-12-28)
+          var grades = el('p', 'body-small', 'Record: ' + media);
+          if (sleeve) { grades.appendChild(document.createElement('br')); grades.appendChild(document.createTextNode(sleeve === 'none' ? 'No cover' : 'Cover: ' + sleeve)); }
+          text.appendChild(grades);
           item.appendChild(text);
           list.appendChild(item);
         });

@@ -1056,8 +1056,6 @@ export interface TradeNoteProps extends HTMLAttributes<HTMLDivElement> {
   title?: ReactNode;
   /** Heading level of the title. @default 2 */
   headingLevel?: 2 | 3 | 4;
-  /** Figma `signature`, e.g. "— Gio". */
-  signature?: ReactNode;
   /** Figma `body`. */
   children?: ReactNode;
 }

@@ -36,20 +36,21 @@ function TradeActions({ product, site, url }) {
             listing.status === 'traded' ? 'Traded' : 'Reserved'),
       h('p', { className: 'body-small' }, T(site, open ? 'pitch' : listing.status === 'traded' ? 'traded' : 'reserved')),
       h('a', { className: 'trade-link trade-actions__link body-small', href: url('/how-trading-works/') }, 'How trading works')),
-    copy.notes ? h(Z.TradeNote, { signature: `— ${(site.owner || {}).name || ''}` }, copy.notes) : null,
+    copy.notes ? h(Z.TradeNote, null, copy.notes) : null,   // no signature (Gio 2026-12-28)
     h(OwnerDiscogs, { site, label: 'Who you’re trading with' }));
 }
 
 // Figma `offer target`: the record the offer is for
 function OfferTarget({ product, url, label = 'You want' }) {
   const { release, copy } = product;
-  const grades = [grading(copy), coverGrading(copy)].filter(Boolean).join(' · ');
+  // one fact per line, never a middle dot between them (Gio 2026-12-28)
+  const lines = [releaseInfo(release), grading(copy), coverGrading(copy)].filter(Boolean);
   return h('div', { className: 'offer-target' },
     release.cover ? h('img', { className: 'offer-target__image', src: smallImageUrl(product, release.cover, 80, url), alt: '', width: 80, height: 80 }) : null,
     h('div', { className: 'offer-target__text' },
       h('p', { className: 'offer-target__label body-small' }, label),
       h('p', { className: 'body-large' }, productName(release)),
-      h('p', { className: 'body-small' }, [releaseInfo(release), grades].filter(Boolean).join(' · ')),
+      h('p', { className: 'body-small' }, lines.map((l, i) => [i ? h('br', { key: 'b' + i }) : null, l])),
       h('a', { className: 'trade-link body-small', href: productHref(product, url) }, 'Back to the record')));
 }
 
@@ -143,7 +144,6 @@ function Offer({ product, site, url }) {
             h('span', { className: 'hm-visually-hidden' }, ' (opens in a new tab)')))),
         h('p', { className: 'body-medium' }, 'Then I read your offer myself and answer you by email within ', String(days),
           ' days. If it\u2019s a yes, we work out the details together.'),
-        h('p', { className: 'trade-sent__signature body-small' }, `— ${owner.name || ''}`),
         h(Z.Button, { hierarchy: 'secondary', href: url('/trade/') }, 'More records for trade')),
       // "You give" recap (Gio's sketch 2026-12-28, decision 0339): filled and shown by site.js after a successful send
       h('div', { className: 'trade-col trade-col--3 trade-given', hidden: true, 'data-offer-given': '' }, h(Z.Divider),

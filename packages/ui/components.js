@@ -1070,15 +1070,14 @@
 
 
   /* ── Trade (Figma page `Trade`, proposal 2026-11-12) ─────────────────────
-     TradeNote: `trade note` — title label/small, body body/medium, signature body/small text/moderate; gap 8 (small).
+     TradeNote: `trade note` — title label/small, body body/medium; gap 8 (small). No signature (Gio 2026-12-28).
      DiscogsCard: `discogs card` — 1px border-divider/strong, padding 8 (small), gap 4: label body/small text/moderate,
        handle body/large, stats body/medium, link body/medium underlined (boolean `link`).
      Step: `step` (was `trade step`, decision 0152) — number label/large (24 wide) + title label/medium + body body/medium; gap 16 (medium-small), text gap 4. */
   function TradeNote(props) {
-    return h('div', Object.assign({}, omit(props, ['title', 'signature', 'className', 'children', 'headingLevel']), { className: cx('hm-trade-note', props.className) }),
+    return h('div', Object.assign({}, omit(props, ['title', 'className', 'children', 'headingLevel']), { className: cx('hm-trade-note', props.className) }),
       h('h' + (props.headingLevel || 2), { className: 'hm-trade-note__title label-small' }, props.title || 'Why it’s not for sale'),
-      h('div', { className: 'hm-trade-note__body body-medium' }, props.children),
-      props.signature ? h('p', { className: 'hm-trade-note__signature body-small' }, props.signature) : null);
+      h('div', { className: 'hm-trade-note__body body-medium' }, props.children));
   }
   function DiscogsCard(props) {
     return h('div', Object.assign({}, omit(props, ['label', 'handle', 'stats', 'href', 'linkLabel', 'className']), { className: cx('hm-discogs-card', props.className) }),
