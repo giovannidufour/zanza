@@ -257,6 +257,8 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
       facets.length ? h(PlpFilters, { facets, hidden: hiddenFacetsOf(allProducts), sorts: sortsFor(section), showSold, showBargain }) : null,
       h('main', { className: 'plp-list', id: 'plp-list', 'data-per-page': perPage },
         search || wantlist || collection ? null : h('h1', { className: 'plp-list__title' }, SECTION_LABEL[section]),
+        // Gio 2026-12-28 (decision 0344): For trade opens with a collection card to How trading works, as wide as the list
+        section === 'trade' ? h(Z.CollectionCard, { className: 'plp-list__how', href: url('/how-trading-works/'), label: 'How trading works' }) : null,
         wantlist ? groupHeading('exact', 'Exact matches') : null,
         wantlist ? groupHeading('other', 'Other pressings') : null,
         // no device: responsive card (desktop variant on PLP - desktop, mobile variant on PLP - mobile)
