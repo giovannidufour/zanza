@@ -91,10 +91,10 @@
         { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'Tell me who you are and where I can see your music activity: I’ll share mine with you, and that’s how we learn to trust each other.' },
         { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' },
         { name: 'usePairs', kind: 'checkbox', label: 'Two words, one from each list', section: 'Password after an offer', sectionHelp: 'The trader gets a password and sends it to you from their profiles. Tick the kinds to use: with both, each offer takes one kind or the other, half the time each. With none ticked, the two-word lists are used.', default: true },
-        { name: 'passwordFirst', kind: 'textarea', label: 'Password, first word', help: 'One word from this list and one from the next (e.g. “golden riddim”). Words separated by commas.', default: 'golden, mellow, sunny, heavy, deep, sweet, easy, lucky, humble, steady, rolling, gentle, bright, warm, happy, quiet, rocking, lively, silver, crystal, early, midnight, tropical, sunday, smooth, solid, bold, rare, dusty, classic, fresh, cool, kind, proud, brave, merry, calm, slow, loud, little, big, lazy, velvet, summer, morning, green, red, blue' },
-        { name: 'passwordSecond', kind: 'textarea', label: 'Password, second word', help: 'Words separated by commas. An empty list uses the starting words.', default: 'riddim, bassline, dubplate, vinyl, groove, melody, harmony, horn, drum, echo, needle, turntable, crate, sleeve, label, pressing, record, speaker, island, sunrise, sunset, breeze, mango, coconut, lion, dove, palm, river, mountain, garden, market, dance, session, tune, chorus, version, selector, singer, guitar, organ, piano, trumpet, saxophone, harbour, beach, rainbow, lantern, kite' },
+        { name: 'passwordFirst', kind: 'wordlist', label: 'Password, first word', help: 'One word from this list and one from the next (e.g. “golden riddim”). Untick a row to leave it out without deleting it.', addLabel: 'Add word', default: [{ word: 'golden', on: true }, { word: 'mellow', on: true }, { word: 'sunny', on: true }, { word: 'heavy', on: true }, { word: 'deep', on: true }, { word: 'sweet', on: true }, { word: 'easy', on: true }, { word: 'lucky', on: true }, { word: 'humble', on: true }, { word: 'steady', on: true }, { word: 'rolling', on: true }, { word: 'gentle', on: true }, { word: 'bright', on: true }, { word: 'warm', on: true }, { word: 'happy', on: true }, { word: 'quiet', on: true }, { word: 'rocking', on: true }, { word: 'lively', on: true }, { word: 'silver', on: true }, { word: 'crystal', on: true }, { word: 'early', on: true }, { word: 'midnight', on: true }, { word: 'tropical', on: true }, { word: 'sunday', on: true }, { word: 'smooth', on: true }, { word: 'solid', on: true }, { word: 'bold', on: true }, { word: 'rare', on: true }, { word: 'dusty', on: true }, { word: 'classic', on: true }, { word: 'fresh', on: true }, { word: 'cool', on: true }, { word: 'kind', on: true }, { word: 'proud', on: true }, { word: 'brave', on: true }, { word: 'merry', on: true }, { word: 'calm', on: true }, { word: 'slow', on: true }, { word: 'loud', on: true }, { word: 'little', on: true }, { word: 'big', on: true }, { word: 'lazy', on: true }, { word: 'velvet', on: true }, { word: 'summer', on: true }, { word: 'morning', on: true }, { word: 'green', on: true }, { word: 'red', on: true }, { word: 'blue', on: true }] },
+        { name: 'passwordSecond', kind: 'wordlist', label: 'Password, second word', help: 'Untick a row to leave it out. An empty list uses the starting words.', addLabel: 'Add word', default: [{ word: 'riddim', on: true }, { word: 'bassline', on: true }, { word: 'dubplate', on: true }, { word: 'vinyl', on: true }, { word: 'groove', on: true }, { word: 'melody', on: true }, { word: 'harmony', on: true }, { word: 'horn', on: true }, { word: 'drum', on: true }, { word: 'echo', on: true }, { word: 'needle', on: true }, { word: 'turntable', on: true }, { word: 'crate', on: true }, { word: 'sleeve', on: true }, { word: 'label', on: true }, { word: 'pressing', on: true }, { word: 'record', on: true }, { word: 'speaker', on: true }, { word: 'island', on: true }, { word: 'sunrise', on: true }, { word: 'sunset', on: true }, { word: 'breeze', on: true }, { word: 'mango', on: true }, { word: 'coconut', on: true }, { word: 'lion', on: true }, { word: 'dove', on: true }, { word: 'palm', on: true }, { word: 'river', on: true }, { word: 'mountain', on: true }, { word: 'garden', on: true }, { word: 'market', on: true }, { word: 'dance', on: true }, { word: 'session', on: true }, { word: 'tune', on: true }, { word: 'chorus', on: true }, { word: 'version', on: true }, { word: 'selector', on: true }, { word: 'singer', on: true }, { word: 'guitar', on: true }, { word: 'organ', on: true }, { word: 'piano', on: true }, { word: 'trumpet', on: true }, { word: 'saxophone', on: true }, { word: 'harbour', on: true }, { word: 'beach', on: true }, { word: 'rainbow', on: true }, { word: 'lantern', on: true }, { word: 'kite', on: true }] },
         { name: 'useWhole', kind: 'checkbox', label: 'Whole passwords, used as they are', default: false },
-        { name: 'passwordWhole', kind: 'textarea', label: 'Whole passwords', help: 'Each one is a complete password (e.g. “one love”), not combined. Separated by commas.', default: '' },
+        { name: 'passwordWhole', kind: 'wordlist', label: 'Whole passwords', help: 'Each row is a complete password (e.g. “one love”), not combined.', addLabel: 'Add password', default: [] },
         { name: 'replyDays', kind: 'number', label: 'Reply within (days)', help: 'After sending: “I answer you by email within N days.”', default: 3 }
       ] }
   ];
@@ -197,6 +197,12 @@
     return String(text || '').replace(/\r/g, '').split(/\n\s*\n/).map(function (p) { return p.trim(); }).filter(Boolean);
   }
 
+  // a wordlist value: rows { word, on }; a comma string (the first version of the trade passwords) becomes rows
+  function wordRows(v) {
+    if (Array.isArray(v)) return v.filter(function (w) { return w && typeof w === 'object'; });
+    return String(v || '').split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean).map(function (w) { return { word: w, on: true }; });
+  }
+
   // what blocks a Save (shown inline, nothing saved): unknown {{key}}, unbalanced {{#trade}}, empty required parts
   function problems(key, value) {
     var b = blockOf(key), out = [];
@@ -212,6 +218,7 @@
       var v = value[f.name];
       if (f.kind === 'text' || f.kind === 'textarea') checkText(f.label, v);
       if (f.kind === 'number' && !(Number.isInteger(v) && v > 0)) out.push(f.label + ': a whole number of days.');
+      if (f.kind === 'wordlist') wordRows(v).forEach(function (w, i) { checkText(f.label + ' ' + (i + 1), w.word); });
       if (f.kind === 'links') (v || []).forEach(function (l, i) {
         if (!String(l.label || '').trim() || !/^https?:\/\/\S+$/.test(String(l.href || '').trim())) out.push('Link ' + (i + 1) + ': a label and a link starting with https://.');
       });
@@ -233,6 +240,6 @@
   function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
 
   return { GROUPS: GROUPS, BLOCKS: BLOCKS, KNOWN_KEYS: KNOWN_KEYS, blockOf: blockOf, defaults: defaults, pageTitles: pageTitles,
-    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems,
+    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems, wordRows: wordRows,
     sectionsFromMarkdown: sectionsFromMarkdown, markdownFromSections: markdownFromSections };
 });

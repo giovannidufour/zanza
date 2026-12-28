@@ -30,10 +30,12 @@ const PHRASE_NOUNS = [
 const pick = (list: string[]) => list[crypto.getRandomValues(new Uint32Array(1))[0] % list.length];
 // Gio edits the passwords in admin → Content → "Trade: record page and offer" (site_texts short.trade): usePairs +
 // passwordFirst / passwordSecond (one word from each), useWhole + passwordWhole (complete passwords, used as they
-// are); lists split by commas or new lines. Both kinds on = either kind, half the time each. Nothing usable
+// are); each list = rows { word, on }, unticked rows left out. Both kinds on = either kind, half the time each. Nothing usable
 // (no row, nothing ticked, empty lists, a database error) = the built-in pairs above; keep them equal to the defaults
 // in packages/content/content.js.
-const words = (v: unknown) => String(v ?? "").split(/[,\n]/).map((w) => w.trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
+// a list is rows { word, on } (admin rows with a checkbox each); a plain comma string (first version) still works
+const words = (v: unknown) => (Array.isArray(v) ? v.filter((w) => w && w.on !== false).map((w) => w.word) : String(v ?? "").split(/[,\n]/))
+  .map((w) => String(w ?? "").trim().replace(/\s+/g, " ").slice(0, 40)).filter(Boolean);
 const rand = (n: number) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
 async function passwordSettings() {
   const key = env("SUPABASE_ANON_KEY");
