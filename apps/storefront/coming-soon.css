@@ -7,14 +7,15 @@
 /* Figma: the store name stands alone, no rule under it (the divider is under the title) */
 .coming-soon__header .hm-header__rule { display: none; }
 
-/* Figma `content` (decision 0332): intro + illustration, two halves (6 + 6 columns, gutter-small) on desktop; on mobile
-   the illustration wraps under the intro (row gap medium-small) */
+/* Figma `coming soon` device=desktop → `content` (decision 0332): illustration | side (logo + intro), two halves (6 + 6
+   columns, gutter-small); device=mobile: one column, side first, then the illustration (gap medium-small) */
 .coming-soon__content {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--medium-small) var(--gutter-small);
   align-items: start;
 }
+.coming-soon__side { display: flex; flex-direction: column; gap: var(--medium-small); min-width: 0; }
 /* Figma `intro` */
 .coming-soon__intro {
   display: flex;
@@ -46,4 +47,5 @@
 
 @media (--mobile) {
   .coming-soon__content { grid-template-columns: minmax(0, 1fr); }
+  .coming-soon__illustration { order: 1; }
 }
