@@ -325,7 +325,7 @@ for (const product of products) {
 // Sold copies stay too, behind the "Show sold out" filter, ticked by default (Gio 2026-11-12, Figma page `Search`)
 // Every PLP: for sale first, sold at the end (Gio 2026-11-24, decision 0174: Plp.soldLast; off for now, decision 0334)
 const forSale = Plp.soldLast(products.filter(p => p.listing.section === 'sale' && ['available', 'reserved', 'sold'].includes(p.listing.status)));
-writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall records for sale', description: 'Reggae and dancehall records for sale from a DJ\u2019s own crates: 7\u201d, 12\u201d and LPs, every copy graded side by side, with samples to listen to.', robots: forSale.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) });
+writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall records for sale', description: 'Reggae and dancehall records for sale from a DJ\u2019s own crates: 7\u201d, 10\u201d, 12\u201d and LPs, every copy graded side by side, with samples to listen to.', robots: forSale.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) });
 
 // Bargain crate (Gio 2026-11-27, decision 0201; Figma PLP - desktop / bargain crate): the sale records flagged in the
 // admin, the third header tab. On the other PLPs they stay hidden until "Show bargain crate" is ticked (pages/plp.js).
@@ -449,7 +449,7 @@ const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
-writePage('index.html', { template: 'home', title: Home.title, description: 'Reggae and dancehall records on vinyl from a DJ\u2019s own crates: 7\u201d, 12\u201d and LPs, graded side by side, with samples of every record.',
+writePage('index.html', { template: 'home', title: Home.title, description: 'Reggae and dancehall records on vinyl from a DJ\u2019s own crates: 7\u201d, 10\u201d, 12\u201d and LPs, graded side by side, with samples of every record.',
   jsonLd: SEO.homeJsonLd({ sameAs: site.identityEnabled ? (site.owner.links || []).map(l => l.href).filter(h => /^https:\/\/(www\.)?(instagram|discogs)\.com\/./.test(h)) : [] }), body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks, newsletterAfter: nlAfter })), footerNewsletter: false });
 // Cloudflare Pages response headers (target pages only). Until launch the shop lives on staging.highmuzik.com
 // (behind Cloudflare Access) and store-front-6fx.pages.dev: neither may be indexed (site.json → noindex).
