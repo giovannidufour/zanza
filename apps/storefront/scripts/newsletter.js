@@ -57,7 +57,7 @@
       // analytics (decision 0131): only where the shop loads it (not the coming-soon page); never the address
       if (window.HighmuzikAnalytics) window.HighmuzikAnalytics.track('newsletter_signup', { source: location.pathname });
       if (row) row.hidden = true;
-      show(status, 'Almost done: we sent a link to ' + email.value.trim() + '. Click it to confirm.', 'sent');
+      show(status, 'Almost done: I sent a link to ' + email.value.trim() + '. Click it to confirm.', 'sent');
       status.focus();   // the button is gone: keep focus where the answer is
     }).catch(native);
   });
