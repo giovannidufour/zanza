@@ -20,7 +20,7 @@ import "./shipping.js";
 const Shipping = (globalThis as any).HighmuzikShipping;
 const env = (k: string) => Deno.env.get(k) ?? "";
 const clip = (v: unknown, max: number) => String(v ?? "").trim().slice(0, max);
-const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
+const euro = (cents: number) => `${(cents / 100).toFixed(2).replace(/\.00$/, "")}€`;   // as the shop: 25€, 15.50€
 const TOKEN = /^[0-9a-f]{64}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SESSION = /^cs_(test|live)_[A-Za-z0-9]+$/;
@@ -149,10 +149,10 @@ Deno.serve(async (req) => {
     if (r.result === "unavailable") return json({ error: "unavailable" }, 409);
     if (r.result === "too_many") return json({ error: "too_many" }, 429);
     const link = `${origin}/offer/confirm/?t=${r.token}`;
-    const text = [`You offered ${euro(amount)} for ${r.name}, shipping to ${countryName(country)} not included.`, "",
-      `Confirm it here: ${link}`, "", "The link works for 24 hours. Your offer reaches me only after you confirm it.",
-      "If it wasn't you, ignore this email.", "", store].join("\n");
-    const sent = await send(email, `Please confirm your email: ${r.name}`, text);
+    const text = [`You offered ${euro(amount)} for ${r.name}, plus shipping to ${countryName(country)}.`, "",
+      `Confirm it here: ${link}`, "", "The link works for 24 hours. I see your offer only after you confirm it. If it wasn't you, ignore this email.",
+      "", `Gio (${store})`].join("\n");
+    const sent = await send(email, `${store}: confirm your offer for ${r.name}`, text);
     if (!sent) return json({ error: "Could not send the email." }, 502);
     return json({ ok: true });
   }

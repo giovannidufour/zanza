@@ -1,0 +1,8 @@
+# 0353 — Transactional emails speak as Gio and sign "Gio (HIGHMUZIK)"
+
+`2026-12-29` · accepted (Gio, thread "Improve transactional emails": signature "Gio (HIGHMUZIK)", keep "HIGHMUZIK:" in subjects, prices "25€", copy A–H "tutto ok") · Figma: page `Emails` (components `email envelope`, `email paragraph`, `email label`, `email link`, `email link line`, `email signature`)
+
+**Context.** The emails were written in seven Edge Functions with no shared rules: "I" in most, "we" in It's back and the newsletter, signed "HIGHMUZIK" (or nothing), prices "€25" while the shop shows "25€", some subjects with the store name and some without. Nothing was drawn in Figma.
+**Decision.** Every email to a customer is written by Gio in the first person and ends with **"Gio (HIGHMUZIK)"** (the store name from `STORE_NAME`). Every subject starts with **"HIGHMUZIK: "**. Prices are written as in the shop: **25€**, **15.50€**. The order confirmation links the account (`/account/`) and says "I'll email you the tracking number when it ships". The Best offer confirmation subject names the offer, not the email address ("HIGHMUZIK: confirm your offer for …"). Emails to Gio keep their wording; only the price format changes.
+**Rule.** A new or changed customer email: first person, subject "HIGHMUZIK: …", prices "25€", last line "Gio (HIGHMUZIK)"; draw it on the Figma `Emails` page as the client shows it (no template: client font, client link colour).
+**Where.** `supabase/functions/stripe-webhook`, `offer`, `offer-decide`, `notify-back-in-stock`, `newsletter` (redeploy each after merge). Open: order shipped email (promised, not built), Supabase Auth sign-in template (dashboard only), shared template file.

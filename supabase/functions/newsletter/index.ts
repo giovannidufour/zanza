@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
 
   let b: any;
   try { b = await req.json(); } catch { return json({ error: "Bad request." }, 400); }
-  const store = env("STORE_NAME") || "the shop";
+  const store = env("STORE_NAME") || "HIGHMUZIK";
 
   if (b.action === "subscribe") {
     if (clip(b.website, 200)) return json({ ok: true });   // honeypot: pretend it went through
@@ -108,14 +108,15 @@ Deno.serve(async (req) => {
     const source = clip(b.source, 200).startsWith("/") ? clip(b.source, 200) : "/";
     const link = `${origin}/newsletter/confirm/#${await makeToken({ e: email, t: Date.now(), s: source })}`;
     const text = [`Confirm your subscription to the ${store} newsletter:`, "", link, "",
-      "The link works for 7 days. If you didn't sign up, ignore this email: you won't hear from us again."].join("\n");
+      "The link works for 7 days. If you didn't sign up, ignore this email: you won't hear from me again.", "", `Gio (${store})`].join("\n");
     const html = `<p>Confirm your subscription to the ${escapeHtml(store)} newsletter:</p>` +
       `<p><a href="${escapeHtml(link)}">Confirm subscription</a></p>` +
-      `<p>The link works for 7 days. If you didn't sign up, ignore this email: you won't hear from us again.</p>`;
+      `<p>The link works for 7 days. If you didn't sign up, ignore this email: you won't hear from me again.</p>` +
+      `<p>Gio (${escapeHtml(store)})</p>`;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from: env("MAIL_FROM"), to: email, subject: `Confirm your ${store} subscription`, text, html }),
+      body: JSON.stringify({ from: env("MAIL_FROM"), to: email, subject: `${store}: confirm your subscription`, text, html }),
     });
     if (!res.ok) return json({ error: "Could not send." }, 502);
     return json({ ok: true });

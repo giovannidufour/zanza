@@ -8,7 +8,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
 const env = (k: string) => Deno.env.get(k) ?? "";
-const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
+const euro = (cents: number) => `${(cents / 100).toFixed(2).replace(/\.00$/, "")}€`;   // as the shop: 25€, 15.50€
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const countryName = (code: string) => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(code) || code; } catch { return code; } };
 const berlin = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric",
@@ -49,17 +49,17 @@ Deno.serve(async (req) => {
   const shop = env("SHOP_URL").replace(/\/$/, "");
   let text: string, subject: string;
   if (r.status === "accepted") {
-    subject = `${r.name}: you can buy it now`;
+    subject = `${store}: your offer for ${r.name} is accepted`;
     text = [`I accept your offer of ${euro(r.amount_cents)} for ${r.name}.`, "",
-      `Open this link and it goes in your Bag at that price: ${shop}/offer/pay/?t=${r.pay_token}`, "",
+      `Open this link to put it in your Bag at that price: ${shop}/offer/pay/?t=${r.pay_token}`, "",
       "You can add other records and pay once, with one shipping.",
-      `The record is held for you until ${berlin(r.expires_at)}; after that it goes back on sale. Shipping to ${countryName(r.country)} is added at checkout.`,
-      "", "Questions? Just reply to this email.", "", store].join("\n");
+      `I'll hold the record for you until ${berlin(r.expires_at)}, then it goes back on sale. Shipping to ${countryName(r.country)} is added at checkout.`,
+      "", "Questions? Just reply to this email.", "", `Gio (${store})`].join("\n");
   } else {
-    subject = `${r.name}: my answer`;
+    subject = `${store}: your offer for ${r.name}`;
     text = [`Thanks for your offer of ${euro(r.amount_cents)} for ${r.name}. This time I'll pass.`, "",
       ...(message ? [message, ""] : []),
-      `Other records: ${shop}/sale/`, "", store].join("\n");
+      `Other records: ${shop}/sale/`, "", `Gio (${store})`].join("\n");
   }
   let emailed = false;
   if (env("RESEND_API_KEY") && env("MAIL_FROM")) {
