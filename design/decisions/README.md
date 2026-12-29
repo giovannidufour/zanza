@@ -344,6 +344,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0351](0351-newsletter-confirm-note.md) | Every newsletter note ends with "You'll get an email to confirm." before Privacy | 2026-12-29 |
 | [0352](0352-one-grade-is-the-whole-record.md) | One media grade = the whole record; no "graded side by side" anywhere | 2026-12-29 |
 | [0353](0353-transactional-email-voice.md) | Transactional emails: first person, subject "HIGHMUZIK: …", prices 25€, signed "Gio (HIGHMUZIK)"; Figma page Emails | 2026-12-29 |
+| [0354](0354-order-shipped-email.md) | Mark as shipped emails the buyer (function order-shipped); Supabase Auth templates copied to supabase/templates | 2026-12-29 |
 | [0355](0355-home-listen-from-admin.md) | Home Listen: SoundCloud links in admin → Content → Home (max 3 shown), our card until Play loads SoundCloud's player; mobile under View all for sale | 2026-12-29 |
 | [0356](0356-content-tabs.md) | Admin Content in four tabs: Shop, About, Pages, Trade; tab in the address, editors go back to their tab | 2026-12-29 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |

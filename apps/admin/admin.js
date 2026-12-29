@@ -2681,13 +2681,22 @@
 
     async function setShipped(shipped) {
       if (saving) return;
+      if (shipped && !tracking.trim()) { setMessage({ error: true, text: 'Add the tracking number first.' }); return; }
       setSaving(true); setMessage(null);
       var patch = shipped ? { status: 'shipped', tracking_number: tracking.trim() || null } : { status: 'paid' };
       var res = await sb.from('orders').update(patch).eq('id', o.id).select().single();
       setSaving(false);
       if (res.error) { setMessage({ error: true, text: 'Not saved: ' + res.error.message }); return; }
       setO(Object.assign({}, o, res.data));
-      setMessage({ error: false, text: shipped ? 'Marked as shipped.' : 'Back to To ship.' });
+      if (!shipped) { setMessage({ error: false, text: 'Back to To ship.' }); return; }
+      // the email to the buyer (order-shipped, decision 0354): the order confirmation promises it
+      try {
+        var r = await invoke('order-shipped', { id: o.id });
+        if (r && r.emailed) setMessage({ error: false, text: 'Marked as shipped. Email sent to ' + o.email + '.' });
+        else setMessage({ error: true, text: 'Marked as shipped, but the email to ' + (o.email || 'the buyer') + ' did not go out: write to them by hand.' });
+      } catch (e) {
+        setMessage({ error: true, text: 'Marked as shipped, but the email to the buyer did not go out (' + e.message + '): write to them by hand.' });
+      }
     }
     async function saveTracking() {
       if (saving) return;
@@ -2720,7 +2729,7 @@
     var shipped = o.status === 'shipped', open = o.status === 'paid';
     var primary = shipped
       ? h(Z.Button, { key: 'ship', hierarchy: 'primary', 'aria-busy': saving || undefined, onClick: saveTracking }, 'Save tracking')
-      : h(Z.Button, { key: 'ship', hierarchy: 'primary', disabled: !open, 'aria-busy': saving || undefined, onClick: function () { setShipped(true); } }, 'Mark as shipped');
+      : h(Z.Button, { key: 'ship', hierarchy: 'primary', disabled: !open || !tracking.trim(), 'aria-busy': saving || undefined, onClick: function () { setShipped(true); } }, 'Mark as shipped');
     var secondary = stripeUrl ? h(Z.Button, { key: 'stripe', hierarchy: 'secondary', href: stripeUrl, target: '_blank', rel: 'noopener' }, 'Open in Stripe') : null;
     var undo = shipped ? h(Z.Button, { key: 'undo', hierarchy: 'secondary', 'aria-busy': saving || undefined, onClick: function () { setShipped(false); } }, 'Mark as not shipped') : null;
     var del = h(Z.Button, { key: 'delete', hierarchy: 'secondary', disabled: saving, onClick: askDelete }, 'Delete order');
@@ -2757,8 +2766,9 @@
         h(Z.OrderBlock, { title: 'Buyer', action: h(Z.Button, { hierarchy: 'secondary', href: 'mailto:' + o.email + '?subject=' + encodeURIComponent('Your order ' + ref) }, 'Write to buyer') }, o.email),
         h(Z.OrderBlock, { title: 'Payment' }, ['Stripe' + (test ? ' test mode' : ''), o.status === 'refunded' ? 'Refunded' : null].filter(Boolean).join('\n'))));
 
-    var trackingField = h(Z.Input, { id: 'tracking', label: 'Tracking number', optional: true, value: tracking,
-      supportText: 'Saved with the order.', onChange: function (e) { setTracking(e.target.value); } });
+    // required to mark as shipped: the email to the buyer always carries it (decision 0354)
+    var trackingField = h(Z.Input, { id: 'tracking', label: 'Tracking number', value: tracking, required: true,
+      supportText: shipped ? 'Saved with the order.' : 'Needed to mark as shipped: it goes in the email to the buyer.', onChange: function (e) { setTracking(e.target.value); } });
     var side = h('aside', { className: 'admin-side' },
       trackingField,
       // Figma Orders → Order: Delete order is the last button of the panel; on mobile it sits under the tracking field
