@@ -1,0 +1,13 @@
+# Test shop (_context/test-shop.md): psql + pg_dump 17 (Supabase runs Postgres 15 or 17; a newer pg_dump reads both)
+name: Postgres client
+description: Installs psql and pg_dump 17 from the PostgreSQL apt repository
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        sudo install -d /usr/share/postgresql-common/pgdg
+        sudo curl -fsSo /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc https://www.postgresql.org/media/keys/ACCC4CF8.asc
+        echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+        sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client-17 > /dev/null
+        echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"

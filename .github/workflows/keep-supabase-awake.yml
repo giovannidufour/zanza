@@ -2,8 +2,10 @@
 # A paused project stops the admin, trade offers and "Notify me" until it is restored by hand.
 # Runs twice a week: one read of a single public listing id through the REST API, the same request the
 # storefront build makes. Remove this workflow if the project moves to a paid plan.
-# Repository secret (already used by deploy-admin.yml):
+# Repository secrets (the first already used by deploy-admin.yml):
 #   SUPABASE_PUBLISHABLE_KEY  the publishable key of store-staging (public by design)
+#   TEST_SUPABASE_URL, TEST_SUPABASE_PUBLISHABLE_KEY  the test shop's project store-test (_context/test-shop.md);
+#   not set = that step is skipped
 name: Keep Supabase awake
 
 on:
@@ -26,3 +28,16 @@ jobs:
         env:
           SUPABASE_URL: https://hhpknvyfypqipxufmbys.supabase.co
           RAW_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+      - name: Read one listing of the test shop
+        run: |
+          URL="$(printf %s "$RAW_URL" | tr -d '[:space:]')"
+          if [ -z "$URL" ]; then echo "no test shop project: skipped"; exit 0; fi
+          KEY="$(printf %s "$RAW_KEY" | tr -d '[:space:]')"
+          status=$(curl -sS -o body.json -w '%{http_code}' \
+            -H "apikey: $KEY" -H 'Accept: application/json' \
+            "$URL/rest/v1/listings?select=id&limit=1")
+          echo "HTTP $status"
+          test "$status" = 200
+        env:
+          RAW_URL: ${{ secrets.TEST_SUPABASE_URL }}
+          RAW_KEY: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
