@@ -87,6 +87,7 @@ const Legal = require('./pages/legal.js');
 const ContactPage = require('./pages/contact.js');
 const Newsletter = require('./pages/newsletter.js');
 const Home = require('./pages/home.js');
+const { loadListen } = require('./data/listen.js');
 const Account = require('./pages/account.js');
 const NotFound = require('./pages/not-found.js');
 const Z = require(path.join(UI, 'components.js'));
@@ -269,6 +270,10 @@ console.log(`home links: ${homeLinks.length ? homeLinks.length + ' picked' : 'au
 const nlRow = (textRows || []).find(r => r.key === 'home.newsletter');
 const nlAfter = nlRow && nlRow.value && Number.isInteger(nlRow.value.after) && nlRow.value.after >= 0 ? nlRow.value.after : null;
 console.log(`home newsletter on mobile: after ${nlAfter === null ? 'New in (default)' : nlAfter + ' records'}`);
+
+// the home's Listen (admin → Content → Home, decision 0354): titles from SoundCloud oEmbed at build
+site.listen = await loadListen(site.texts, { offline: source === 'json' && process.argv.includes('--offline') });
+console.log(`listen: ${site.listen.length ? site.listen.map(l => l.title).join(', ') : 'none'}`);
 
 // only now that the data is here: a failed fetch must not leave an empty dist/
 fs.rmSync(path.join(APP, 'dist'), { recursive: true, force: true });

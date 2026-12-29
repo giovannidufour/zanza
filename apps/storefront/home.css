@@ -34,8 +34,8 @@
 /* "View all for sale" under the last shelf, full width (decision 0167; gap 8 = the shelf gap, as on the PDP) */
 .home-shelf__action > * { width: 100%; }
 
-/* the mix (TRY, decision 0305): SoundCloud's classic player as wide as the column, 166 high (SoundCloud's size).
-   Mobile: not shown. */
+/* the side column (decision 0305, Listen since 0354): illustration, Listen, compact newsletter. Mobile: not shown,
+   Listen goes under the shelves. */
 /* decision 0310: the column runs the height of the shelves; the illustration and the mix scroll with the page, the
    compact newsletter sits at the column's end and sticks to the bottom left of the window (above the open player) */
 .home-mix { align-self: stretch; }
@@ -47,7 +47,11 @@ body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--smal
 .home-newsletter--mobile { display: none; }
 .home-shelf__insert { display: none; }   /* decision 0324: the mobile newsletter inside a shelf; nothing on desktop */
 .home-mix > * { align-self: stretch; }
-.home-mix__player { display: block; width: 100%; height: 166px; border: 0; }
+/* decision 0354: Listen = up to 3 ListenCards, 16 apart (the side column's gap); on the page background so the pinned
+   illustration doesn't show through when they pass over it. Mobile: the same cards last, under View all for sale. */
+.home-listen { display: flex; flex-direction: column; gap: var(--medium-small); }
+.home-listen .hm-listen-card { background: var(--surface-accent); }
+.home-listen--mobile { display: none; }
 /* decision 0315 (replaces 0312): the illustration never scrolls. Its slot keeps the square in the column; once
    scripts/site.js (initHomeBackdrop) has measured where the slot sits at the top of the page, the image is fixed there,
    for the whole page. The mix, the newsletter and the footer pass over it. */
@@ -83,6 +87,7 @@ body:has(.home-mix__backdrop[data-pinned]) .site-footer { position: relative; z-
   .home-side { padding-top: 0; padding-bottom: var(--medium-small); }
   .home-main { padding-top: 0; }
   .home-mix { display: none; }
+  .home-listen--mobile { display: flex; padding-top: var(--medium-small); }
   /* the toggle on mobile too (decision 0317): Play all · List view · See all don't fit next to the title on a phone,
      so the actions wrap under it (gap 8, the head's gap) */
   .home-shelf .hm-section-head__row { flex-wrap: wrap; }
