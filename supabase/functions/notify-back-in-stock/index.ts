@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
 
   const shop = env("SHOP_URL").replace(/\/$/, "");
-  const store = env("STORE_NAME") || "the shop";
+  const store = env("STORE_NAME") || "HIGHMUZIK";
   let sent = 0;
   for (const row of rows ?? []) {
     // deno-lint-ignore no-explicit-any
@@ -53,20 +53,21 @@ Deno.serve(async (req) => {
     const offers = l.price_mode === "offers";
     const href = offers ? `${shop}/products/${l.slug}/offer/` : `${shop}/products/${l.slug}/`;
     const back = offers
-      ? `${name} is open to offers again at ${store}. Make your offer here`
-      : `${name} is available again at ${store}. The first to check out gets it`;
+      ? `${name} is open to offers again`
+      : `${name} is available again. The first to check out gets it`;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         from: env("MAIL_FROM"),
         to: row.email,
-        subject: `It's back: ${name}`,
-        text: `${back}:\n${href}\n\n` +
-          `You asked to be told once. We have now deleted your email address.`,
+        subject: `${store}: ${name} is back`,
+        text: `${back}.\n${offers ? "Make an offer" : "View the record"}: ${href}\n\n` +
+          `You asked me to tell you once, so I've now deleted your email address.\n\nGio (${store})`,
         html: `<p>${escapeHtml(back)}.</p>` +
           `<p><a href="${escapeHtml(href)}">${offers ? "Make an offer" : "View the record"}</a></p>` +
-          `<p>You asked to be told once. We have now deleted your email address.</p>`,
+          `<p>You asked me to tell you once, so I've now deleted your email address.</p>` +
+          `<p>Gio (${escapeHtml(store)})</p>`,
       }),
     });
     if (!res.ok) {

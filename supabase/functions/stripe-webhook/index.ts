@@ -18,7 +18,8 @@ const env = (k: string) => Deno.env.get(k) ?? "";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const escapeHtml = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
-const euro = (cents: number) => `€${(cents / 100).toFixed(2).replace(/\.00$/, "")}`;
+const euro = (cents: number) => `${(cents / 100).toFixed(2).replace(/\.00$/, "")}€`;   // as the shop: 25€, 15.50€
+const signature = (store: string) => `Gio (${store})`;   // customer emails are signed by Gio (Gio 2026-12-29)
 
 // Stripe-Signature: t=…,v1=… ; v1 = HMAC-SHA256(secret, `${t}.${raw body}`), max 5 minutes old
 async function verify(raw: string, header: string | null) {
@@ -127,9 +128,9 @@ Deno.serve(async (req) => {
     if (pi.status === "requires_capture" || note) {   // first time only: a repeated event finds the PI already cancelled
       if (order.email) {
         const text = [
-          "Sorry: someone else bought " + (ids.length > 1 ? "one of these records" : "this record") + " a moment before you.", "",
-          note === "refunded" ? "Your payment has been refunded in full." : "Your payment was not taken: the amount reserved on your card or account is released.",
-          "", `The rest of the shop is here: ${shop}/sale/`, "", store,
+          "Sorry, someone else bought " + (ids.length > 1 ? "one of these records" : "this record") + " a moment before you.", "",
+          note === "refunded" ? "I refunded your payment in full." : "I didn't take your payment: the amount reserved on your card or account is released.",
+          "", `The rest of the shop is here: ${shop}/sale/`, "", signature(store),
         ].join("\n");
         await send(order.email, `${store}: your order could not be completed`, text, text.split("\n").map(escapeHtml).join("<br>"));
       }
@@ -170,18 +171,20 @@ Deno.serve(async (req) => {
 
   if (order.email) {
     const text = [
-      `Thank you for your order ${ref}.`, "",
+      `Thanks for your order ${ref}.`, "",
       "Your records:", ...lines.map((l) => `- ${l.text}`), "", ...totals, "",
       "Shipping to:", ...address, "",
-      "I pack every record and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.",
-      "Questions? Just reply to this email.", "", store,
+      "I pack every record and post orders at least once a week, usually on Wednesday. I'll email you the tracking number when it ships.",
+      `You can also see your order here: ${shop}/account/`,
+      "Questions? Just reply to this email.", "", signature(store),
     ].join("\n");
-    const html = `<p>Thank you for your order <strong>${ref}</strong>.</p>` +
+    const html = `<p>Thanks for your order <strong>${ref}</strong>.</p>` +
       `<p><strong>Your records</strong><br>${lines.map((l) => `<a href="${escapeHtml(l.href)}">${escapeHtml(l.text)}</a>`).join("<br>")}</p>` +
       `<p>${totals.map(escapeHtml).join("<br>")}</p>` +
       `<p><strong>Shipping to</strong><br>${address.map(escapeHtml).join("<br>")}</p>` +
-      `<p>I pack every record and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.<br>Questions? Just reply to this email.</p>` +
-      `<p>${escapeHtml(store)}</p>`;
+      `<p>I pack every record and post orders at least once a week, usually on Wednesday. I'll email you the tracking number when it ships.<br>` +
+      `You can also see your order here: <a href="${escapeHtml(shop)}/account/">${escapeHtml(shop.replace(/^https?:\/\//, ""))}/account/</a><br>Questions? Just reply to this email.</p>` +
+      `<p>${escapeHtml(signature(store))}</p>`;
     await send(order.email, `${store}: order ${ref} confirmed`, text, html);
   }
 
@@ -196,9 +199,9 @@ Deno.serve(async (req) => {
   // best offer (0034, decision 0158): the other open offers on the records just sold are closed; tell those buyers
   // deno-lint-ignore no-explicit-any
   for (const o of (result.closed_offers ?? []) as any[]) {
-    const text = [`${o.name} has been sold, so your offer of ${euro(o.amount_cents)} is closed. Thanks for it.`, "",
-      `Other records: ${shop}/sale/`, "", store].join("\n");
-    await send(o.email, `${o.name} is sold`, text, ""); // plain text only, keeps it out of Gmail Promotions
+    const text = [`${o.name} has been sold, so your offer of ${euro(o.amount_cents)} is closed. Thanks for making it.`, "",
+      `Other records: ${shop}/sale/`, "", signature(store)].join("\n");
+    await send(o.email, `${store}: ${o.name} is sold`, text, ""); // plain text only, keeps it out of Gmail Promotions
   }
   return json({ ok: true, order: result.order_id });
 });
