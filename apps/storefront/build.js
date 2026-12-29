@@ -384,7 +384,7 @@ writePage('account/details/index.html', { template: 'account', title: Account.TI
 // Legal pages (decision 0079, Figma page `Legal`): content/legal/<page>.md → /<page>/. What Gio still has to fill
 // (site.json → legal, [[TO FILL]] in the text) is listed here, so a build never hides a placeholder.
 const LEGAL_DESCRIPTION = {
-  grading: 'How the records are graded: side by side, on a scale from M to F, with samples recorded from the copy you buy.',
+  grading: 'How the records are graded: on a scale from M to F, with samples recorded from the copy you buy.',
   shipping: 'Where records ship, what it costs and when they leave: packed for vinyl, with tracking.',
   terms: `The terms of a purchase at ${site.storeName}: private sales of second-hand records.`,
   privacy: `What ${site.storeName} keeps about you and why: as little as possible.`

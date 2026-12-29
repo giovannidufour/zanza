@@ -35,7 +35,7 @@
     ['You make an offer', 'Pick the records you’d give. No account needed.'],
     ['You introduce yourself', 'Tell me who you are, your Discogs and your Instagram or Facebook as social proof. There I can see who we know in common. I don’t trade with strangers, we need to trust each other.'],
     ['You show me it’s you', 'After sending, you get our password. Send it to me from your Discogs and from your social media. That’s how I know the profiles are yours.'],
-    ['We talk', 'I answer you by email within 3 days. You can look at my profiles too.'],
+    ['We talk', 'I answer you by email. You can look at my profiles too.'],
     ['We find an agreement', 'We talk and figure out how and when we swap, or we meet in person.'],
     ['We trade', 'And we are both happy with our new music.']
   ];
@@ -89,8 +89,7 @@
         { name: 'reserved', kind: 'textarea', label: 'Record reserved', default: 'I’ve accepted an offer for this record. If it falls through, it’s open again.' },
         { name: 'traded', kind: 'textarea', label: 'Record traded', default: 'This one found a new home.' },
         { name: 'introduce', kind: 'textarea', label: 'Introduce yourself', help: 'Offer page, above the trader’s details.', default: 'Tell me who you are and where I can see your musical activity. I’ll share mine with you, and we learn to trust each other.' },
-        { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' },
-        { name: 'replyDays', kind: 'number', label: 'Reply within (days)', help: 'After sending: “I answer you by email within N days.”', default: 3 }
+        { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' }
       ] },
     // Figma Content → "Trade passwords - desktop" (2891:63487): its own page, two columns + a list (layout 'passwords' in the admin)
     { key: 'trade.passwords', group: 'short', title: 'Trade passwords', shows: 'trade', layout: 'passwords', where: 'the offer page after sending, and in the offer email you get',
