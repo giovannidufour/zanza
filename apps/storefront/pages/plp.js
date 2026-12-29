@@ -224,7 +224,7 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
   // page 1 as built: the records shown before site.js runs (bargain ones are hidden by default, decision 0201)
   let shownIndex = 0;
   const builtHidden = products.map((p) => (showBargain && isBargain(p)) || shownIndex++ >= perPage);
-  const hint = 'Search by artist, title, label or catalogue number.';
+  const hint = 'Search by artist, title or label.';
   return h('div', { className: 'hm-page', 'data-plp-view': 'list', 'data-search-page': search ? '' : undefined, 'data-wantlist-page': wantlist ? '' : undefined },
     h(SiteHeader, { site, url, section: search || wantlist ? undefined : section, current: wantlist ? 'wantlist' : undefined }),
     wantlist ? h(WantlistTop, { site }) : null,
@@ -279,7 +279,7 @@ function Plp({ section, products, allProducts = products, site, url, search = fa
             h(Z.Button, { hierarchy: 'secondary', href: url('/sale/') }, 'Browse all records'))
         : search
           ? h('div', { className: 'search-message plp-list__empty', hidden: true, 'data-plp-empty': '' },
-            h('p', { className: 'body-medium' }, 'Check the spelling, or try an artist, a label or a catalogue number.'),
+            h('p', { className: 'body-medium' }, 'Check the spelling.'),
             h(Z.Button, { hierarchy: 'secondary', href: url('/sale/') }, 'Browse all records'))
           : products.length
             ? h('p', { className: 'plp-list__empty body-medium', hidden: true, 'data-plp-empty': '' }, 'No records match these filters.')

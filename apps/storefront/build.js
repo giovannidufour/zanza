@@ -330,7 +330,7 @@ writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall rec
 // Bargain crate (Gio 2026-11-27, decision 0201; Figma PLP - desktop / bargain crate): the sale records flagged in the
 // admin, the third header tab. On the other PLPs they stay hidden until "Show bargain crate" is ticked (pages/plp.js).
 const bargain = forSale.filter(p => p.listing.bargain);
-writePage('bargain-crate/index.html', { template: 'plp', title: 'Bargain crate: cheap reggae and dancehall records', description: 'The bargain crate: cheap reggae and dancehall records, sold as they are. One copy each.', robots: bargain.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'bargain', products: bargain, allProducts: products, site, url })) });
+writePage('bargain-crate/index.html', { template: 'plp', title: 'Bargain crate: cheap reggae and dancehall records', description: 'The bargain crate: cheap reggae and dancehall records, sold as they are.', robots: bargain.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'bargain', products: bargain, allProducts: products, site, url })) });
 
 // For trade (Figma page `Trade`, decision 0068): the trade PLP, one offer page per trade listing, How trading works, About.
 // Traded copies stay on the list like sold ones (behind "Show sold out").
