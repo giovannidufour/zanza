@@ -1,7 +1,7 @@
 // supabase/functions/order-shipped — admin → Orders → Mark as shipped: the email to the buyer (decision 0354).
 // POST { id } with the admin's session (Verify JWT ON). The order is read AS THE ADMIN (RLS orders_admin: is_admin()),
-// so anyone else finds nothing. Sent only when the order is shipped; the tracking number goes in when there is one
-// (the admin stores the number, not the carrier, so there is no tracking link). → { ok, emailed }.
+// so anyone else finds nothing. Sent only when the order is shipped AND has a tracking number (Gio 2026-12-29: the admin
+// asks for it before Mark as shipped; the admin stores the number, not the carrier, so there is no tracking link). → { ok, emailed }.
 // The order confirmation (stripe-webhook) promises this email: "I'll email you the tracking number when it ships."
 // Secrets: RESEND_API_KEY, MAIL_FROM, SHOP_URL, STORE_NAME (shared), ADMIN_ORIGINS (as offer-decide).
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
@@ -40,20 +40,21 @@ Deno.serve(async (req) => {
   if (error) return json({ error: error.message }, 500);
   if (!o) return json({ error: "Order not found." }, 404);
   if (o.status !== "shipped") return json({ error: "The order is not shipped." }, 409);
+  const tracking = String(o.tracking_number ?? "").trim();
+  if (!tracking) return json({ error: "Add the tracking number first." }, 409);
   if (!o.email) return json({ ok: true, emailed: false });
 
   const store = env("STORE_NAME") || "HIGHMUZIK";
   const shop = env("SHOP_URL").replace(/\/$/, "");
   const ref = String(o.id).slice(0, 8).toUpperCase();
-  const tracking = String(o.tracking_number ?? "").trim();
   const text = [
     `Your order ${ref} is on its way.`, "",
-    ...(tracking ? [`Tracking number: ${tracking}`, ""] : []),
+    `Tracking number: ${tracking}`, "",
     `Your orders: ${shop}/account/`, "",
     "Questions? Just reply to this email.", "", `Gio (${store})`,
   ].join("\n");
   const html = `<p>Your order <strong>${ref}</strong> is on its way.</p>` +
-    (tracking ? `<p>Tracking number: ${escapeHtml(tracking)}</p>` : "") +
+    `<p>Tracking number: ${escapeHtml(tracking)}</p>` +
     `<p>Your orders: <a href="${escapeHtml(shop)}/account/">${escapeHtml(shop.replace(/^https?:\/\//, ""))}/account/</a></p>` +
     `<p>Questions? Just reply to this email.</p><p>Gio (${escapeHtml(store)})</p>`;
   const res = await fetch("https://api.resend.com/emails", {
