@@ -325,17 +325,17 @@ for (const product of products) {
 // Sold copies stay too, behind the "Show sold out" filter, ticked by default (Gio 2026-11-12, Figma page `Search`)
 // Every PLP: for sale first, sold at the end (Gio 2026-11-24, decision 0174: Plp.soldLast; off for now, decision 0334)
 const forSale = Plp.soldLast(products.filter(p => p.listing.section === 'sale' && ['available', 'reserved', 'sold'].includes(p.listing.status)));
-writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall records for sale', description: 'Reggae and dancehall records for sale from a DJ\u2019s own crates: 7\u201d, 10\u201d, 12\u201d and LPs, every copy graded side by side, with samples to listen to.', robots: forSale.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) });
+writePage('sale/index.html', { template: 'plp', title: 'Reggae and dancehall records for sale', description: 'Reggae and dancehall records for sale from my collection: 7\u201d, 10\u201d, 12\u201d and LPs, graded and with samples and pictures. Fixed price or make an offer.', robots: forSale.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: forSale, allProducts: products, site, url })) });
 
 // Bargain crate (Gio 2026-11-27, decision 0201; Figma PLP - desktop / bargain crate): the sale records flagged in the
 // admin, the third header tab. On the other PLPs they stay hidden until "Show bargain crate" is ticked (pages/plp.js).
 const bargain = forSale.filter(p => p.listing.bargain);
-writePage('bargain-crate/index.html', { template: 'plp', title: 'Bargain crate: cheap reggae and dancehall records', description: 'The bargain crate: cheap reggae and dancehall records, sold as they are.', robots: bargain.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'bargain', products: bargain, allProducts: products, site, url })) });
+writePage('bargain-crate/index.html', { template: 'plp', title: 'Bargain crate: cheap reggae and dancehall records', description: 'Cheap reggae and dancehall records from my collection, often with no sound samples and coming as they are.', robots: bargain.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'bargain', products: bargain, allProducts: products, site, url })) });
 
 // For trade (Figma page `Trade`, decision 0068): the trade PLP, one offer page per trade listing, How trading works, About.
 // Traded copies stay on the list like sold ones (behind "Show sold out").
 const forTrade = Plp.soldLast(products.filter(p => p.listing.section === 'trade' && ['available', 'reserved', 'traded'].includes(p.listing.status)));
-if (site.tradeEnabled) writePage('trade/index.html', { template: 'plp', title: 'Reggae and dancehall records for trade', description: 'Reggae and dancehall records up for trade: propose a trade with records from your own crates.', robots: forTrade.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'trade', products: forTrade, allProducts: products, site, url })) });
+if (site.tradeEnabled) writePage('trade/index.html', { template: 'plp', title: 'Reggae and dancehall records for trade', description: 'Reggae and dancehall records not for sale: propose a trade with records from your own collection.', robots: forTrade.length ? undefined : 'noindex', body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'trade', products: forTrade, allProducts: products, site, url })) });
 // Catalog (decision 0085, Gio 2026-11-15): every record of both sections mixed, newest first, with the PLP filters.
 // Linked only from the home's "See all" under Just in (no tab, no menu item).
 const catalog = Plp.soldLast(products.filter(p => forSale.includes(p) || forTrade.includes(p)));
@@ -354,8 +354,8 @@ writePage('offer/confirm/index.html', { template: 'offer_confirm', title: 'Confi
 writePage('offer/pay/index.html', { template: 'offer_pay', title: 'Your offer was accepted', body: renderToStaticMarkup(React.createElement(Offer.OfferPay, { site, url })) });
 // trade off: no /trade/, no offer pages (forTrade is empty), no How trading works. A Pages deploy replaces the whole
 // site, so the pages of the previous build are gone too.
-if (site.tradeEnabled) writePage('how-trading-works/index.html', { template: 'trade_info', title: 'How trading works', description: 'How trading records works: pick a record, offer records from your crates, we agree and swap by post.', body: renderToStaticMarkup(React.createElement(Trade.HowTrading, { site, url })) });
-writePage('about/index.html', { template: 'about', title: 'About', description: clip(site.owner && site.owner.bio || `About ${site.storeName}: reggae and dancehall records from a DJ\u2019s own crates.`), body: renderToStaticMarkup(React.createElement(Trade.About, { site, url })) });
+if (site.tradeEnabled) writePage('how-trading-works/index.html', { template: 'trade_info', title: 'How trading works', description: 'How trading works: pick a record, offer some of yours, tell me who you are, and we work out the details together.', body: renderToStaticMarkup(React.createElement(Trade.HowTrading, { site, url })) });
+writePage('about/index.html', { template: 'about', title: 'About', description: clip(site.owner && site.owner.bio || `About ${site.storeName}: reggae and dancehall records from my personal collection.`), body: renderToStaticMarkup(React.createElement(Trade.About, { site, url })) });
 
 // Search results (Figma page `Search`, 2026-11-12): /search/?q=… is a PLP of the same copies, matched in the browser
 // (scripts/site.js) against each card's data-search text. Static and client-side: fine at hundreds of copies
@@ -396,7 +396,7 @@ for (const p of Legal.PAGES) {
   if (missing.length) console.log(`    to fill: ${missing.join(' · ')}`);
 }
 // Contact (decision 0093): email + form, in place of an Impressum (Gio sells privately)
-writePage('contact/index.html', { template: 'contact', title: 'Contact', description: `Questions about a record, an order or shipping? Write to ${site.storeName}.`, body: renderToStaticMarkup(React.createElement(ContactPage.Contact, { site, url })) });
+writePage('contact/index.html', { template: 'contact', title: 'Contact', description: `Questions about a record, an order${site.tradeEnabled ? ' or a trade' : ''}? Write to me.`, body: renderToStaticMarkup(React.createElement(ContactPage.Contact, { site, url })) });
 // the link in the newsletter confirmation email lands here (decision 0103)
 writePage('newsletter/confirm/index.html', { template: 'newsletter_confirm', title: Newsletter.title, body: renderToStaticMarkup(React.createElement(Newsletter.ShopConfirm, { site, url })) });
 
@@ -407,7 +407,7 @@ const collectionPages = collections.map(c => ({ c, products: forSale.filter(p =>
   id: p.release.id, year: p.release.year, year_precision: p.release.year_precision, genres: p.release.genres_full || p.release.genres_all || p.release.genres, tags: p.release.tags_full || p.release.tags })) }));
 for (const { c, products: inIt } of collectionPages) {
   writePage(`collections/${c.slug}/index.html`, { template: 'collection', title: c.name, robots: inIt.length ? undefined : 'noindex',
-    description: `${c.name}: ${inIt.length} reggae and dancehall record${inIt.length === 1 ? '' : 's'} on vinyl, picked by hand, graded and with samples to listen to.`, body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: inIt, allProducts: products, site, url, collection: c })) });
+    description: `${c.name}: ${inIt.length} reggae and dancehall record${inIt.length === 1 ? '' : 's'} from my collection, graded and with samples and pictures.`, body: renderToStaticMarkup(React.createElement(Plp.Plp, { section: 'sale', products: inIt, allProducts: products, site, url, collection: c })) });
 }
 // Artist, label and genre pages (decision 0331): one static PLP per entity with every record of the shop that has it,
 // sold ones included (sold last), so each artist, label and genre has a URL a search engine can rank. Values as the PLP
@@ -449,7 +449,7 @@ const homeCollections = collections.filter(c => c.on_home).map(c => ({ label: c.
 
 // Home (Figma page `Home`, decision 0120): intro, genres, New in, newsletter, Recent. Its newsletter box replaces the
 // footer's signup there (Figma Home v2: footer `newsletter` off)
-writePage('index.html', { template: 'home', title: Home.title, description: 'Reggae and dancehall records on vinyl from a DJ\u2019s own crates: 7\u201d, 10\u201d, 12\u201d and LPs, graded side by side, with samples of every record.',
+writePage('index.html', { template: 'home', title: Home.title, description: `Reggae and dancehall records from my personal collection: 7\u201d, 10\u201d, 12\u201d and LPs, graded and with samples and pictures. Fixed prices, offers${site.tradeEnabled ? ' and trades' : ''}.`,
   jsonLd: SEO.homeJsonLd({ sameAs: site.identityEnabled ? (site.owner.links || []).map(l => l.href).filter(h => /^https:\/\/(www\.)?(instagram|discogs)\.com\/./.test(h)) : [] }), body: renderToStaticMarkup(React.createElement(Home.Home, { products, site, url, collections: homeCollections, homeLinks, newsletterAfter: nlAfter })), footerNewsletter: false });
 // Cloudflare Pages response headers (target pages only). Until launch the shop lives on staging.highmuzik.com
 // (behind Cloudflare Access) and store-front-6fx.pages.dev: neither may be indexed (site.json → noindex).

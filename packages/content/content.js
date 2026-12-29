@@ -152,7 +152,7 @@
       discogs: (o.discogs || {}).username || '', discogsStats: (o.discogs || {}).stats || '',
       instagram: (o.instagram || {}).handle || '', facebook: (o.facebook || {}).href || ''
     };
-    out.store_profile = { about: 'Reggae and dancehall records from my crates.', links: [] };
+    out.store_profile = { about: 'Reggae and dancehall records from my personal collection.', links: [] };
     return out;
   }
   // page titles (fixed): from the Markdown
