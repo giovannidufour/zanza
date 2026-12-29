@@ -3686,6 +3686,8 @@
           .filter(function (x) { return x.title || x.text; });
         if (f.kind === 'wordlist') clean[f.name] = CT.wordRows(clean[f.name]).map(function (w) { return { word: String(w.word || '').trim().replace(/\s+/g, ' '), on: w.on !== false }; })
           .filter(function (w) { return w.word; });
+        if (f.kind === 'soundcloud') clean[f.name] = (Array.isArray(clean[f.name]) ? clean[f.name] : []).map(function (l) { return { url: String(l.url || '').trim(), on: l.on !== false }; })
+          .filter(function (l) { return l.url; });
         if (f.kind === 'checkbox') clean[f.name] = clean[f.name] === undefined || clean[f.name] === null ? !!f.default : !!clean[f.name];
         if (f.kind === 'number') clean[f.name] = /^\d+$/.test(String(clean[f.name]).trim()) ? parseInt(clean[f.name], 10) : clean[f.name];
       });
@@ -3744,7 +3746,9 @@
         h('div', { className: 'admin-passwords__columns' }, column('passwordWhole', 'Add password'), h('div', null))));
   }
   function PasswordColumn(props) {
+    // decision 0355: also the Listen list of Content → Home (count "shown", verb "Show")
     var rows = props.rows, used = rows.filter(function (w) { return w.on !== false; }).length;
+    var verb = props.verb || 'Use', counted = props.counted || 'in use';
     var all = rows.length > 0 && used === rows.length, none = used === 0;
     function change(i, patch) { var n = rows.slice(); n[i] = Object.assign({}, n[i], patch); props.onChange(n); }
     function remove(i) { var n = rows.slice(); n.splice(i, 1); props.onChange(n); }
@@ -3759,15 +3763,15 @@
     return h('div', { className: 'admin-passwords__column' },
       h('table', { className: 'admin-table admin-passwords__table body-small', id: props.id, ref: tableRef },
         h('thead', null, h('tr', null,
-          h('th', { className: 'check' }, h(Z.Checkbox, { label: 'Use every ' + props.title.toLowerCase(), hideLabel: true, disabled: !rows.length,
+          h('th', { className: 'check' }, h(Z.Checkbox, { label: verb + ' every ' + props.title.toLowerCase(), hideLabel: true, disabled: !rows.length,
             checked: all, indeterminate: !all && !none, onChange: function () { setAll(!all); } })),
           h('th', { scope: 'col' }, props.title),
-          h('th', { className: 'num' }, used + ' of ' + rows.length + ' in use'))),
+          h('th', { className: 'num' }, used + ' of ' + rows.length + ' ' + counted))),
         h('tbody', null, rows.map(function (w, i) {
           var label = w.word || props.title + ' ' + (i + 1);
           return h('tr', { key: i },
-            h('td', { className: 'check' }, h(Z.Checkbox, { label: 'Use ' + label, hideLabel: true, checked: w.on !== false, onChange: function (e) { change(i, { on: e.target.checked }); } })),
-            h('td', { className: 'word' }, h(Z.Input, { id: props.id + '-' + i, 'aria-label': props.title + ' ' + (i + 1), value: w.word || '',
+            h('td', { className: 'check' }, h(Z.Checkbox, { label: verb + ' ' + label, hideLabel: true, checked: w.on !== false, onChange: function (e) { change(i, { on: e.target.checked }); } })),
+            h('td', { className: 'word' }, h(Z.Input, { id: props.id + '-' + i, 'aria-label': props.title + ' ' + (i + 1), value: w.word || '', inputMode: props.inputMode,
               onChange: function (e) { change(i, { word: e.target.value }); } })),
             h('td', { className: 'num' }, h(Z.Button, { hierarchy: 'secondary', size: 'small', type: 'button', 'aria-label': 'Remove ' + label, onClick: function () { remove(i); } }, 'Remove')));
         }))),
@@ -3794,6 +3798,14 @@
           link: h(Z.Input, { id: id + '-' + i + '-word', label: 'Word ' + (i + 1), value: w.word || '', onChange: function (e) { update(v, i, { word: e.target.value }); } }) });
       }),
       h('div', null, h(Z.Button, { hierarchy: 'secondary', type: 'button', onClick: function () { props.onChange((v || []).concat([{ word: '', on: true }])); } }, f.addLabel || 'Add')));
+    // decision 0355 (Figma Content → `Content - desktop, Home`): the home's SoundCloud links, the trade passwords' table
+    if (f.kind === 'soundcloud') {
+      var rows = (Array.isArray(v) ? v : []).map(function (l) { return { word: l.url || '', on: l.on !== false }; });
+      return h('section', { className: 'admin-passwords__block admin-listen', 'aria-labelledby': id + '-head' },
+        h(Z.ContentGroupHead, { heading: f.label, headingId: id + '-head', help: f.help }),
+        h(PasswordColumn, { id: id, title: f.column, rows: rows, addLabel: f.addLabel, verb: 'Show', counted: 'shown', inputMode: 'url',
+          onChange: function (n) { props.onChange(n.map(function (w) { return { url: w.word, on: w.on !== false }; })); } }));
+    }
     if (f.kind === 'links') return h('div', { className: 'admin-content__list', role: 'group', 'aria-labelledby': id + '-head' },
       h(Z.ContentGroupHead, { heading: f.label, headingId: id + '-head', help: f.help }),
       list(v, function (l, i) {

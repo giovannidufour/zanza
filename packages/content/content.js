@@ -70,9 +70,14 @@
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
     { key: 'page.how_trading', path: '/how-trading-works/',  group: 'pages', title: 'How trading works', shows: 'trade', where: '/how-trading-works/',
       fields: [{ name: 'steps', kind: 'steps', label: 'Steps', default: STEPS.map(function (s) { return { title: s[0], text: s[1] }; }) }] },
-    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home, the welcome line at the top',
+    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home, the welcome line at the top and Listen in the side column (on phones, after View all for sale)',
       fields: [
-        { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' }
+        { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' },
+        // decision 0355: the home's SoundCloud links, [{ url, on }] in this order; the first LISTEN_MAX ticked are shown
+        // (Figma page Content → `Content - desktop, Home`)
+        { name: 'listen', kind: 'soundcloud', label: 'Listen', column: 'SoundCloud link', addLabel: 'Add link',
+          help: 'SoundCloud links, a track or a playlist: paste the page address, not the embed code. Up to 3 shown, in this order; untick one to hide it without deleting it. None shown: the home has no Listen and keeps the illustration.',
+          default: [{ url: 'https://soundcloud.com/giouann/rhythm-is-at-large', on: true }] }
       ] },
     { key: 'short.contact', path: '/contact/',  group: 'short', title: 'Contact', where: '/contact/',
       fields: [
@@ -206,6 +211,19 @@
     return String(v || '').split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean).map(function (w) { return { word: w, on: true }; });
   }
 
+  // decision 0355: a SoundCloud page address (track user/slug, playlist user/sets/slug, or the app's on.soundcloud.com
+  // share link, resolved at build); not the embed code
+  var LISTEN_MAX = 3;
+  function isSoundCloudUrl(u) {
+    u = String(u || '').trim();
+    return /^https:\/\/(www\.|m\.)?soundcloud\.com\/[^\/\s?#]+\/[^\s<>"]+$/.test(u) || /^https:\/\/on\.soundcloud\.com\/[A-Za-z0-9]+\/?$/.test(u);
+  }
+  // the links the home shows: ticked, valid, at most LISTEN_MAX, in Gio's order
+  function listenShown(v) {
+    return (Array.isArray(v) ? v : []).filter(function (l) { return l && l.on !== false && isSoundCloudUrl(l.url); })
+      .slice(0, LISTEN_MAX).map(function (l) { return String(l.url).trim(); });
+  }
+
   // what blocks a Save (shown inline, nothing saved): unknown {{key}}, unbalanced {{#trade}}, empty required parts
   function problems(key, value) {
     var b = blockOf(key), out = [];
@@ -222,6 +240,13 @@
       if (f.kind === 'text' || f.kind === 'textarea') checkText(f.label, v);
       if (f.kind === 'number' && !(Number.isInteger(v) && v > 0)) out.push(f.label + ': a whole number of days.');
       if (f.kind === 'wordlist') wordRows(v).forEach(function (w, i) { checkText(f.label + ' ' + (i + 1), w.word); });
+      if (f.kind === 'soundcloud') (Array.isArray(v) ? v : []).forEach(function (l, i) {
+        var u = String((l && l.url) || '').trim();
+        if (/<iframe|w\.soundcloud\.com\/player/i.test(u)) out.push('Link ' + (i + 1) + ': that is the embed code; paste the page address, as in the browser bar (https://soundcloud.com/…).');
+        else if (!isSoundCloudUrl(u)) out.push('Link ' + (i + 1) + ': not a SoundCloud track or playlist (https://soundcloud.com/name/track).');
+      });
+      if (f.kind === 'soundcloud' && (Array.isArray(v) ? v : []).filter(function (l) { return l && l.on !== false; }).length > LISTEN_MAX)
+        out.push('Listen: at most ' + LISTEN_MAX + ' links ticked; untick one to keep it hidden.');
       if (f.kind === 'links') (v || []).forEach(function (l, i) {
         if (!String(l.label || '').trim() || !/^https?:\/\/\S+$/.test(String(l.href || '').trim())) out.push('Link ' + (i + 1) + ': a label and a link starting with https://.');
       });
@@ -243,6 +268,6 @@
   function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
 
   return { GROUPS: GROUPS, BLOCKS: BLOCKS, KNOWN_KEYS: KNOWN_KEYS, blockOf: blockOf, defaults: defaults, pageTitles: pageTitles,
-    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems, wordRows: wordRows,
+    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems, wordRows: wordRows, LISTEN_MAX: LISTEN_MAX, isSoundCloudUrl: isSoundCloudUrl, listenShown: listenShown,
     sectionsFromMarkdown: sectionsFromMarkdown, markdownFromSections: markdownFromSections };
 });

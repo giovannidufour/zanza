@@ -112,6 +112,9 @@ h1, h2, p { margin: 0; }
 .admin-content__group { display: flex; flex-direction: column; gap: 8px; }
 .admin-content__form { display: flex; flex-direction: column; gap: 16px; max-width: 480px; }
 .admin-content__form:has(.admin-content__sections) { max-width: 640px; }
+.admin-content__form:has(.admin-listen) { max-width: none; }
+.admin-content__form:has(.admin-listen) > :not(.admin-listen) { max-width: 480px; }
+.admin-listen { margin-top: 24px; }   /* Figma: groups 40 apart (form gap 16 + 24) */
 .admin-content__list { display: flex; flex-direction: column; gap: 16px; }
 .admin-content__sections { gap: 24px; }
 .admin-content__problems { margin: 0; padding-left: 20px; }

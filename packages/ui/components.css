@@ -1809,6 +1809,17 @@ button.hm-capture-slot { cursor: pointer; }
 
 /* home newsletter: 16 above and below the box; the box = the store name's dashed border (.hm-header__name: 1px
    divider/strong, 8 on / 8 off, drawn as four repeating gradients), padding medium-small, gap small */
+/* ListenCard (Figma `listen card`, decision 0355): 166 high = SoundCloud's classic player, so idle → loaded keeps the
+   height; padding medium-small, 1px border/divider/strong (as collection card default) */
+.hm-listen-card { box-sizing: border-box; height: 166px; display: flex; flex-direction: column; justify-content: space-between;
+  padding: var(--medium-small); border: 1px solid var(--border-divider-strong); color: var(--text-strong); min-width: 0; }
+.hm-listen-card p { margin: 0; }
+.hm-listen-card__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hm-listen-card__user, .hm-listen-card__note { color: var(--text-moderate); }
+.hm-listen-card__title { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hm-listen-card__bottom { display: flex; flex-direction: column; align-items: flex-start; gap: var(--small); }
+.hm-listen-card[data-state="loaded"] { padding: 0; border: 0; }
+.hm-listen-card__player { display: block; width: 100%; height: 166px; border: 0; }
 .hm-home-newsletter { padding: var(--medium-small) 0; }
 .hm-home-newsletter__box {
   display: flex;

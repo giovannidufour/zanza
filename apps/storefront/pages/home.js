@@ -5,8 +5,9 @@
      width under the intro; none → no row
    - no side column (decision 0304, Gio 2026-12-27: "alla fine i miei entry points sono i collections"): the genre and tag
      links of 0266 / 0302 are off the home; genresOf and Gio's saved list (`home.links`) stay, to bring them back
-   - mix (TRY, decision 0305): with site.json → homeMix.url, the first column (3 of 12, desktop) holds a decorative
-     illustration, Gio's SoundCloud mix in SoundCloud's player and the compact newsletter (decision 0306) and the main goes back to 9 columns, 3 tiles per row; mobile leaves it out
+   - side (decision 0305, Listen 0355): the first column (3 of 12, desktop) holds a decorative illustration, Listen (the
+     SoundCloud links of admin → Content → Home, click-to-load cards) and the compact newsletter (decision 0306); the main
+     goes back to 9 columns, 3 tiles per row; mobile leaves the column out and shows Listen last
    - main (all 12 columns, 4 tiles per row on desktop, decision 0304): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
      in the same order (decision 0167).
@@ -106,13 +107,9 @@ function withInsert(nodes, insert, k) {
   return out;
 }
 
-// SoundCloud's classic player for a track page, 166 high (decision 0305, Gio chose it over the square visual one):
-// no comments / reposts / related tracks
-function mixSrc(url) {
-  const q = new URLSearchParams({ url, color: '#000000', auto_play: 'false', hide_related: 'true', show_comments: 'false',
-    show_user: 'true', show_reposts: 'false', show_teaser: 'false', visual: 'false' });
-  return `https://w.soundcloud.com/player/?${q}`;
-}
+// decision 0355: the home's Listen = one ListenCard per SoundCloud link of admin → Content → Home (site.listen, built
+// by data/listen.js with oEmbed titles): our card first, SoundCloud's player only on Play (scripts/site.js)
+const listenCards = (items, key) => items.map((l, i) => h(Z.ListenCard, { key: key + i, user: l.user, title: l.title, src: l.src }));
 
 function Home({ products, site, url, collections = [], homeLinks = [], newsletterAfter = null, now = Date.now() }) {
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean
@@ -125,7 +122,10 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
   const nl = site.newsletter || {};
   const intro = textOf(site, 'short.home', 'intro');
-  const mix = (site.homeMix || {}).url;
+  // decision 0355: the side column (illustration, Listen, compact newsletter) is always there on desktop, also with no
+  // link (then the illustration and the newsletter alone); replaces 0305's site.json homeMix.url
+  const listen = site.listen || [];
+  const mix = true;
 
   const note = ['Stay tuned. I’ll write to you when new records go up. You’ll get an email to confirm. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')];
   // with the mix column (0305) the dashed box between the shelves is for mobile only; desktop has the compact one in the
@@ -155,15 +155,16 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
         // mix, which scrolls with the page and over the illustration
         // decorative (Gio 2026-12-27, Figma `zanza logo` in the side, multiply): no alt text
         h('div', { className: 'home-mix__backdrop' }, h('img', { className: 'home-mix__illustration', src: url('/assets/home-illustration.png'), alt: '', width: 186, height: 180 })),
-        h('iframe', { className: 'home-mix__player', title: 'Mix on SoundCloud', src: mixSrc(mix), loading: 'lazy',
-          allow: 'autoplay', scrolling: 'no', frameBorder: '0' }),
+        listen.length ? h('div', { className: 'home-listen home-mix__player' }, listenCards(listen, 'side-')) : null,
         sideNewsletter) : null,
       h('div', { className: mix ? 'home-main' : 'home-main home-main--full', id: 'home-main' },
         newIn.length ? h(Shelf, { id: 'home-new-in', title: 'New in', items: newIn, url, viewAll: !recent.length, insert: inNewIn }) : null,
         after <= newIn.length || !recent.length ? newsletter : null,
         recent.length ? h(Shelf, { id: 'home-recent', title: 'Recent', items: recent, url, viewAll: true, insert: inRecent }) : null,
         after > newIn.length && recent.length ? newsletter : null,
-        !newIn.length ? h('p', { className: 'body-medium home-empty' }, 'No records right now.') : null)));
+        !newIn.length ? h('p', { className: 'body-medium home-empty' }, 'No records right now.') : null,
+        // decision 0355 (Gio 2026-12-29): on phones Listen comes last, under View all for sale; desktop has it in the side
+        listen.length ? h('div', { className: 'home-listen home-listen--mobile' }, listenCards(listen, 'mobile-')) : null)));
 }
 
 module.exports = { Home, TileFor, genresOf, title: 'Reggae and dancehall vinyl records', SHELF_COUNT, RECENT_COUNT };

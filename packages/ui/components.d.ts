@@ -1657,6 +1657,22 @@ export interface HomeNewsletterProps extends HTMLAttributes<HTMLElement> {
 }
 export declare function HomeNewsletter(props: HomeNewsletterProps): JSX.Element;
 
+/** Mirrors the Figma component `listen card` (page Home, state idle | loaded; decision 0355): one SoundCloud link of
+ *  the home's Listen. idle = our card, no request to SoundCloud until Play; loaded = SoundCloud's player, 166 high. */
+export interface ListenCardProps extends HTMLAttributes<HTMLDivElement> {
+  /** The SoundCloud account name (oEmbed author_name), body-small text/moderate. Optional. */
+  user?: string;
+  /** The track or playlist title (oEmbed title), label-medium, at most 2 lines. */
+  title?: string;
+  /** The w.soundcloud.com/player URL that Play loads (data-listen-src). */
+  src: string;
+  /** The line under Play (body-micro). Default "Play loads SoundCloud's player."; "" hides it. */
+  note?: string;
+  /** idle (default) = our card; loaded = the iframe. The shop switches it in scripts/site.js. */
+  state?: "idle" | "loaded";
+}
+export declare function ListenCard(props: ListenCardProps): JSX.Element;
+
 /** Figma `product tile` (page `product card`, device desktop | mobile × state default | hover): a record in a home shelf (grid view). An <article>. */
 export interface ProductTileProps extends HTMLAttributes<HTMLElement> {
   /** desktop = the cover; mobile = every photo in a horizontal swipe gallery; responsive = by breakpoint. @default "responsive" */
