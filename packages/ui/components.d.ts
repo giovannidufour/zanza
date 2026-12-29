@@ -1577,7 +1577,7 @@ export interface NewsletterDialogProps extends HTMLAttributes<HTMLDialogElement>
   id?: string;
   /** Figma `title`. @default "Get new records first" */
   title?: ReactNode;
-  /** Figma `body`. @default "Get them in your inbox as they’re listed." */
+  /** Figma `body`. @default "Stay tuned. I’ll write to you when new records go up." */
   body?: ReactNode;
   /** Accessible name of the close icon button. @default "Close" */
   closeLabel?: string;

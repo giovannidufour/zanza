@@ -12,7 +12,7 @@ The newsletter signup as a modal (decision 0121). Figma: page `dialog` → `news
 | --- | --- | --- | --- |
 | `id` | `string` | `hm-newsletter-dialog` | id of the &lt;dialog> (its title and body ids derive from it). |
 | `title` | `ReactNode` |  | Figma `title`. @default "Get new records first" |
-| `body` | `ReactNode` |  | Figma `body`. @default "Get them in your inbox as they’re listed." |
+| `body` | `ReactNode` |  | Figma `body`. @default "Stay tuned. I’ll write to you when new records go up." |
 | `closeLabel` | `string` | `Close` | Accessible name of the close icon button. |
 | `children` | `ReactNode` |  | The form: a FooterNewsletter with `hideLabel`. |
 
