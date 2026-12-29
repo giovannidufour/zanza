@@ -95,7 +95,6 @@ function verifyLinks(owner) {
 
 function Offer({ product, site, url }) {
   const owner = site.owner || {};
-  const days = T(site, 'replyDays') || (site.trade || {}).replyDays || 3;
   const search = (site.trade || {}).searchEndpoint || '';
   return h('div', { className: 'hm-page' },
     h(SiteHeader, { site, url, section: 'trade' }),
@@ -142,8 +141,7 @@ function Offer({ product, site, url }) {
           verifyLinks(owner).map((v) => h(Z.Button, { key: v.key, hierarchy: 'secondary', href: v.href, target: '_blank', rel: 'noopener',
             hidden: v.key !== 'discogs', 'data-verify': v.key }, v.label, h('span', { 'aria-hidden': 'true' }, ' \u2197'),
             h('span', { className: 'hm-visually-hidden' }, ' (opens in a new tab)')))),
-        h('p', { className: 'body-medium' }, 'Then I read your offer myself and answer you by email within ', String(days),
-          ' days. If it\u2019s a yes, we work out the details together.'),
+        h('p', { className: 'body-medium' }, 'Then I read your offer myself and answer you by email. We work out the details together.'),
         h(Z.Button, { hierarchy: 'secondary', href: url('/trade/') }, 'More records for trade')),
       // "You give" recap (Gio's sketch 2026-12-28, decision 0339): filled and shown by site.js after a successful send
       h('div', { className: 'trade-col trade-col--3 trade-given', hidden: true, 'data-offer-given': '' }, h(Z.Divider),
