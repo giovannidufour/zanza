@@ -304,7 +304,7 @@ function SiteFooter({ site, url, newsletter = true }) {
   return h(Z.Footer, {
     className: 'site-footer',
     newsletter: newsletter && nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined,
-      note: ['Stay tuned. I’ll write to you when new records go up. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] }) : null,
+      note: ['Stay tuned. I’ll write to you when new records go up. You’ll get an email to confirm. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] }) : null,
     legal: LEGAL_LINKS.map(([text, href]) => h('a', { key: href, href: url(href) }, text)),
     copyright: `\u00a9 ${new Date().getFullYear()} ${site.storeName}`
   },

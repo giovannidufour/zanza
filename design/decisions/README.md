@@ -341,6 +341,7 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0348](0348-coming-soon-analytics.md) | Coming soon (highmuzik.com): PostHog cookieless like the shop, `site` = coming_soon on every event, newsletter_confirmed, no URL fragments sent | 2026-12-28 |
 | [0349](0349-one-newsletter-note.md) | One newsletter note everywhere: "Stay tuned. I'll write to you when new records go up." + Privacy | 2026-12-29 |
 | [0350](0350-no-data-download.md) | Account: no "Your data" block (no download, no line); data rights only in Privacy | 2026-12-29 |
+| [0351](0351-newsletter-confirm-note.md) | Every newsletter note ends with "You'll get an email to confirm." before Privacy | 2026-12-29 |
 | [0328](0328-scanner-a-b-video.md) | Scanner A+B video: First / Then / Format + Make A+B video in the Samples right column, made on request; shop name as the admin | accepted |
 | [0330](0330-widescreen-16x9-video.md) | 16:9 video (1920×1080): label full height + grooves left and right, as 4:3; admin, server, Scanner, Images, A+B | accepted |
 | [0329](0329-illustration-favicons-on-grey.md) | Favicons, apple-touch icons and account avatars = the illustration (`zanza logo`) on grey `accent`; live grey, staging `support-1`, admin negative; never the "HM" monogram again; supersedes the square-use part of 0183 / 0185 | 2026-12-28 |
