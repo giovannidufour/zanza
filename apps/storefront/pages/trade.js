@@ -136,7 +136,7 @@ function Offer({ product, site, url }) {
       // function made (two friendly words, Gio: “we are humans, not computers”), to send from the trader's Discogs and from their Instagram or Facebook; then the usual note.
       h('div', { className: 'trade-col trade-col--2 trade-sent', hidden: true, 'data-offer-sent': '' }, h(Z.Divider),
         h('h2', { className: 'label-small' }, 'One last step: show me it\u2019s you'),
-        h('p', { className: 'body-medium' }, 'Our password is below. Send it to me from your Discogs and from your Instagram or Facebook: until it reaches me from both, I can\u2019t know the offer is really yours.'),
+        h('p', { className: 'body-medium' }, 'Our password is below. Send it to me from your Discogs and from your Instagram or Facebook. Until it reaches me from both, I can\u2019t know the offer is really yours.'),
         h('p', { className: 'trade-sent__phrase body-extra-large', 'data-offer-phrase': '' }),
         h('div', { className: 'trade-sent__verify' },
           verifyLinks(owner).map((v) => h(Z.Button, { key: v.key, hierarchy: 'secondary', href: v.href, target: '_blank', rel: 'noopener',
