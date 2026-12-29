@@ -44,10 +44,6 @@
       "message": "https://m.me/giovanni.dufour.3"
     }
   },
-  "homeMix": {
-    "note": "TRY (decision 0305, Gio 2026-12-27): Gio's SoundCloud mix in the home's first column (desktop), embedded as SoundCloud's own player. url = the track page; empty = no column, records 4 per row (0304). The iframe sets SoundCloud cookies: accepted by Gio for the try, to solve (click-to-load) before launch.",
-    "url": "https://soundcloud.com/giouann/rhythm-is-at-large"
-  },
   "newsletter": {
     "note": "Footer newsletter signup (decision 0076). action = the Buttondown subscribe URL (https://buttondown.com/api/emails/embed-subscribe/highmuzik). Empty = the footer shows no signup. Switched on 2026-11-14: the Privacy page names Buttondown (decision 0079).",
     "action": "https://buttondown.com/api/emails/embed-subscribe/highmuzik",
