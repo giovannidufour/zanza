@@ -49,8 +49,10 @@ struct VideosPanel: View {
                         }
                     }
                 } else {
-                    Text(drafts.isArchive ? "Pick a record on the left" : "Pick a draft on the left").bodyStyle(14, color: Theme.textModerate)
+                    Text(drafts.isArchive ? "Pick a record on the left for its clips" : "Pick a draft on the left for its clips").bodyStyle(14, color: Theme.textModerate)
                 }
+                Rectangle().fill(Theme.divider).frame(height: 1)
+                FreeVideoSection(free: model.freeVideo, drafts: drafts)   // 0357: any image + audio, no draft needed
             }
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -95,7 +97,7 @@ struct VideosColumn: View {
                 } else {
                     FolderField(title: "Videos to (same folder as the Samples videos)", url: model.videoFolder) { model.chooseExportFolder(.video) }
                 }
-                Text("One video from the clips above, in that order, each on the label of its side with a hard cut (3:4, 9:16, 4:3 and 16:9 on the record's grooves). Starts as the admin's A+B: the first clip of side A, then the first of side B. Made when you click Make video, not kept up to date: click again after a change. Shop names: <sku>_a1-b1_<slug>.mp4 plus the shape (_3x4, _9x16, _4x3, _16x9)\(drafts.isArchive ? "; Rips: <first clip> (A1+B1).mp4 in the shape's folder of Video" : ""). The per-clip videos stay in Samples.")
+                Text("One video from the clips above, in that order, each on the label of its side with a hard cut (3:4, 9:16, 4:3 and 16:9 on the record's grooves). Starts as the admin's A+B: the first clip of side A, then the first of side B. Made when you click Make video, not kept up to date: click again after a change. Shop names: <sku>_a1-b1_<slug>.mp4 plus the shape (_3x4, _9x16, _4x3, _16x9)\(drafts.isArchive ? "; Rips: <first clip> (A1+B1).mp4 in the shape's folder of Video" : ""). The per-clip videos stay in Samples. From an image and an audio file: the image is a 7\" scan cut to the whole record, its centre 3.8\" is the label; the audio is used as it is (no trim, no boost, no level); named as the audio file plus the shape, in \(drafts.isArchive ? "Rips/Video and its shape folders" : "Free videos inside the videos folder").")
                     .bodyStyle(12, color: Theme.textModerate).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)

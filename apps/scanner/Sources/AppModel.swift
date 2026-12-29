@@ -15,6 +15,8 @@ final class AppModel: ObservableObject {
     @Published var tab: Tab = .scans { didSet { session.active = tab == .samples; if tab != .samples { session.stop() } } }
     /// Export and Push to admin run here, one at a time, in the background (0143)
     let jobs = JobQueue()
+    /// Videos tab: video from an image and an audio file (0357)
+    let freeVideo = FreeVideo()
     /// Removal feedback with Undo (0149)
     let toasts = ToastCenter()
     /// What is on disk, read in the background when something changes (rows used to list folders on every redraw)
