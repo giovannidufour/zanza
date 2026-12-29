@@ -1,0 +1,62 @@
+# Test shop for friends (_context/test-shop.md): takes the snapshot ("fotocopia") Gio decides on.
+# 1. copies staging's data into the test project (staging is only read; private tables never leave it)
+# 2. freezes the code: branch test-shop = main as it is now (Cloudflare Pages store-test builds only that branch)
+# 3. rebuilds the test shop and deploys the test admin
+# The snapshot is kept as an artifact for 90 days: "Test shop reset" goes back to the latest one.
+# Run it only when Gio says so: Actions → Test shop snapshot → Run workflow, type SNAPSHOT.
+# Repository secrets: STAGING_DB_URL, TEST_DB_URL (Session pooler URIs), TEST_SUPABASE_URL, TEST_SUPABASE_PUBLISHABLE_KEY,
+#   TEST_PAGES_DEPLOY_HOOK (store-test → Settings → Builds → Deploy hooks), CLOUDFLARE_API_TOKEN (already there)
+name: Test shop snapshot
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type SNAPSHOT: the test shop is replaced by a copy of staging as it is now'
+        required: true
+
+concurrency:
+  group: test-shop
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  snapshot:
+    if: inputs.confirm == 'SNAPSHOT'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: ./.github/actions/test-shop-pg
+      - name: Copy staging's data
+        run: bash supabase/test-shop/dump.sh snapshot.sql
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+      - name: Load it into the test project
+        run: bash supabase/test-shop/restore.sh snapshot.sql
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+          TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-shop-snapshot
+          path: snapshot.sql
+          retention-days: 90
+      - name: Freeze the code (branch test-shop = this main)
+        run: |
+          sha=$(git rev-parse HEAD)
+          gh api -X PATCH "repos/${{ github.repository }}/git/refs/heads/test-shop" -f sha="$sha" -F force=true > /dev/null \
+            || gh api -X POST "repos/${{ github.repository }}/git/refs" -f ref=refs/heads/test-shop -f sha="$sha" > /dev/null
+          echo "test-shop = $sha"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/test-shop-deploy
+        with:
+          supabase-url: ${{ secrets.TEST_SUPABASE_URL }}
+          supabase-key: ${{ secrets.TEST_SUPABASE_PUBLISHABLE_KEY }}
+          deploy-hook: ${{ secrets.TEST_PAGES_DEPLOY_HOOK }}
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}

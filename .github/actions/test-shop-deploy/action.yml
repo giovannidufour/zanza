@@ -1,0 +1,34 @@
+# Test shop (_context/test-shop.md): rebuilds the shop (Pages store-test, branch test-shop) and deploys the test admin
+# (Pages store-test-admin) from the checked-out code, both on the test project
+name: Deploy test shop
+description: Rebuild store-test and deploy store-test-admin
+inputs:
+  supabase-url: { required: true }
+  supabase-key: { required: true }
+  deploy-hook: { required: true }
+  cloudflare-token: { required: true }
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+    - name: Test admin
+      shell: bash
+      run: |
+        export SUPABASE_URL="$(printf %s "$URL" | tr -d '[:space:]')"
+        export SUPABASE_PUBLISHABLE_KEY="$(printf %s "$KEY" | tr -d '[:space:]')"
+        case "$SUPABASE_URL" in *hhpknvyfypqipxufmbys*) echo "TEST_SUPABASE_URL is the staging project: stop"; exit 1;; esac
+        node apps/admin/build.js
+        export CLOUDFLARE_API_TOKEN="$(printf %s "$TOKEN" | tr -d '[:space:]')"
+        npx --yes wrangler@3.80.0 pages deploy apps/admin/dist --project-name store-test-admin --branch main --commit-dirty=true
+      env:
+        URL: ${{ inputs.supabase-url }}
+        KEY: ${{ inputs.supabase-key }}
+        TOKEN: ${{ inputs.cloudflare-token }}
+        CLOUDFLARE_ACCOUNT_ID: f0c03882d690b44b376036c924b69bc7
+    - name: Rebuild the test shop
+      shell: bash
+      run: curl -fsS -X POST "$(printf %s "$HOOK" | tr -d '[:space:]')" > /dev/null
+      env:
+        HOOK: ${{ inputs.deploy-hook }}

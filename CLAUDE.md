@@ -48,6 +48,7 @@ Architettura: **headless**, frontend custom, servizi terzi per commerce/pagament
 | `_context/email-setup.md` | Email transazionali (Resend): config attuale e runbook per rifarla con nome/dominio/email nuovi |
 | `_context/open-questions.md` | Decisioni aperte — da chiudere prima del codice |
 | `_context/provisional-names.md` | **Registro di dove si usano il nome dello store (ex provvisorio "Zanza", ora rythem-works) e l'email personale, con lo stato della rinomina** (account, username, URL, codice). Ogni thread che ne aggiunge uno aggiunge la riga qui |
+| `_context/test-shop.md` | **Test shop per gli amici**: ambiente separato da staging (Pages `store-test` dal branch `test-shop`, Supabase `store-test`, una password), fotocopia e reset via GitHub Actions (`test-shop-snapshot.yml`, `test-shop-reset.yml`, script in `supabase/test-shop/`), `npm run build:test` |
 | `design/README.md` | Mappa della documentazione DS + flusso Figma → codice + checklist di porting di un componente |
 | `design/decisions/` | **Il perché**: una decisione di design per file (inglese, append-only, con la *Rule* da applicare). Leggere prima di portare o modificare un componente |
 | `design/open.md` | **L'unico backlog** di gap, parcheggi e fix Figma. Una voce chiusa diventa una decisione |

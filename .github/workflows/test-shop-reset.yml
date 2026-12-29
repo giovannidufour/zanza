@@ -1,0 +1,50 @@
+# Test shop for friends (_context/test-shop.md): puts the test project back to the latest snapshot (records "sold" to
+# friends are available again, their orders and offers are gone, the fake orders come back). Code stays as it is.
+# Staging is not touched. Actions → Test shop reset → Run workflow, type RESET.
+name: Test shop reset
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: 'Type RESET: the test shop goes back to its snapshot'
+        required: true
+
+concurrency:
+  group: test-shop
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  reset:
+    if: inputs.confirm == 'RESET'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: test-shop
+      - uses: ./.github/actions/test-shop-pg
+      - name: Find the latest snapshot
+        id: last
+        run: |
+          id=$(gh api "repos/${{ github.repository }}/actions/workflows/test-shop-snapshot.yml/runs?status=success&per_page=1" --jq '.workflow_runs[0].id')
+          test -n "$id" && test "$id" != null || { echo "No snapshot yet: run Test shop snapshot first."; exit 1; }
+          echo "run=$id" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: test-shop-snapshot
+          run-id: ${{ steps.last.outputs.run }}
+          github-token: ${{ github.token }}
+      - name: Load it into the test project
+        run: bash supabase/test-shop/restore.sh snapshot.sql
+        env:
+          TEST_DB_URL: ${{ secrets.TEST_DB_URL }}
+      - name: Rebuild the test shop
+        run: curl -fsS -X POST "$(printf %s "$HOOK" | tr -d '[:space:]')" > /dev/null
+        env:
+          HOOK: ${{ secrets.TEST_PAGES_DEPLOY_HOOK }}

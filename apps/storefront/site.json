@@ -83,6 +83,30 @@
       ],
       "seoNote": "SEO (decision 0331, apps/storefront/pages/seo.js): siteUrl = the live origin, used for canonical, og:url, JSON-LD and the sitemap. noindexHosts = hosts of the same Pages deployment that always answer noindex (pages.dev and its branch aliases, staging; the old domain already answers 301). At launch set noindex to false: robots.txt opens, sitemap.xml is written, the pages lose their noindex.",
       "note": "noindex = every page answers X-Robots-Tag: noindex (_headers), while the shop is on staging and highmuzik.com shows the coming-soon page (build-coming-soon.js). Set to false at launch. Cloudflare Pages (npm run build:pages): served from the web root. The top-level values are the GoDaddy staging (gio-d.xyz/zanza)."
+    },
+    "test": {
+      "note": "Test shop for friends (_context/test-shop.md): Cloudflare Pages store-test, built from the branch test-shop (frozen copy of main) with `npm run build:test`, data from its own Supabase project store-test (Pages env SUPABASE_URL / SUPABASE_PUBLISHABLE_KEY). One shared password (_worker.js, Pages secret TEST_SHOP_PASSWORD). Never indexed.",
+      "basePath": "",
+      "outputDir": "",
+      "noindex": true,
+      "siteUrl": "",
+      "testShop": {
+        "stagingSupabaseUrl": "https://hhpknvyfypqipxufmbys.supabase.co",
+        "note": "Every site.json endpoint that names stagingSupabaseUrl is pointed at the build's own SUPABASE_URL; the build stops if the staging project's ref is left anywhere in dist/."
+      },
+      "analytics": {
+        "key": "",
+        "note": "No analytics on the test shop: friends' visits stay out of PostHog."
+      },
+      "newsletter": {
+        "action": "",
+        "endpoint": "",
+        "note": "No newsletter on the test shop: a test signup must never reach the real Buttondown list."
+      },
+      "wantlist": {
+        "endpoint": "",
+        "note": "Off on the test shop: the Discogs app's callback is the staging shop."
+      }
     }
   },
   "comingSoon": {

@@ -219,6 +219,8 @@ const wantlistArg = (process.argv.find(a => a.startsWith('--wantlist=')) || '').
 const Content = require('../../packages/content/content.js');
 
 async function main() {
+// test shop (`--target=test`, _context/test-shop.md): its own Supabase project, never staging's
+if (site.testShop) pointAtTestProject();
 const loaded = await loadProducts(site, { source: sourceArg });
 const source = loaded.source;
 // the trade switch (admin → Settings, migration 0023, decision 0102): off = no trade anywhere. The pages read
@@ -468,6 +470,38 @@ writePage('404.html', { path: null, template: 'not_found', title: NotFound.title
 write('robots.txt', SEO.robotsTxt());
 if (!site.noindex && site.siteUrl) write('sitemap.xml', SEO.sitemap(sitemapEntries));
 console.log(`seo: ${site.noindex ? 'hidden (noindex, no sitemap)' : `live, sitemap of ${sitemapEntries.length} pages`}${site.siteUrl ? '' : ' · no siteUrl: no canonical'}`);
+if (site.testShop) finishTestShop();
 console.log(`done: ${products.length} product page(s), ${forSale.length} for sale (${bargain.length} in the bargain crate)` + (site.tradeEnabled ? `, ${forTrade.length} for trade` : ', trade off'));
 }
+// ── test shop (_context/test-shop.md) ──────────────────────────────────────
+// site.json names the staging project in its endpoints (newsletter, contact, offer, trade…): the test target swaps
+// that origin for the build's own SUPABASE_URL, so a friend's offer or contact message reaches the test project only
+function pointAtTestProject() {
+  const staging = site.testShop.stagingSupabaseUrl.replace(/\/$/, '');
+  const own = (readEnv().SUPABASE_URL || '').replace(/\/$/, '');
+  if (!own) throw new Error('test shop: SUPABASE_URL (the store-test project) is not set');
+  if (own === staging) throw new Error('test shop: SUPABASE_URL is the staging project');
+  if (sourceArg !== 'supabase') throw new Error('test shop: build with --source=supabase');
+  const swap = (v) => typeof v === 'string' ? v.split(staging).join(own)
+    : Array.isArray(v) ? v.map(swap)
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, swap(x)])) : v;
+  for (const k of Object.keys(site)) if (k !== 'targets' && k !== 'testShop') site[k] = swap(site[k]);
+}
+// the password (Cloudflare Pages advanced mode: dist/_worker.js answers every request) and a last check that no
+// page or script still names the staging project
+function finishTestShop() {
+  write('_worker.js', fs.readFileSync(path.join(APP, 'test-shop/worker.js')));
+  const ref = new URL(site.testShop.stagingSupabaseUrl).hostname.split('.')[0];
+  const leaks = [];
+  (function scan(dir) {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const f = path.join(dir, e.name);
+      if (e.isDirectory()) scan(f);
+      else if (/\.(html|js|css|json|txt|xml)$/.test(e.name) && fs.readFileSync(f, 'utf8').includes(ref)) leaks.push(path.relative(DIST, f));
+    }
+  })(DIST);
+  if (leaks.length) throw new Error(`test shop: the staging project is still named in ${leaks.slice(0, 5).join(', ')}${leaks.length > 5 ? '…' : ''}`);
+  console.log('test shop: password worker written, no trace of staging');
+}
+
 main().catch((err) => { console.error(err.message || err); process.exit(1); });
