@@ -118,7 +118,7 @@ const home = h('div', { className: 'hm-page coming-soon' },
         h(Z.Divider),
         h('p', { className: 'coming-soon__text body-medium' }, cs.text || ''),
         nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined, id: 'coming-soon-newsletter',
-          note: ['Stay tuned. I’ll write to you when new records go up. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null))),
+          note: ['Stay tuned. I’ll write to you when new records go up. You’ll get an email to confirm. ', h('a', { key: 'p', href: '/privacy/' }, 'Privacy')] }) : null))),
   bottom);
 write('index.html', page({ title: site.storeName, description: cs.text, body: renderToStaticMarkup(home), template: 'coming_soon' }));
 

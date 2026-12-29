@@ -122,7 +122,7 @@ const newsletterDialogHtml = () => {
   if (!nl.action) return '';
   return renderToStaticMarkup(React.createElement(Z.NewsletterDialog, { id: 'newsletter-dialog', 'data-newsletter-dialog': '' },
     React.createElement(Z.FooterNewsletter, { id: 'newsletter-dialog-form', action: nl.action, endpoint: nl.endpoint || undefined, label: 'Email', hideLabel: true,
-      note: [React.createElement('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] })));
+      note: ['You’ll get an email to confirm. ', React.createElement('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] })));
 };
 
 // the tick of "In bag" (decision 0058): scripts/site.js clones it into the Button's leading icon slot
