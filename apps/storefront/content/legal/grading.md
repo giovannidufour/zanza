@@ -2,7 +2,7 @@
 
 ## How I grade
 
-Every record is graded by hand. One grade, like "Record: VG+", is for the whole record. Two grades, like "Record: VG+ / VG", mean side A is VG+ and side B is VG. Anything a grade alone can't say is written in brackets next to it.
+One grade, like "Record: VG+", is for the whole record. Two grades, like "Record: VG+ / VG", mean side A is VG+ and side B is VG. Anything a grade alone can't say is written in brackets next to it.
 
 The samples on each record page are recorded from the copy you buy, so you can hear its condition before you pay.
 

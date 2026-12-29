@@ -53,8 +53,8 @@ Deno.serve(async (req) => {
     const offers = l.price_mode === "offers";
     const href = offers ? `${shop}/products/${l.slug}/offer/` : `${shop}/products/${l.slug}/`;
     const back = offers
-      ? `${name} is open to offers again at ${store}. It's a single copy: make your offer here`
-      : `${name} is available again at ${store}. It's a single copy, so the first to check out gets it`;
+      ? `${name} is open to offers again at ${store}. Make your offer here`
+      : `${name} is available again at ${store}. The first to check out gets it`;
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${env("RESEND_API_KEY")}`, "Content-Type": "application/json" },

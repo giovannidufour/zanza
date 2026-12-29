@@ -109,7 +109,7 @@ function OfferConfirm({ site, url }) {
         'One moment.'),
       h(SentBlock, { site, title: 'Offer sent', props: { hidden: true, 'data-offer-state': 'confirmed' }, button: more },
         'Your offer of ', h('span', { 'data-offer-amount': '' }), ' for ', h('span', { 'data-offer-name': '' }),
-        ' is with me. I answer you by email within a couple of days. If I accept, the record goes in your Bag at that price.'),
+        ' is with me. I answer you by email. If I accept, the record goes in your Bag at that price.'),
       h(SentBlock, { site, title: 'This link has expired', props: { hidden: true, 'data-offer-state': 'expired' }, button: more },
         'Confirmation links work for 24 h. Send your offer again from the record’s page.'),
       h(SentBlock, { site, title: 'This link doesn’t work', props: { hidden: true, 'data-offer-state': 'invalid' }, button: more },
