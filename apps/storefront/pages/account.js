@@ -94,11 +94,6 @@ function Details() {
       h(Z.Divider, { key: 'd' }),
       h('h2', { key: 'l', className: 'body-large' }, 'Signed in on this device'),
       h(Z.Button, { key: 'b', hierarchy: 'secondary', className: 'account-hug account-fill--mobile', 'data-account-sign-out': '' }, 'Sign out')]),
-    block('data', [
-      h(Z.Divider, { key: 'd' }),
-      h('h2', { key: 'l', className: 'body-large' }, 'Your data'),
-      h('p', { key: 't', className: 'body-medium' }, 'We keep your email and your orders, with their shipping address. Payments stay with Stripe.'),
-      h(Z.Button, { key: 'b', hierarchy: 'secondary', className: 'account-hug account-fill--mobile', 'data-account-download': '' }, 'Download my data')]),
     block('delete', [
       h(Z.Divider, { key: 'd' }),
       h('h2', { key: 'l', className: 'body-large' }, 'Delete account'),
