@@ -3619,9 +3619,16 @@
   function shopHref(path) { return CFG.storefrontUrl ? CFG.storefrontUrl.replace(/\/$/, '') + path : null; }
   function copyOf(v) { return JSON.parse(JSON.stringify(v)); }
 
-  function Content() {
+  // decision 0356 (Figma Content → `content tabs`): one tab per group of CT.GROUPS (Shop, About, Pages, Trade), with a
+  // count; the tab is in the address (#content = the first, #content/<tab> the others), an editor goes back to its tab
+  function contentTabHref(id) { return id === CT.GROUPS[0].id ? '#content' : '#content/' + id; }
+  function Content(props) {
     var rs = useState(null), rows = rs[0], setRows = rs[1];
     var es = useState(null), error = es[0], setError = es[1];
+    var tab = CT.GROUPS.some(function (g) { return g.id === props.tab; }) ? props.tab : CT.GROUPS[0].id;
+    var ts = useState(tab), current = ts[0], setCurrent = ts[1];
+    function pickTab(v) { setCurrent(v); tabToUrl('#content', v, CT.GROUPS[0].id); }
+    useEffect(function () { setCurrent(tab); }, [tab]);   // Back / Forward between tabs
     useEffect(function () {
       sb.from('site_texts').select('key,updated_at').then(function (res) {
         if (res.error) setError(res.error.message); else setRows(res.data || []);
@@ -3629,18 +3636,22 @@
     }, []);
     var edited = {};
     (rows || []).forEach(function (r) { edited[r.key] = r.updated_at; });
+    var g = CT.GROUPS.filter(function (x) { return x.id === current; })[0];
+    var blocks = function (id) { return CT.BLOCKS.filter(function (b) { return b.group === id; }); };
     return h('div', { className: 'admin-section admin-content' },
       h('h1', { className: 'label-extra-large' }, 'Content'),
       h('p', { className: 'body-small' }, 'The texts of the shop, in your words. Saving a text rebuilds the shop: live in about 2 minutes.'),
       error ? h('p', { className: 'body-small admin-status--error', role: 'alert' }, 'Could not read the saved texts: ' + error + '. Is migration 0025 (site texts) applied? The list shows today\u2019s texts.') : null,
-      !rows && !error ? h('p', { className: 'body-small' }, 'Loading…') : CT.GROUPS.map(function (g) {
-        return h('section', { key: g.id, className: 'admin-content__group', 'aria-labelledby': 'content-' + g.id },
+      h(Z.Tabs, { value: current, onValueChange: pickTab, 'aria-label': 'Groups of texts' },
+        CT.GROUPS.map(function (x) { return h(Z.Tab, { key: x.id, value: x.id, suffix: String(blocks(x.id).length), 'aria-controls': 'content-panel' }, x.title); })),
+      !rows && !error ? h('p', { className: 'body-small' }, 'Loading…') :
+        h('section', { id: 'content-panel', className: 'admin-content__group', 'aria-labelledby': 'content-' + g.id },
           h(Z.ContentGroupHead, { heading: g.title, headingId: 'content-' + g.id, help: g.help }),
-          h('ul', { className: 'admin-rows' }, CT.BLOCKS.filter(function (b) { return b.group === g.id; }).map(function (b) {
+          h('ul', { className: 'admin-rows' }, blocks(g.id).map(function (b) {
+            // the Trade tab says "hidden while trade is off" once, in its help: not on every row
             return h(Z.ContentRow, { key: b.key, title: b.title, where: b.where, edited: editedText(edited[b.key]),
-              condition: CONDITION[b.shows], href: '#content/' + b.key });
-          })));
-      }));
+              condition: g.trade && b.shows === 'trade' ? undefined : CONDITION[b.shows], href: '#content/' + b.key });
+          }))));
   }
 
   function ContentEditor(props) {
@@ -3710,7 +3721,7 @@
     var shownSection = {};
 
     return h('div', { className: 'admin-section admin-content admin-content-editor' },
-      h(Z.ContentEditorHead, { backHref: '#content', title: block.title, where: 'Shown on: ' + block.where + (block.shows ? ', ' + CONDITION[block.shows].toLowerCase() : ''),
+      h(Z.ContentEditorHead, { backHref: contentTabHref(block.group), backLabel: (CT.GROUPS.filter(function (x) { return x.id === block.group; })[0] || { title: 'Content' }).title, title: block.title, where: 'Shown on: ' + block.where + (block.shows ? ', ' + CONDITION[block.shows].toLowerCase() : ''),
         actions: mobile ? null : h(React.Fragment, null, viewBtn, saveBtn) }),
       loadError ? h('p', { className: 'body-small admin-status--error', role: 'alert' }, 'Could not read the saved text (' + loadError + '): showing today\u2019s text.') : null,
       mobile ? null : status,
@@ -6826,7 +6837,9 @@
     else if (/^#playlists\/[\w-]+(\+[\w-]+)?$/.test(hash)) body = h(PlaylistsView, { key: 'playlists-view', ids: hash.split('/')[1].split('+') });   // 0288
     else if (hash === '#shipping') body = h(Shipping, { key: 'shipping-' + route.visit });
     else if (hash === '#settings') body = h(Settings, { key: 'settings-' + route.visit });
-    else if (hash === '#content') body = h(Content, { key: 'content-' + route.visit });
+    else if (hash === '#content') body = h(Content, { key: 'content', tab: null });
+    // decision 0356: #content/<tab> (shop, about, pages, trade) = the list on that tab; any other #content/<key> = an editor
+    else if (/^#content\/[a-z]+$/.test(hash) && CT.GROUPS.some(function (g) { return '#content/' + g.id === hash; })) body = h(Content, { key: 'content', tab: hash.slice(9) });
     // TEMPORARY (decision 0265): MP3s → test listings, deleted by batch; goes with apps/admin/test-import.js
     else if (hash === '#test-import' && window.HighmuzikTestImport) body = h(window.HighmuzikTestImport.Page, { key: 'test-import-' + route.visit });
     else if (/^#content\/[a-z_.]+$/.test(hash)) body = h(ContentEditor, { key: hash + route.visit, blockKey: hash.slice(9) });

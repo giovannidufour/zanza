@@ -24,10 +24,12 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
+  // the tabs of admin → Content (decision 0356, Figma Content → `content tabs`), in this order; the first is the default
   var GROUPS = [
-    { id: 'about', title: 'About you', help: 'Who runs the shop. Settings → “Show who I am” picks which of the two the shop shows.' },
-    { id: 'pages', title: 'Pages', help: 'Longer pages, edited section by section in the order of the page.' },
-    { id: 'short', title: 'Short texts', help: 'The lines you say in first person on the shop, grouped by page. Buttons, labels and error messages stay as they are.' }
+    { id: 'shop', title: 'Shop', help: 'Short lines in your words on the shop\u2019s pages. Buttons, labels and error messages stay as they are.' },
+    { id: 'about', title: 'About', help: 'Who runs the shop. Settings \u2192 \u201cShow who I am\u201d picks which of the two the shop shows.' },
+    { id: 'pages', title: 'Pages', help: 'The longer pages linked from the footer, edited section by section in the order of the page.' },
+    { id: 'trade', title: 'Trade', trade: true, help: 'Everything about trading. Hidden on the shop while trade is off (Settings \u2192 Trade).' }
   ];
 
   // Today's texts in the page code (apps/storefront/pages/*.js read them from here now)
@@ -68,9 +70,9 @@
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
     { key: 'page.privacy', path: '/privacy/',  group: 'pages', title: 'Privacy', page: 'privacy', where: '/privacy/, linked from the footer and the forms',
       fields: [{ name: 'sections', kind: 'sections', label: 'Sections' }] },
-    { key: 'page.how_trading', path: '/how-trading-works/',  group: 'pages', title: 'How trading works', shows: 'trade', where: '/how-trading-works/',
+    { key: 'page.how_trading', path: '/how-trading-works/',  group: 'trade', title: 'How trading works', shows: 'trade', where: '/how-trading-works/',
       fields: [{ name: 'steps', kind: 'steps', label: 'Steps', default: STEPS.map(function (s) { return { title: s[0], text: s[1] }; }) }] },
-    { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home, the welcome line at the top and Listen in the side column (on phones, after View all for sale)',
+    { key: 'short.home', path: '/',  group: 'shop', title: 'Home', where: 'Home, the welcome line at the top and Listen in the side column (on phones, after View all for sale)',
       fields: [
         { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' },
         // decision 0355: the home's SoundCloud links, [{ url, on }] in this order; the first LISTEN_MAX ticked are shown
@@ -79,16 +81,16 @@
           help: 'SoundCloud links, a track or a playlist: paste the page address, not the embed code. Up to 3 shown, in this order; untick one to hide it without deleting it. None shown: the home has no Listen and keeps the illustration.',
           default: [{ url: 'https://soundcloud.com/giouann/rhythm-is-at-large', on: true }] }
       ] },
-    { key: 'short.contact', path: '/contact/',  group: 'short', title: 'Contact', where: '/contact/',
+    { key: 'short.contact', path: '/contact/',  group: 'shop', title: 'Contact', where: '/contact/',
       fields: [
         { name: 'intro', kind: 'textarea', label: 'Intro', default: 'Questions about a record, an order{{#trade}} or a trade{{/trade}}? Write to me by email or with the form, and I answer by email.' },
         { name: 'sent', kind: 'textarea', label: 'Message sent', help: 'Shown in place of the form after sending.', default: 'Thanks, your message is on its way. I answer by email, usually within a few days.' }
       ] },
-    { key: 'short.order', path: '/checkout/thanks/',  group: 'short', title: 'Order confirmed', where: '/checkout/thanks/, after paying',
+    { key: 'short.order', path: '/checkout/thanks/',  group: 'shop', title: 'Order confirmed', where: '/checkout/thanks/, after paying',
       fields: [
         { name: 'note', kind: 'textarea', label: 'Note', help: 'Under “Your order is confirmed”.', default: 'I pack every record and post orders at least once a week, usually on Wednesday. You get the tracking number by email when it ships.' }
       ] },
-    { key: 'short.trade', path: '/trade/',  group: 'short', title: 'Trade: record page and offer', shows: 'trade', where: 'Records for trade, Propose a trade',
+    { key: 'short.trade', path: '/trade/',  group: 'trade', title: 'Record page and offer', shows: 'trade', where: 'Records for trade, Propose a trade',
       fields: [
         { name: 'pitch', kind: 'textarea', label: 'Under “Propose a trade”', help: 'On every record for trade.', default: 'Not for sale. Convince me with a trade: show me what you’ve got, and who you are.' },
         { name: 'reserved', kind: 'textarea', label: 'Record reserved', default: 'I’ve accepted an offer for this record. If it falls through, it’s open again.' },
@@ -97,7 +99,7 @@
         { name: 'agreement', kind: 'textarea', label: 'Above “Send offer”', default: 'Nothing is agreed until we both say yes. How, when and who ships, we work out together.' }
       ] },
     // Figma Content → "Trade passwords - desktop" (2891:63487): its own page, two columns + a list (layout 'passwords' in the admin)
-    { key: 'trade.passwords', group: 'short', title: 'Trade passwords', shows: 'trade', layout: 'passwords', where: 'the offer page after sending, and in the offer email you get',
+    { key: 'trade.passwords', group: 'trade', title: 'Trade passwords', shows: 'trade', layout: 'passwords', where: 'the offer page after sending, and in the offer email you get',
       fields: [
         { name: 'usePairs', kind: 'checkbox', label: 'Use two-word passwords', default: true },
         { name: 'passwordFirst', kind: 'wordlist', label: 'First word', addLabel: 'Add word', default: [{ word: 'golden', on: true }, { word: 'mellow', on: true }, { word: 'sunny', on: true }, { word: 'heavy', on: true }, { word: 'deep', on: true }, { word: 'sweet', on: true }, { word: 'easy', on: true }, { word: 'lucky', on: true }, { word: 'humble', on: true }, { word: 'steady', on: true }, { word: 'rolling', on: true }, { word: 'gentle', on: true }, { word: 'bright', on: true }, { word: 'warm', on: true }, { word: 'happy', on: true }, { word: 'quiet', on: true }, { word: 'rocking', on: true }, { word: 'lively', on: true }, { word: 'silver', on: true }, { word: 'crystal', on: true }, { word: 'early', on: true }, { word: 'midnight', on: true }, { word: 'tropical', on: true }, { word: 'sunday', on: true }, { word: 'smooth', on: true }, { word: 'solid', on: true }, { word: 'bold', on: true }, { word: 'rare', on: true }, { word: 'dusty', on: true }, { word: 'classic', on: true }, { word: 'fresh', on: true }, { word: 'cool', on: true }, { word: 'kind', on: true }, { word: 'proud', on: true }, { word: 'brave', on: true }, { word: 'merry', on: true }, { word: 'calm', on: true }, { word: 'slow', on: true }, { word: 'loud', on: true }, { word: 'little', on: true }, { word: 'big', on: true }, { word: 'lazy', on: true }, { word: 'velvet', on: true }, { word: 'summer', on: true }, { word: 'morning', on: true }, { word: 'green', on: true }, { word: 'red', on: true }, { word: 'blue', on: true }] },
