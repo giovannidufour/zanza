@@ -8,8 +8,8 @@
      email with no orders, and the page never says so, so nobody can test which emails bought here.
    - Orders: public.customer_orders() (migration 0022), matched by the confirmed email. The rows and lines are cloned
      from the <template>s of pages/account.js (packages/ui OrderRow, OrderItem, PlayerButton).
-   - Pages: /account/ (orders), /account/order/?id=<order id>, /account/details/ (email, sign out, download my data,
-     delete account). On every page the menu's Account detail shows the signed-in email.
+   - Pages: /account/ (orders), /account/order/?id=<order id>, /account/details/ (email, sign out, delete account;
+     no data download, decision 0350). On every page the menu's Account detail shows the signed-in email.
    scripts/site.js calls HighmuzikAccount.init() on load and after each soft navigation. */
 (function () {
   'use strict';
@@ -315,14 +315,6 @@
       writeSession(null); renderMenu(null);
       if (window.HighmuzikToast) window.HighmuzikToast.show({ message: 'Signed out.' });
       showSignIn();
-    });
-    q('[data-account-download]').addEventListener('click', function () {
-      var json = JSON.stringify({ email: data.email, exported_at: new Date().toISOString(), orders: data.orders }, null, 2);
-      var a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
-      a.download = (page.root.getAttribute('data-shop-name') || 'shop') + '-my-data.json';
-      document.body.appendChild(a); a.click(); a.parentNode.removeChild(a);
-      setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     });
     var dialog = document.querySelector('[data-account-delete-dialog]');
     var opener = q('[data-account-delete]');
