@@ -131,7 +131,7 @@ function create(site) {
     const formats = [...new Set(products.map((p) => p.release.format).filter(Boolean))].join(', ');
     const years = products.map((p) => p.release.year).filter(Boolean).sort();
     const span = years.length ? (years[0] === years[years.length - 1] ? ` from ${years[0]}` : ` from ${years[0]} to ${years[years.length - 1]}`) : '';
-    return `${ENTITY[kind].text(name, `${n} record${n === 1 ? '' : 's'}`)}${formats ? ` (${formats})` : ''}${span}, graded and with samples to listen to.`;
+    return `${ENTITY[kind].text(name, `${n} record${n === 1 ? '' : 's'}`)}${formats ? ` (${formats})` : ''}${span}, graded and with samples and pictures.`;
   }
 
   // ── sitemap, robots.txt, _headers ──
