@@ -3746,7 +3746,7 @@
         h('div', { className: 'admin-passwords__columns' }, column('passwordWhole', 'Add password'), h('div', null))));
   }
   function PasswordColumn(props) {
-    // decision 0354: also the Listen list of Content → Home (count "shown", verb "Show")
+    // decision 0355: also the Listen list of Content → Home (count "shown", verb "Show")
     var rows = props.rows, used = rows.filter(function (w) { return w.on !== false; }).length;
     var verb = props.verb || 'Use', counted = props.counted || 'in use';
     var all = rows.length > 0 && used === rows.length, none = used === 0;
@@ -3798,7 +3798,7 @@
           link: h(Z.Input, { id: id + '-' + i + '-word', label: 'Word ' + (i + 1), value: w.word || '', onChange: function (e) { update(v, i, { word: e.target.value }); } }) });
       }),
       h('div', null, h(Z.Button, { hierarchy: 'secondary', type: 'button', onClick: function () { props.onChange((v || []).concat([{ word: '', on: true }])); } }, f.addLabel || 'Add')));
-    // decision 0354 (Figma Content → `Content - desktop, Home`): the home's SoundCloud links, the trade passwords' table
+    // decision 0355 (Figma Content → `Content - desktop, Home`): the home's SoundCloud links, the trade passwords' table
     if (f.kind === 'soundcloud') {
       var rows = (Array.isArray(v) ? v : []).map(function (l) { return { word: l.url || '', on: l.on !== false }; });
       return h('section', { className: 'admin-passwords__block admin-listen', 'aria-labelledby': id + '-head' },

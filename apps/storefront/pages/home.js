@@ -5,7 +5,7 @@
      width under the intro; none → no row
    - no side column (decision 0304, Gio 2026-12-27: "alla fine i miei entry points sono i collections"): the genre and tag
      links of 0266 / 0302 are off the home; genresOf and Gio's saved list (`home.links`) stay, to bring them back
-   - side (decision 0305, Listen 0354): the first column (3 of 12, desktop) holds a decorative illustration, Listen (the
+   - side (decision 0305, Listen 0355): the first column (3 of 12, desktop) holds a decorative illustration, Listen (the
      SoundCloud links of admin → Content → Home, click-to-load cards) and the compact newsletter (decision 0306); the main
      goes back to 9 columns, 3 tiles per row; mobile leaves the column out and shows Listen last
    - main (all 12 columns, 4 tiles per row on desktop, decision 0304): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
@@ -107,7 +107,7 @@ function withInsert(nodes, insert, k) {
   return out;
 }
 
-// decision 0354: the home's Listen = one ListenCard per SoundCloud link of admin → Content → Home (site.listen, built
+// decision 0355: the home's Listen = one ListenCard per SoundCloud link of admin → Content → Home (site.listen, built
 // by data/listen.js with oEmbed titles): our card first, SoundCloud's player only on Play (scripts/site.js)
 const listenCards = (items, key) => items.map((l, i) => h(Z.ListenCard, { key: key + i, user: l.user, title: l.title, src: l.src }));
 
@@ -122,7 +122,7 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
   const recent = onSale.slice(SHELF_COUNT, SHELF_COUNT + RECENT_COUNT);
   const nl = site.newsletter || {};
   const intro = textOf(site, 'short.home', 'intro');
-  // decision 0354: the side column (illustration, Listen, compact newsletter) is always there on desktop, also with no
+  // decision 0355: the side column (illustration, Listen, compact newsletter) is always there on desktop, also with no
   // link (then the illustration and the newsletter alone); replaces 0305's site.json homeMix.url
   const listen = site.listen || [];
   const mix = true;
@@ -163,7 +163,7 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
         recent.length ? h(Shelf, { id: 'home-recent', title: 'Recent', items: recent, url, viewAll: true, insert: inRecent }) : null,
         after > newIn.length && recent.length ? newsletter : null,
         !newIn.length ? h('p', { className: 'body-medium home-empty' }, 'No records right now.') : null,
-        // decision 0354 (Gio 2026-12-29): on phones Listen comes last, under View all for sale; desktop has it in the side
+        // decision 0355 (Gio 2026-12-29): on phones Listen comes last, under View all for sale; desktop has it in the side
         listen.length ? h('div', { className: 'home-listen home-listen--mobile' }, listenCards(listen, 'mobile-')) : null)));
 }
 

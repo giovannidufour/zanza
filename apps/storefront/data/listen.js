@@ -1,5 +1,5 @@
 'use strict';
-// The home's Listen (decision 0354): the SoundCloud links Gio sets in admin → Content → Home → Listen, read at build.
+// The home's Listen (decision 0355): the SoundCloud links Gio sets in admin → Content → Home → Listen, read at build.
 // For each link SoundCloud's public oEmbed gives the title and the account name, so the card shows them without the
 // visitor's browser asking SoundCloud anything (no cookies until Play). A share link from the app (on.soundcloud.com)
 // is followed to the page it points to. No network or a SoundCloud error = a title made from the address: the build

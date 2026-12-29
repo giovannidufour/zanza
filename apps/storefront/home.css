@@ -34,7 +34,7 @@
 /* "View all for sale" under the last shelf, full width (decision 0167; gap 8 = the shelf gap, as on the PDP) */
 .home-shelf__action > * { width: 100%; }
 
-/* the side column (decision 0305, Listen since 0354): illustration, Listen, compact newsletter. Mobile: not shown,
+/* the side column (decision 0305, Listen since 0355): illustration, Listen, compact newsletter. Mobile: not shown,
    Listen goes under the shelves. */
 /* decision 0310: the column runs the height of the shelves; the illustration and the mix scroll with the page, the
    compact newsletter sits at the column's end and sticks to the bottom left of the window (above the open player) */
@@ -47,7 +47,7 @@ body[data-player-open] .home-mix .home-side-newsletter { bottom: calc(var(--smal
 .home-newsletter--mobile { display: none; }
 .home-shelf__insert { display: none; }   /* decision 0324: the mobile newsletter inside a shelf; nothing on desktop */
 .home-mix > * { align-self: stretch; }
-/* decision 0354: Listen = up to 3 ListenCards, 16 apart (the side column's gap); on the page background so the pinned
+/* decision 0355: Listen = up to 3 ListenCards, 16 apart (the side column's gap); on the page background so the pinned
    illustration doesn't show through when they pass over it. Mobile: the same cards last, under View all for sale. */
 .home-listen { display: flex; flex-direction: column; gap: var(--medium-small); }
 .home-listen .hm-listen-card { background: var(--surface-accent); }

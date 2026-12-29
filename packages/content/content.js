@@ -73,7 +73,7 @@
     { key: 'short.home', path: '/',  group: 'short', title: 'Home', where: 'Home, the welcome line at the top and Listen in the side column (on phones, after View all for sale)',
       fields: [
         { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' },
-        // decision 0354: the home's SoundCloud links, [{ url, on }] in this order; the first LISTEN_MAX ticked are shown
+        // decision 0355: the home's SoundCloud links, [{ url, on }] in this order; the first LISTEN_MAX ticked are shown
         // (Figma page Content → `Content - desktop, Home`)
         { name: 'listen', kind: 'soundcloud', label: 'Listen', column: 'SoundCloud link', addLabel: 'Add link',
           help: 'SoundCloud links, a track or a playlist: paste the page address, not the embed code. Up to 3 shown, in this order; untick one to hide it without deleting it. None shown: the home has no Listen and keeps the illustration.',
@@ -211,7 +211,7 @@
     return String(v || '').split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean).map(function (w) { return { word: w, on: true }; });
   }
 
-  // decision 0354: a SoundCloud page address (track user/slug, playlist user/sets/slug, or the app's on.soundcloud.com
+  // decision 0355: a SoundCloud page address (track user/slug, playlist user/sets/slug, or the app's on.soundcloud.com
   // share link, resolved at build); not the embed code
   var LISTEN_MAX = 3;
   function isSoundCloudUrl(u) {

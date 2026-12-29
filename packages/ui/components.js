@@ -2342,7 +2342,7 @@
         return h('li', { key: c.href }, h(CollectionCard, { href: c.href, label: c.label }));
       })));
   }
-  /* ── ListenCard (Figma page Home → `listen card`, state idle | loaded; decision 0354) ──
+  /* ── ListenCard (Figma page Home → `listen card`, state idle | loaded; decision 0355) ──
      One SoundCloud link of the home's Listen (admin → Content → Home). idle = our own card: user (body/small,
      text/moderate), title (label/medium, text/strong), PlayerButton "Play" and a note (body/micro): nothing is asked of
      SoundCloud, so no cookies, until Play. loaded = SoundCloud's own player (iframe) in its place, as high as the card

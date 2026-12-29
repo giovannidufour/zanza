@@ -1809,7 +1809,7 @@ button.hm-capture-slot { cursor: pointer; }
 
 /* home newsletter: 16 above and below the box; the box = the store name's dashed border (.hm-header__name: 1px
    divider/strong, 8 on / 8 off, drawn as four repeating gradients), padding medium-small, gap small */
-/* ListenCard (Figma `listen card`, decision 0354): 166 high = SoundCloud's classic player, so idle → loaded keeps the
+/* ListenCard (Figma `listen card`, decision 0355): 166 high = SoundCloud's classic player, so idle → loaded keeps the
    height; padding medium-small, 1px border/divider/strong (as collection card default) */
 .hm-listen-card { box-sizing: border-box; height: 166px; display: flex; flex-direction: column; justify-content: space-between;
   padding: var(--medium-small); border: 1px solid var(--border-divider-strong); color: var(--text-strong); min-width: 0; }

@@ -1,4 +1,4 @@
-# 0354 — Home: Listen, SoundCloud links from admin, our card until Play
+# 0355 — Home: Listen, SoundCloud links from admin, our card until Play
 
 **Date.** 2026-12-29 · **Status.** accepted · **Asked by.** Gio ("vorrei che il contenuto di quella sezione possa essere configurabile tramite admin… aggiungere 1 o più link di embed" · "spiegami se basta che aggiunga un URL" · "su mobile… mettimelo sotto view all for sale… fa merge quando hai finito") · **Changes.** [0305](0305-home-mix-column.md) (where the link lives, the iframe on load, mobile)
 

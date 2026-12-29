@@ -2673,7 +2673,7 @@
   }
   window.addEventListener('resize', pinHomeBackdrop);
 
-  // decision 0354: Listen. Each card is ours until Play: only then SoundCloud's player (iframe, auto_play) takes its
+  // decision 0355: Listen. Each card is ours until Play: only then SoundCloud's player (iframe, auto_play) takes its
   // place, at the same height, so the visitor's browser asks SoundCloud nothing (no cookies) before that. Play also
   // pauses the site's own player, so the two don't play together. Focus goes to the player.
   document.addEventListener('click', function (e) {

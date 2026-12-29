@@ -1657,7 +1657,7 @@ export interface HomeNewsletterProps extends HTMLAttributes<HTMLElement> {
 }
 export declare function HomeNewsletter(props: HomeNewsletterProps): JSX.Element;
 
-/** Mirrors the Figma component `listen card` (page Home, state idle | loaded; decision 0354): one SoundCloud link of
+/** Mirrors the Figma component `listen card` (page Home, state idle | loaded; decision 0355): one SoundCloud link of
  *  the home's Listen. idle = our card, no request to SoundCloud until Play; loaded = SoundCloud's player, 166 high. */
 export interface ListenCardProps extends HTMLAttributes<HTMLDivElement> {
   /** The SoundCloud account name (oEmbed author_name), body-small text/moderate. Optional. */
