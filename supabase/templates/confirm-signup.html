@@ -1,0 +1,13 @@
+<!-- Supabase Auth → Emails → Templates → Confirm sign up (project store-staging).
+     Subject: Your HIGHMUZIK sign-in code: {{ .Token }}
+     Copy of the live template, read 2026-12-29 (decision 0354). Supabase does not read this file: a change here must be
+     pasted in the dashboard by hand, and a change there copied back here. Used by the shop account (code) and the admin (link). -->
+<h2>Your sign-in code</h2>
+
+<p>Enter this code on HIGHMUZIK to sign in and see your orders:</p>
+<p><strong style="font-size:28px;letter-spacing:4px">{{ .Token }}</strong></p>
+<p>It works for 10 minutes and only once.</p>
+
+<p>Or sign in with this link: <a href="{{ .ConfirmationURL }}">Sign in</a></p>
+
+<p>If you did not ask for this code, you can ignore this email.</p>

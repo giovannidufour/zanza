@@ -2687,7 +2687,15 @@
       setSaving(false);
       if (res.error) { setMessage({ error: true, text: 'Not saved: ' + res.error.message }); return; }
       setO(Object.assign({}, o, res.data));
-      setMessage({ error: false, text: shipped ? 'Marked as shipped.' : 'Back to To ship.' });
+      if (!shipped) { setMessage({ error: false, text: 'Back to To ship.' }); return; }
+      // the email to the buyer (order-shipped, decision 0354): the order confirmation promises it
+      try {
+        var r = await invoke('order-shipped', { id: o.id });
+        if (r && r.emailed) setMessage({ error: false, text: 'Marked as shipped. Email sent to ' + o.email + '.' });
+        else setMessage({ error: true, text: 'Marked as shipped, but the email to ' + (o.email || 'the buyer') + ' did not go out: write to them by hand.' });
+      } catch (e) {
+        setMessage({ error: true, text: 'Marked as shipped, but the email to the buyer did not go out (' + e.message + '): write to them by hand.' });
+      }
     }
     async function saveTracking() {
       if (saving) return;
