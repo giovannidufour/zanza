@@ -127,7 +127,7 @@ function Home({ products, site, url, collections = [], homeLinks = [], newslette
   const intro = textOf(site, 'short.home', 'intro');
   const mix = (site.homeMix || {}).url;
 
-  const note = ['Get them in your inbox as they’re listed. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')];
+  const note = ['Stay tuned. I’ll write to you when new records go up. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')];
   // with the mix column (0305) the dashed box between the shelves is for mobile only; desktop has the compact one in the
   // side (decision 0306)
   // decision 0323: on mobile that box is the green compact one too (Figma `home newsletter compact` placement=inline),

@@ -1706,7 +1706,7 @@
         h('div', { className: 'hm-newsletter-dialog__head' },
           h('h2', { id: base + '-title', className: 'hm-dialog__title label-large' }, props.title || 'Get new records first'),
           h(IconButton, { className: 'hm-newsletter-dialog__close', icon: h(CloseIcon), 'aria-label': props.closeLabel || 'Close', 'data-dialog-close': '' })),
-        h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body || 'Get them in your inbox as they\u2019re listed.')),
+        h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body || 'Stay tuned. I\u2019ll write to you when new records go up.')),
       props.children);
   }
 
