@@ -34,6 +34,7 @@
 
   // Today's texts in the page code (apps/storefront/pages/*.js read them from here now)
   var STEPS = [
+    ['You find a record', 'Browse the records for trade and press “Propose a trade” on the one you want.'],   // Gio 2026-12-30: the real first step
     ['You make an offer', 'Pick the records you’d give. No account needed.'],
     ['You introduce yourself', 'Tell me who you are, your Discogs and your Instagram or Facebook as social proof. There I can see who we know in common. I don’t trade with strangers, we need to trust each other.'],
     ['You show me it’s you', 'After sending, you get our password. Send it to me from your Discogs and from your social media. That’s how I know the profiles are yours.'],
