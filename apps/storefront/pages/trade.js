@@ -174,7 +174,8 @@ function About({ site, url }) {
       h('div', { className: 'trade-col trade-col--1' }, h(Z.Divider),
         h('div', { className: 'about-intro' },
           // Who I am off (decision 0106): the store's name and the Store profile's text, no Discogs card
-          h('h2', { className: 'body-extra-large body-large--mobile' }, identityOn(site) ? o.djName : site.storeName),
+          // an empty DJ name shows no heading (no empty h2)
+          (identityOn(site) ? o.djName : site.storeName) ? h('h2', { className: 'body-extra-large body-large--mobile' }, identityOn(site) ? o.djName : site.storeName) : null,
           h(Paragraphs, { text: o.bio }),
           h('div', { className: 'about-intro__links' }, (o.links || []).map((l) => h(Z.Button, { key: l.href + l.label, hierarchy: 'secondary', href: l.href,
             target: '_blank', rel: 'noopener' }, l.label, h('span', { 'aria-hidden': 'true' }, ' ↗'), h('span', { className: 'hm-visually-hidden' }, ' (opens in a new tab)')))))),
