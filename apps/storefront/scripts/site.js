@@ -1206,7 +1206,7 @@
         state.checking = false;
         show('results');
         if (page.__reapply) page.__reapply();
-        track('wantlist_checked', { wants: state.total, exact: exact, other: other });
+        track('wantlist_checked', {});   // no counts: nothing about the wantlist leaves the browser
       }, function (e) {
         releases = masters = null;
         state.checking = false;
