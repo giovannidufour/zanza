@@ -6,8 +6,8 @@
                 the ids of public.collections with the genres and tags tables; an id that is gone is simply left out)
    record     = { year, year_precision ('year' | 'decade'), genres: [names], tags: [names] }   (a release)
 
-   A record is in when it matches every rule that is filled in; inside a rule any value is enough (the PLP filters,
-   decision 0028). Names compare without case. Years: "1960s" = 1960–1969; "1983" = that year only. A record dated by
+   Rules add up (decision 0359, replaces the AND of 0174): a record is in when it matches ANY value of ANY rule that is
+   filled in (a year or decade, a genre, a tag), or was added by hand. Adding a rule only ever adds records. Names compare without case. Years: "1960s" = 1960–1969; "1983" = that year only. A record dated by
    its decade only (year_precision 'decade', "1980s", decision 0082) matches its decade, never an exact year. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -51,14 +51,13 @@
   function byHand(c, record) { return !!record.id && (c.releases || []).indexOf(record.id) !== -1; }
   function hasAny(c) { return hasRule(c) || (c.releases || []).length > 0; }
 
-  // in the collection: added by hand, or matching every rule that is filled in
+  // in the collection: added by hand, or matching any value of any rule (0359: rules add up)
   function matches(c, record) {
     if (byHand(c, record)) return true;
-    if (!hasRule(c)) return false;
-    if ((c.years || []).length && !yearMatches(record, c.years)) return false;
-    if ((c.genres || []).length && !anyOf(record.genres, c.genres)) return false;
-    if ((c.tags || []).length && !anyOf(record.tags, c.tags)) return false;
-    return true;
+    if ((c.years || []).length && yearMatches(record, c.years)) return true;
+    if ((c.genres || []).length && anyOf(record.genres, c.genres)) return true;
+    if ((c.tags || []).length && anyOf(record.tags, c.tags)) return true;
+    return false;
   }
 
   // the list's Rules column: "Years: 1960s, 1970s · Tags: Digi, Dancehall Digi"
