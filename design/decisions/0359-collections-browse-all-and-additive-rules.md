@@ -13,6 +13,6 @@
 
 **Rule.** A collection is a union: rules and hand-picked records only add. Picking records happens in a browsable list with checkboxes, never only by typing a name.
 
-**Figma.** Not drawn yet: BACKEND → Collections › Collection - desktop · edit (2528:40927) still shows the single Records list and the AND help text (`open.md`).
+**Figma.** BACKEND → Collections › Collection - desktop, edit (2528:40927): `records tabs` (2968:63865, `tab` instances with suffix), `listing row` with `select` on, new help texts. The "Records added by hand" field is not drawn there (as before).
 
 **Where.** `packages/collections/collections.js` (`matches`), `apps/admin/admin.js` (`CollectionForm`).
