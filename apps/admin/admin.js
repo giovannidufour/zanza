@@ -3285,8 +3285,8 @@
 
   // ── Collections ───────────────────────────────────────────────────────────
   /* Figma BACKEND → Collections (decision 0174, migration 0038): curated groups of records shown as cards on the home
-     and as their own page /collections/<slug>/. A collection = name + slug + rules (Years, Genres, Tags: AND between
-     rules, OR inside one, decision 0028) + "Show on the home". The list is in the order of the cards: drag & drop (or
+     and as their own page /collections/<slug>/. A collection = name + slug + rules (Years, Genres, Tags: they add up,
+     a record is in when it matches any value of any rule, decision 0359) + "Show on the home". The list is in the order of the cards: drag & drop (or
      ↑ ↓ on the handle) with the admin's one drag logic (useDragOrder, 0129); the whole order is saved at once
      (admin_order_collections). Which records match = packages/collections (window.HighmuzikCollections), the same file as
      the shop build. Writes go straight to the table (admin RLS); a trigger rebuilds the shop.
@@ -3451,6 +3451,7 @@
     var sv = useState(false), saving = sv[0], setSaving = sv[1];
     var cf = useState(false), confirm = cf[0], setConfirm = cf[1];
     var qs = useState(''), query = qs[0], setQuery = qs[1];
+    var rt = useState(null), recordsTab = rt[0], setRecordsTab = rt[1];   // 'in' | 'all', set on load (0359)
     var slugTouched = useRef(!isNew);
 
     useEffect(function () {
@@ -3469,6 +3470,8 @@
                        genres: chips(row.genre_ids, genres), tags: chips(row.tag_ids, tags), onHome: row.on_home !== false,
                        records: (row.release_ids || []).map(function (id) { return { id: id, name: '' }; }) }
                    : { name: '', slug: '', years: [], genres: [], tags: [], onHome: true, records: [] });
+          // a collection with rules or records opens on its records, a new or empty one on All records (0359)
+          setRecordsTab(row && [row.years, row.genre_ids, row.tag_ids, row.release_ids].some(function (a) { return (a || []).length; }) ? 'in' : 'all');
         });
     }, []);
     if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not open this collection: ' + error);
@@ -3546,7 +3549,7 @@
       h(Z.Divider),
       h('section', { className: 'admin-section', 'aria-labelledby': 'rules-title' },
         h('h2', { id: 'rules-title', className: 'label-medium' }, 'Rules'),
-        h('p', { className: 'body-small' + (errors.rules ? ' admin-status--error' : '') }, 'A record is in the collection when it matches every rule you fill in. Inside a rule, any of the values is enough. Leave a rule empty to ignore it.'),
+        h('p', { className: 'body-small' + (errors.rules ? ' admin-status--error' : '') }, 'Rules add up: a record is in the collection when it matches any year, genre or tag you fill in, or when you tick it. Leave a rule empty to ignore it.'),
         h('div', { className: 'admin-row' },
           h(Z.EntityField, { className: 'span-8', id: 'years', label: 'Years', placeholder: 'Type a year or a decade', options: [], createLabel: 'Add',
             value: f.years, onChange: function (chips) { set({ years: chips }); }, error: errors.years,
@@ -3559,9 +3562,9 @@
             value: f.tags, onChange: function (chips) { set({ tags: chips }); }, supportText: f.tags.length ? undefined : 'Any tag' })),
         h('div', { className: 'admin-row' },
           h(Z.EntityField, { className: 'span-8', id: 'records', label: 'Records added by hand', optional: true, placeholder: 'Search by name or SKU',
-            options: recordOptions, allowCreate: false, value: recordChips,
+            options: recordOptions, allowCreate: false, showAll: true, value: recordChips,
             onChange: function (chips) { set({ records: chips.filter(function (c) { return c.id; }) }); },
-            supportText: 'These are in the collection whatever the rules say.' })),
+            supportText: 'Or tick them in the Records column, under All records.' })),
         h(Z.Checkbox, { id: 'on-home', label: 'Show on the home', checked: f.onHome, onChange: function (e) { set({ onHome: e.target.checked }); } })));
 
     var saveBtn = h(Z.Button, { key: 'save', hierarchy: 'primary', disabled: saving, onClick: save }, isNew ? 'Create' : 'Save');
@@ -3573,18 +3576,43 @@
       isNew ? null : h('p', { className: 'body-small' }, 'Deleting a collection never changes its records.'),
       mobile ? null : statusLine);
 
+    /* records column (decision 0359): two tabs, "In the collection" (what matches now) and "All records" (every copy the
+       shop can show, in the shop order, so Gio can browse instead of typing a name). Every row has a checkbox, as the
+       genre and tag checklist (0168): ticked = in the collection. A tick adds / removes the record by hand (its release,
+       so every copy ticks together); it is part of the form, saved with Save like the rules. A record the rules take in
+       stays ticked: unticking it says so in a toast, the rules decide. */
+    var inSet = {};
+    matching.forEach(function (x) { inSet[x.id] = true; });
+    var tab = recordsTab || 'all';
+    function toggleRecord(r, value) {
+      var rl = r.release || {};
+      if (!rl.id) return;
+      var hand = CR.byHand(rules, { id: rl.id });
+      if (!value && !hand) { toast('“' + nameOf(r) + '” matches the rules: change the rules to take it out.'); return; }
+      set({ records: value ? f.records.concat([{ id: rl.id, name: '' }]) : f.records.filter(function (c) { return c.id !== rl.id; }) });
+      if (!value && CR.matches(Object.assign({}, rules, { releases: rules.releases.filter(function (id) { return id !== rl.id; }) }), recordOf(r, names.genres)))
+        toast('“' + nameOf(r) + '” stays in: it also matches the rules.');
+    }
     var q = query.trim().toLowerCase();
-    var visible = q ? matching.filter(function (r) { return nameOf(r).toLowerCase().indexOf(q) >= 0 || String(r.sku).indexOf(q) >= 0; }) : matching;
+    var source = tab === 'in' ? matching : catalog;
+    var visible = q ? source.filter(function (r) { return nameOf(r).toLowerCase().indexOf(q) >= 0 || String(r.sku).indexOf(q) >= 0; }) : source;
+    var empty = q ? 'Nothing matches “' + query.trim() + '”.' : tab === 'all' ? 'No records for sale yet.'
+      : CR.hasAny(rules) ? 'No record matches these rules yet. Tick records in All records to add them.' : 'Fill in a rule, or tick records in All records.';
     var records = h('div', { className: 'admin-records' }, h('section', { className: 'admin-section', 'aria-labelledby': 'records-title' },
       h('h2', { id: 'records-title', className: 'label-medium' }, 'Records ' + matching.length),
-      h('p', { className: 'body-small' }, 'Records for sale that match the rules now or were added by hand, sold ones too (at the end of the shop page). The shop updates in about 2 minutes after you save.'),
+      h('p', { className: 'body-small' }, 'Tick a record to add it by hand, untick to take it out. Sold records are in too. Save to keep the changes; the shop updates in about 2 minutes.'),
+      h(Z.Tabs, { value: tab, onValueChange: setRecordsTab, 'aria-label': 'Which records' },
+        h(Z.Tab, { value: 'in', suffix: String(matching.length), 'aria-controls': 'records-panel' }, 'In the collection'),
+        h(Z.Tab, { value: 'all', suffix: String(catalog.length), 'aria-controls': 'records-panel' }, 'All records')),
       h(Z.Input, { variant: 'search', 'aria-label': 'Search records', placeholder: 'Search records', value: query, onChange: function (e) { setQuery(e.target.value); } }),
-      h('ul', { className: 'admin-rows', 'aria-label': 'Records in the collection' }, visible.length ? visible.map(function (r) {
-        var rl = r.release || {};
+      h('ul', { id: 'records-panel', className: 'admin-rows', 'aria-label': tab === 'in' ? 'Records in the collection' : 'All records for sale' }, visible.length ? visible.map(function (r) {
+        var rl = r.release || {}, hand = CR.byHand(rules, { id: rl.id }), on = !!inSet[r.id];
         return h(Z.ListingRow, { key: r.id, href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r),
           meta: [r.sku, yearText(rl.year, rl.year_precision) || null, STATUS_LABEL[effectiveStatus(r)] || r.status,
-            CR.byHand(rules, { id: rl.id }) ? 'Added by hand' : null].filter(Boolean).join(', ') });
-      }) : h('li', { className: 'body-small admin-rows__empty' }, q ? 'Nothing matches “' + query.trim() + '”.' : CR.hasAny(rules) ? 'No record matches these rules yet.' : 'Fill in a rule or add a record to see the records.'))));
+            hand ? 'Added by hand' : on ? 'Matches the rules' : null].filter(Boolean).join(', '),
+          select: h(Z.Checkbox, { id: 'in-' + r.id, hideLabel: true, label: nameOf(r) + ' (' + r.sku + ') in the collection',
+            checked: on, onChange: function (e) { toggleRecord(r, e.target.checked); } }) });
+      }) : h('li', { className: 'body-small admin-rows__empty' }, empty))));
 
     var dialog = h(Z.Dialog, { open: !!confirm, busy: saving, title: 'Delete 1 collection?', confirmLabel: 'Delete 1 collection',
       onCancel: function () { setConfirm(false); }, onConfirm: doDelete },
