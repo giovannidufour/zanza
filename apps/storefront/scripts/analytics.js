@@ -9,6 +9,7 @@
    - no session recordings, no surveys, no person profiles, no identify().
    - heatmaps (clicks, scroll depth) and web vitals on; autocapture never records what people type in fields.
    - search terms that look like an email address or a phone number are not sent.
+   - on /wantlist/ only page views and wantlist_connect / _checked / _disconnect, without counts (no clicks, no heatmaps).
    - never on the admin (separate app, never loads this file).
 
    Every event carries `template` (home, plp, search, pdp_sale, pdp_trade, bag…), from data-template on .hm-page, which
@@ -64,6 +65,9 @@
       // every event: which page template it happened on
       // every event: which page template it happened on, and which site (decision 0348: `shop` or `coming_soon`)
       before_send: function (event) {
+        // /wantlist/: only page views and the bare wantlist_* events; no clicks, heatmaps or other events, since what
+        // a visitor does on their matches would say what is on their wantlist (Gio 2026-12-30: "I never see it")
+        if (event && template() === 'wantlist' && !/^(\$pageview|\$pageleave|wantlist_)/.test(event.event || '')) return null;
         if (event && event.properties) {
           event.properties.template = template();
           event.properties.site = config.site || 'shop';

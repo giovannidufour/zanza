@@ -166,10 +166,10 @@ const sortsFor = (section) => SORTS.filter((o) => !o.section || o.section === (s
 // "N records from your wantlist" + "Disconnect Discogs", two groups (your pressing / other pressings). scripts/site.js
 // (initWantlist) runs the check and marks each card's .plp-item with data-want="exact|other".
 const WANTLIST_STEPS = [
-  ['Connect Discogs', 'You\u2019re sent to Discogs and say yes. I can only read, and only during this visit.'],
-  ['Your browser compares', 'Your browser gets your wantlist from Discogs and compares it with the shop, on your device. Your wantlist is never sent to me.'],
-  ['Nothing is kept', 'No account, no cookies, nothing saved. Close the tab and it\u2019s gone. You can also remove access on Discogs anytime.'],
-  ['You see the matches', 'The records here that are on your wantlist: exact matches first, then other pressings of the same record.']
+  ['Connect Discogs', 'You\u2019re sent to Discogs and say yes. The shop only reads your wantlist, and only during this visit.'],
+  ['Your browser compares', 'Your browser gets your wantlist from Discogs and compares it with the shop, on your device. Your wantlist never reaches me: I can\u2019t see it, and I can\u2019t see anything else on your Discogs.'],
+  ['Nothing is kept', 'No account, no cookies, nothing saved. My server only signs each request to Discogs and keeps nothing. Close the tab and it\u2019s gone. You can also remove access on Discogs anytime.'],
+  ['You see the matches', 'The records here that are on your wantlist: exact matches first, then other pressings of the same record. Only you see them.']
 ];
 function WantlistTop({ site }) {
   return h('div', { className: 'wantlist-top', 'data-wantlist': '', 'data-endpoint': site.wantlist.endpoint },
@@ -178,7 +178,7 @@ function WantlistTop({ site }) {
       h('div', { className: 'trade-col trade-col--steps' }, h(Z.Divider),
         h('ol', { className: 'trade-steps' }, WANTLIST_STEPS.map(([title, text], i) => h(Z.Step, { key: i, number: i + 1, title }, text)))),
       h('div', { className: 'trade-col trade-col--3' }, h(Z.Divider),
-        h(Z.Button, { hierarchy: 'secondary', type: 'button', 'data-wantlist-start': '' }, 'Connect Discogs'),
+        h(Z.Button, { hierarchy: 'primary', size: 'large', type: 'button', className: 'wantlist-connect__cta', 'data-wantlist-start': '' }, 'Connect Discogs'),
         // not in Figma (design/open.md): Discogs refused or could not be reached
         h('p', { className: 'body-medium', role: 'alert', hidden: true, 'data-wantlist-error': '' }))),
     h('div', { className: 'wantlist-heading', hidden: true, 'data-wantlist-heading': '' },
