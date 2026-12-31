@@ -1,4 +1,4 @@
-# 0360 — Collections: "On home" is a toggle in the list
+# 0361 — Collections: "On home" is a toggle in the list
 
 **Date.** 2026-12-31. **Status.** accepted. **Asked by.** Gio ("nella vista collections, quella con le righe, vorrei poter accendere e spegnere le collection visibili in home attraverso un toggle direttamente nella lista, non solo nel dettaglio della collection"). **Amends.** [0174](0174-curated-collections.md) (On home read-only Yes / No in the list). **Pattern from.** [0298](0298-toggle.md), [0297](0297-hidden-genres-and-tags.md) (Attributes "In the shop").
 

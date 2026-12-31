@@ -3335,7 +3335,7 @@
         else setMessage({ error: false, text: 'Order saved. The shop updates in about 2 minutes.' });
       });
     }
-    // "On home" toggle in the list (decision 0360): applies at once, as the edit page's "Show on the home" after Save
+    // "On home" toggle in the list (decision 0361): applies at once, as the edit page's "Show on the home" after Save
     function setOnHome(c, on) {
       setData(function (cur) { return Object.assign({}, cur, { rows: cur.rows.map(function (r) { return r.id === c.id ? Object.assign({}, r, { on_home: on }) : r; }) }); });
       sb.from('collections').update({ on_home: on }).eq('id', c.id).then(function (res) {
