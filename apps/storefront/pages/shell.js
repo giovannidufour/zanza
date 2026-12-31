@@ -272,7 +272,7 @@ function SiteMenu({ site, url, current }) {
   const trade = tradeOn(site);
   const item = (key, label, href, detail) => h(Z.MenuItem, { key, label, href: url(href), detail, current: key === current });
   const legal = LEGAL_LINKS
-    .map(([text, href]) => h('a', { key: href, href: url(href) }, text));
+    .map(([text, href]) => h('a', { key: href, href: url(href) }, text)).concat(cookieSettingsLink(url));
   return h('dialog', { id: 'site-menu', className: 'site-menu', 'aria-label': 'Menu', tabIndex: -1, 'data-site-menu': '' },
     h(Z.MenuLayer, { title: 'Menu', closeLabel: 'Close menu', legal },
       // Figma `menu layer`: the search field on top of the body (Gio 2026-11-12: mobile search in the menu, not the header)
@@ -291,7 +291,9 @@ function SiteMenu({ site, url, current }) {
 // identity). The newsletter slot shows only when site.json → newsletter.action is set (Buttondown subscribe URL):
 // it stays off until the Privacy page names Buttondown (German law, design/open.md). newsletter.endpoint = our own
 // double opt-in (decision 0103, scripts/newsletter.js); Buttondown's form stays as the fallback without JS.
-const LEGAL_LINKS = [['Privacy', '/privacy/'], ['Terms', '/terms/']];   // private seller (decision 0093): no Impressum, no Withdrawal; contact = /contact/;
+const LEGAL_LINKS = [['Privacy', '/privacy/'], ['Terms', '/terms/']];
+// decision 0363: Cookie settings reopens the players' cookie banner (scripts/site.js); without JS it lands on Privacy
+const cookieSettingsLink = (url) => h('a', { key: 'cookies', href: url('/privacy/'), 'data-cookie-settings': '' }, 'Cookie settings');   // private seller (decision 0093): no Impressum, no Withdrawal; contact = /contact/;
 function SiteFooter({ site, url, newsletter = true }) {
   const owner = site.owner || {};
   const nl = site.newsletter || {};
@@ -305,7 +307,7 @@ function SiteFooter({ site, url, newsletter = true }) {
     className: 'site-footer',
     newsletter: newsletter && nl.action ? h(Z.FooterNewsletter, { action: nl.action, endpoint: nl.endpoint || undefined,
       note: ['Stay tuned. I’ll write to you when new records go up. You’ll get an email to confirm. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] }) : null,
-    legal: LEGAL_LINKS.map(([text, href]) => h('a', { key: href, href: url(href) }, text)),
+    legal: LEGAL_LINKS.map(([text, href]) => h('a', { key: href, href: url(href) }, text)).concat(cookieSettingsLink(url)),
     copyright: `\u00a9 ${new Date().getFullYear()} ${site.storeName}`
   },
   h(Z.FooterLinks, { label: 'Shop', links: [link('For sale', '/sale/'), tradeOn(site) && link('For trade', '/trade/'), link('Bargain crate', '/bargain-crate/'),
@@ -313,6 +315,14 @@ function SiteFooter({ site, url, newsletter = true }) {
   h(Z.FooterLinks, { label: 'Info', links: [link('About', '/about/'), tradeOn(site) && link('How trading works', '/how-trading-works/'),
     link('Grading', '/grading/'), link('Shipping', '/shipping/'), link('Contact', '/contact/')].filter(Boolean) }),
   social.length ? h(Z.FooterLinks, { label: 'Follow', links: social }) : null);
+}
+// decision 0363: the players' cookie banner, on every page (Cookie settings in the footer opens it anywhere); it shows
+// by itself only on a page with players (the home's Listen) while this browser hasn't answered. Rendered after the
+// footer by build.js, hidden until scripts/site.js decides.
+function SiteCookieBanner({ url }) {
+  return h(Z.CookieBanner, { id: 'cookie-banner', className: 'site-cookie-banner', hidden: true,
+    body: 'My mixes play in the SoundCloud, YouTube and Mixcloud players. They set cookies and tell those sites you\u2019re here. Load them?',
+    note: ['You can change it later from the footer, Cookie settings. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] });
 }
 
 // the data the site player (scripts/site.js) reads from a PlayerButton: a product's samples are its queue
@@ -387,4 +397,4 @@ function ProductCardFor({ product, url, headingLevel }) {
   });
 }
 
-module.exports = { TRADE_CARD_LABEL, slugText, entityHref, isOffers, photoBadge, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, sampleAttrs, ProductCardFor };
+module.exports = { TRADE_CARD_LABEL, slugText, entityHref, isOffers, photoBadge, isUnpriced, priceText, IMAGE_SIZES, IMAGE_MAX, imageOf, smallImageUrl, tradeOn, identityOn, wantlistOn, textOf, Paragraphs, SearchForm, SECTION_LABEL, labelRef, artistRefs, productNameLinked, tagsOf, tagLinksOf, plpHref, formatPrice, productName, releaseInfo, releaseInfoLinked, grading, coverGrading, gradingProps, productHref, SiteHeader, SiteFooter, SiteCookieBanner, sampleAttrs, ProductCardFor };

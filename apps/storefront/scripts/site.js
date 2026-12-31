@@ -2673,22 +2673,22 @@
   }
   window.addEventListener('resize', pinHomeBackdrop);
 
-  // decisions 0355, 0362: Listen. Each card is ours until Play: only then the platform's player (SoundCloud, YouTube,
-  // Mixcloud; iframe, autoplay) takes its place, so the visitor's browser asks the platform nothing (no cookies) before
-  // that. Play also pauses the site's own player, so the two don't play together. Focus goes to the player.
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest && e.target.closest('[data-listen-play]');
-    if (!b) return;
-    var card = b.closest('.hm-listen-card');
-    var src = card && card.getAttribute('data-listen-src');
-    if (!src || card.getAttribute('data-state') === 'loaded') return;
-    e.preventDefault();
-    Array.prototype.forEach.call(document.querySelectorAll('audio'), function (a) { if (!a.paused) a.pause(); });
+  // decisions 0355, 0362, 0363: Listen. With the visitor's yes (cookie banner, remembered in this browser) the platforms'
+  // players (SoundCloud, YouTube, Mixcloud) replace our cards as the page opens, without autoplay. Without it the cards
+  // stay: nothing is asked of the platforms (no cookies) until Play, which loads that one player and starts it. Play
+  // also pauses the site's own player, so the two don't play together.
+  var CONSENT_KEY = 'hm-consent-players';
+  function consent() { try { return window.localStorage.getItem(CONSENT_KEY); } catch (e) { return null; } }   // 'yes' | 'no' | null
+  function setConsent(v) { try { window.localStorage.setItem(CONSENT_KEY, v); } catch (e) { /* storage blocked: asked again next time */ } }
+  function loadPlayer(card, autoplay) {
+    var src = card.getAttribute('data-listen-src');
+    if (!src || card.getAttribute('data-state') === 'loaded') return null;
+    if (!autoplay) src = src.replace('auto_play=true', 'auto_play=false').replace('autoplay=1', 'autoplay=0');
+    var platform = card.getAttribute('data-platform');
     var f = document.createElement('iframe');
     f.className = 'hm-listen-card__player';
     f.title = card.getAttribute('data-listen-title') || 'Player';
     f.src = src;
-    var platform = card.getAttribute('data-platform');
     f.allow = platform === 'youtube' ? 'autoplay; encrypted-media; picture-in-picture; fullscreen' : 'autoplay';
     if (platform === 'youtube') f.allowFullscreen = true;
     f.setAttribute('scrolling', 'no');
@@ -2696,12 +2696,65 @@
     card.textContent = '';
     card.appendChild(f);
     card.setAttribute('data-state', 'loaded');
+    return f;
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-listen-play]');
+    if (!b) return;
+    var card = b.closest('.hm-listen-card');
+    if (!card) return;
+    e.preventDefault();
+    Array.prototype.forEach.call(document.querySelectorAll('audio'), function (a) { if (!a.paused) a.pause(); });
+    var f = loadPlayer(card, true);
+    if (!f) return;
     f.focus();
-    if (window.HighmuzikAnalytics && window.HighmuzikAnalytics.track) window.HighmuzikAnalytics.track('listen_play', { title: f.title, platform: platform });
+    if (window.HighmuzikAnalytics && window.HighmuzikAnalytics.track) window.HighmuzikAnalytics.track('listen_play', { title: f.title, platform: card.getAttribute('data-platform') });
   });
+  // the banner (decision 0363): by itself only on a page with players and no answer yet; Cookie settings (footer, menu)
+  // opens it on any page. Not modal: focus goes to it when opened from the link, back to the link after answering.
+  var bannerOpener = null;
+  function showBanner(open, from) {
+    var el = document.getElementById('cookie-banner');
+    if (!el) return;
+    el.hidden = !open;
+    if (open && from) { bannerOpener = from; var first = el.querySelector('[data-consent]'); if (first) first.focus(); }
+  }
+  // only the cards on screen: the home has Listen twice (desktop side, mobile end), one hidden by CSS; the other loads
+  // when the window crosses the breakpoint
+  function loadVisiblePlayers() {
+    if (consent() !== 'yes') return;
+    Array.prototype.forEach.call(document.querySelectorAll('.hm-listen-card[data-state="idle"]'), function (card) {
+      if (card.offsetParent !== null) loadPlayer(card, false);
+    });
+  }
+  window.addEventListener('resize', loadVisiblePlayers);
+  function initConsent() {
+    loadVisiblePlayers();
+    showBanner(document.querySelector('.hm-listen-card') !== null && consent() === null);
+  }
+  document.addEventListener('click', function (e) {
+    var link = e.target.closest && e.target.closest('[data-cookie-settings]');
+    if (link) {
+      e.preventDefault(); e.stopPropagation();   // before the soft navigation (capture), which would follow the link
+      var menu = document.getElementById('site-menu'); if (menu && menu.open) menu.close();
+      showBanner(true, link);
+      return;
+    }
+    var b = e.target.closest && e.target.closest('#cookie-banner [data-consent]');
+    if (!b) return;
+    var v = b.getAttribute('data-consent'), before = consent();
+    setConsent(v);
+    showBanner(false);
+    if (bannerOpener) { bannerOpener.focus(); bannerOpener = null; }
+    if (window.HighmuzikAnalytics && window.HighmuzikAnalytics.track) window.HighmuzikAnalytics.track('players_consent', { answer: v });
+    if (v === 'yes') loadVisiblePlayers();
+    // a yes taken back: the players already on the page go away with a fresh load
+    else if (before === 'yes' && document.querySelector('.hm-listen-card[data-state="loaded"]')) location.reload();
+  }, true);
 
   var HOME_VIEW_KEY = 'hm-home-view';
   function initHome() {
+    initConsent();
     pinHomeBackdrop();
     var home = document.querySelector('.home-content[data-view]');
     if (!home) return;

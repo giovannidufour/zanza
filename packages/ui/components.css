@@ -1824,6 +1824,14 @@ button.hm-capture-slot { cursor: pointer; }
 /* decision 0362: each platform's player at its own size (Mixcloud's classic widget 120, YouTube 16:9) */
 .hm-listen-card[data-platform="mixcloud"] .hm-listen-card__player { height: 120px; }
 .hm-listen-card[data-platform="youtube"] .hm-listen-card__player { height: auto; aspect-ratio: 16 / 9; }
+/* CookieBanner (Figma `cookie banner`, decision 0363): the newsletter dialog's box, not modal; the page places it */
+.hm-cookie-banner { box-sizing: border-box; width: 400px; max-width: 100%; padding: 16px; display: flex; flex-direction: column; gap: 24px;
+  background: var(--surface-base); color: var(--text-strong); border: 1px solid var(--border-divider-strong); }
+.hm-cookie-banner[hidden] { display: none; }
+.hm-cookie-banner__actions { display: flex; gap: var(--small); }
+.hm-cookie-banner__actions > * { flex: 1 1 0; min-width: 0; }
+.hm-cookie-banner__note { margin: -16px 0 0; }   /* Figma: 8 under the buttons (the box's gap 24 − 16) */
+.hm-cookie-banner__note a { color: inherit; }
 .hm-home-newsletter { padding: var(--medium-small) 0; }
 .hm-home-newsletter__box {
   display: flex;

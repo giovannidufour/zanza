@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Highmuzik","components":[{"name":"Button"},{"name":"Tabs"},{"name":"Header"},{"name":"Logo"},{"name":"Breadcrumbs"},{"name":"Tag"},{"name":"PlayerButton"},{"name":"IconButton"},{"name":"Player"},{"name":"ProductInfo"},{"name":"ProductCard"},{"name":"BagItem"},{"name":"OrderItem"},{"name":"OrderRow"},{"name":"BagSummary"},{"name":"RelatedProducts"},{"name":"ProductReturnCard"},{"name":"Gallery"},{"name":"Input"},{"name":"DropZone"},{"name":"FileList"},{"name":"FileItem"},{"name":"Alert"},{"name":"Divider"},{"name":"ActionPanel"},{"name":"ListingLine"},{"name":"Checkbox"},{"name":"Dialog"},{"name":"EntityField"},{"name":"Radio"},{"name":"Filter"},{"name":"FiltersLayer"},{"name":"PlpHeader"},{"name":"MenuItem"},{"name":"MenuGroup"},{"name":"MenuLayer"},{"name":"Footer"},{"name":"FooterLinks"},{"name":"FooterNewsletter"},{"name":"TradeNote"},{"name":"DiscogsCard"},{"name":"Step"},{"name":"ReleaseOption"},{"name":"ReleaseList"},{"name":"ChosenRelease"},{"name":"DiscogsLink"},{"name":"FormSectionHead"},{"name":"Marker"},{"name":"PriceFields"},{"name":"ListingStatus"},{"name":"SectionHead"},{"name":"GenreLinks"},{"name":"HomeIntro"},{"name":"HomeNewsletter"},{"name":"ListenCard"},{"name":"ProductTile"},{"name":"Price"},{"name":"Badge"},{"name":"ViewToggle"},{"name":"NewsletterDialog"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Highmuzik","components":[{"name":"Button"},{"name":"Tabs"},{"name":"Header"},{"name":"Logo"},{"name":"Breadcrumbs"},{"name":"Tag"},{"name":"PlayerButton"},{"name":"IconButton"},{"name":"Player"},{"name":"ProductInfo"},{"name":"ProductCard"},{"name":"BagItem"},{"name":"OrderItem"},{"name":"OrderRow"},{"name":"BagSummary"},{"name":"RelatedProducts"},{"name":"ProductReturnCard"},{"name":"Gallery"},{"name":"Input"},{"name":"DropZone"},{"name":"FileList"},{"name":"FileItem"},{"name":"Alert"},{"name":"Divider"},{"name":"ActionPanel"},{"name":"ListingLine"},{"name":"Checkbox"},{"name":"Dialog"},{"name":"EntityField"},{"name":"Radio"},{"name":"Filter"},{"name":"FiltersLayer"},{"name":"PlpHeader"},{"name":"MenuItem"},{"name":"MenuGroup"},{"name":"MenuLayer"},{"name":"Footer"},{"name":"FooterLinks"},{"name":"FooterNewsletter"},{"name":"TradeNote"},{"name":"DiscogsCard"},{"name":"Step"},{"name":"ReleaseOption"},{"name":"ReleaseList"},{"name":"ChosenRelease"},{"name":"DiscogsLink"},{"name":"FormSectionHead"},{"name":"Marker"},{"name":"PriceFields"},{"name":"ListingStatus"},{"name":"SectionHead"},{"name":"GenreLinks"},{"name":"HomeIntro"},{"name":"HomeNewsletter"},{"name":"ListenCard"},{"name":"CookieBanner"},{"name":"ProductTile"},{"name":"Price"},{"name":"Badge"},{"name":"ViewToggle"},{"name":"NewsletterDialog"}]} */
 /* packages/ui/components.js — the ONE implementation of the HIGHMUZIK components.
    Plain React.createElement (no JSX, no build step). Works as a CommonJS module (Node / SSR)
    and as a classic script (window.Highmuzik) for the design-system artifact.
@@ -2368,6 +2368,23 @@
         h(PlayerButton, { className: 'hm-listen-card__play', 'data-listen-play': '', 'aria-pressed': undefined, 'aria-label': 'Play ' + label }, 'Play'),
         h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads ' + name + '\u2019s player.' : props.note)));
   }
+  /* ── CookieBanner (Figma page dialog → `cookie banner`, device desktop | mobile; decision 0363) ──
+     Asks once whether third-party players (the home's Listen: SoundCloud, YouTube, Mixcloud) may load. Not modal: the
+     page stays usable. Same box as the newsletter dialog (surface/base, 1px border/divider/strong, padding 16, gap 24).
+     Two Buttons of the same weight (secondary, layout fill): no nudging. No close button: no answer = nothing loads.
+     The markup ships `hidden`; scripts/site.js shows it and stores the answer (data-consent="yes" | "no"). */
+  function CookieBanner(props) {
+    var base = props.id || 'hm-cookie-banner';
+    return h('section', Object.assign({}, omit(props, ['title', 'body', 'note', 'acceptLabel', 'rejectLabel', 'className', 'children']), {
+      id: base, className: cx('hm-cookie-banner', props.className), 'aria-labelledby': base + '-title', 'aria-describedby': base + '-body' }),
+      h('div', { className: 'hm-dialog__content' },
+        h('h2', { id: base + '-title', className: 'hm-dialog__title label-large' }, props.title || 'Players on the home'),
+        h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body)),
+      h('div', { className: 'hm-cookie-banner__actions' },
+        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'yes' }, props.acceptLabel || 'Load players'),
+        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'no' }, props.rejectLabel || 'No thanks')),
+      props.note ? h('p', { className: 'hm-cookie-banner__note body-small' }, props.note) : null);
+  }
   /* ── Price (Figma page `product card` → `price`, size × outline; decision 0210) ──
      A store price in a 1px border/divider/strong ellipse: fixed height (line height + 4), width hugs the text.
      Figma `size` (small | medium | large | extra large) = the text style of the slot it sits in: in code the Price
@@ -2426,5 +2443,5 @@
            FilterFacet: FilterFacet, FiltersLayer: FiltersLayer, PlpHeader: PlpHeader, MenuItem: MenuItem, MenuGroup: MenuGroup, MenuLayer: MenuLayer, Footer: Footer, FooterLinks: FooterLinks, FooterNewsletter: FooterNewsletter, SelectButton: SelectButton, ChevronRightIcon: ChevronRightIcon, ChevronLeftIcon: ChevronLeftIcon,
            TradeNote: TradeNote, DiscogsCard: DiscogsCard, Step: Step,
            ReleaseOption: ReleaseOption, ReleaseList: ReleaseList, ChosenRelease: ChosenRelease, ListingNav: ListingNav, JumpTo: JumpTo, DiscogsLink: DiscogsLink, ContentGroupHead: ContentGroupHead, ContentRow: ContentRow, ContentEditorHead: ContentEditorHead, LinkRow: LinkRow, SectionRow: SectionRow, ProgressBar: ProgressBar, useDragOrder: useDragOrder, DragHandle: DragHandle, AdminBar: AdminBar, ListingsHead: ListingsHead, ListingsFilter: ListingsFilter, Stat: Stat, CratePhotoHead: CratePhotoHead, SideSwitch: SideSwitch, CameraViewer: CameraViewer, CropPreview: CropPreview, TurnBar: TurnBar, CheckLine: CheckLine, CaptureSlot: CaptureSlot, CaptureProgress: CaptureProgress, LabelReview: LabelReview, Thumbnail: Thumbnail, MediaStatus: MediaStatus, ListingRow: ListingRow, OfferRow: OfferRow, ActionBar: ActionBar, OrderBlock: OrderBlock, FormSectionHead: FormSectionHead, Marker: Marker, PriceFields: PriceFields,
-           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ListenCard: ListenCard, ProductTile: ProductTile, Price: Price, Badge: Badge, ViewToggle: ViewToggle };
+           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ListenCard: ListenCard, CookieBanner: CookieBanner, ProductTile: ProductTile, Price: Price, Badge: Badge, ViewToggle: ViewToggle };
 });

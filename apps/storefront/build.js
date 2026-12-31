@@ -140,7 +140,9 @@ let liveMeta = '';
 // Rendered on first use, once the settings are loaded (the footer follows the trade switch).
 // newsletter: false = the footer without its signup (the home has its own, decision 0120)
 const footerCache = {};
-const footerHtml = (newsletter = true) => footerCache[newsletter] || (footerCache[newsletter] = renderToStaticMarkup(React.createElement(require('./pages/shell.js').SiteFooter, { site, url, newsletter })));
+const footerHtml = (newsletter = true) => footerCache[newsletter] || (footerCache[newsletter] = renderToStaticMarkup(React.createElement(require('./pages/shell.js').SiteFooter, { site, url, newsletter }))
+  // decision 0363: the players' cookie banner right after the footer, inside .hm-page (swapped with the page)
+  + renderToStaticMarkup(React.createElement(require('./pages/shell.js').SiteCookieBanner, { url })));
 const withFooter = (body, newsletter) => (body.startsWith('<div class="hm-page"') && body.endsWith('</div>') ? body.slice(0, -6) + footerHtml(newsletter) + '</div>' : body);
 
 // Favicon = the logo illustration on grey (decision 0329; environments from 0127, Figma component `favicon` on page
