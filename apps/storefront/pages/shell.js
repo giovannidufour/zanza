@@ -319,10 +319,12 @@ function SiteFooter({ site, url, newsletter = true }) {
 // decisions 0364, 0365: the cookie banner, on every page (Cookie settings in the footer opens it anywhere); it shows
 // by itself only on a page with players (the home's Listen) while this browser hasn't answered. Rendered after the
 // footer by build.js, hidden until scripts/site.js decides.
+// decision 0366 (a try, Gio): a modal pop-up centered on the scrim; 'bar' = 0365's bar across the window
+const COOKIE_LAYOUT = 'dialog';
 function SiteCookieBanner({ url }) {
   // decision 0365: generic, so other things that need cookies can join it; data-play-body = the text after Play on a
   // Listen card without consent ({platform} = the card's platform)
-  return h(Z.CookieBanner, { id: 'cookie-banner', className: 'site-cookie-banner', hidden: true,
+  return h(Z.CookieBanner, { id: 'cookie-banner', className: 'site-cookie-banner', hidden: true, layout: COOKIE_LAYOUT,
     'data-play-body': '{platform}\u2019s player sets cookies and tells {platform} you\u2019re here, so it only plays if you accept cookies.',
     body: 'Some parts of this site, like the SoundCloud, YouTube and Mixcloud players on the home, set cookies and tell those sites you\u2019re here. They only load if you accept.',
     note: ['You can change it later from the footer, Cookie settings. ', h('a', { key: 'p', href: url('/privacy/') }, 'Privacy')] });

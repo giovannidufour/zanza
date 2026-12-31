@@ -103,5 +103,5 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, main[tabindex="-1"]:focus, dia
 
 /* decisions 0364, 0365: the cookie banner (Figma `cookie banner`), a bar across the bottom of the window, above the
    site player when it is open */
-.site-cookie-banner { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--site-player-height, 0px) * var(--hm-player-open, 0)); }
+.site-cookie-banner[data-layout="bar"] { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(var(--site-player-height, 0px) * var(--hm-player-open, 0)); }
 body[data-player-open] { --hm-player-open: 1; }

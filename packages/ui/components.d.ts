@@ -1685,6 +1685,8 @@ export interface CookieBannerProps extends HTMLAttributes<HTMLElement> {
   body: ReactNode;
   /** body-small under the body (where to change it, Privacy link). Omit → none */
   note?: ReactNode;
+  /** bar = across the bottom of the window, the page places it (0365); dialog = a modal <dialog> on the scrim, opened with showModal() (0366). @default "bar" */
+  layout?: 'bar' | 'dialog';
   /** @default "Accept" */
   acceptLabel?: string;
   /** @default "Reject" */
