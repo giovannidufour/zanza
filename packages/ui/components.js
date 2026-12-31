@@ -2366,24 +2366,25 @@
         h('p', { className: 'hm-listen-card__title label-medium' }, props.title || 'Mix')),
       h('div', { className: 'hm-listen-card__bottom' },
         h(PlayerButton, { className: 'hm-listen-card__play', 'data-listen-play': '', 'aria-pressed': undefined, 'aria-label': 'Play ' + label }, 'Play'),
-        h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads ' + name + '\u2019s player.' : props.note)));
+        h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? name + '\u2019s player needs cookies.' : props.note)));
   }
   /* ── CookieBanner (Figma page dialog → `cookie banner`, device desktop | mobile; decision 0364) ──
-     Asks once whether third-party players (the home's Listen: SoundCloud, YouTube, Mixcloud) may load. Not modal: the
-     page stays usable. Same box as the newsletter dialog (surface/base, 1px border/divider/strong, padding 16, gap 24).
-     Two Buttons of the same weight (secondary, layout fill): no nudging. No close button: no answer = nothing loads.
+     A generic cookie banner (decision 0365): asks once whether the parts of the site that set cookies (today the home's
+     Listen players: SoundCloud, YouTube, Mixcloud) may load. A bar across the bottom of the window: surface/base, a 1px
+     border/divider/strong on top, padding 32 × 16 (24 × 16 on phones); desktop = text left, buttons right (416);
+     phones = stacked. Not modal: the page stays usable. Accept / Reject, the same weight: no nudging. No close button.
      The markup ships `hidden`; scripts/site.js shows it and stores the answer (data-consent="yes" | "no"). */
   function CookieBanner(props) {
     var base = props.id || 'hm-cookie-banner';
     return h('section', Object.assign({}, omit(props, ['title', 'body', 'note', 'acceptLabel', 'rejectLabel', 'className', 'children']), {
       id: base, className: cx('hm-cookie-banner', props.className), 'aria-labelledby': base + '-title', 'aria-describedby': base + '-body' }),
-      h('div', { className: 'hm-dialog__content' },
-        h('h2', { id: base + '-title', className: 'hm-dialog__title label-large' }, props.title || 'Players on the home'),
-        h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body)),
+      h('div', { className: 'hm-cookie-banner__content' },
+        h('h2', { id: base + '-title', className: 'hm-dialog__title label-large' }, props.title || 'Cookies'),
+        h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body),
+        props.note ? h('p', { className: 'hm-cookie-banner__note body-small' }, props.note) : null),
       h('div', { className: 'hm-cookie-banner__actions' },
-        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'yes' }, props.acceptLabel || 'Load players'),
-        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'no' }, props.rejectLabel || 'No thanks')),
-      props.note ? h('p', { className: 'hm-cookie-banner__note body-small' }, props.note) : null);
+        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'yes' }, props.acceptLabel || 'Accept'),
+        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'no' }, props.rejectLabel || 'Reject')));
   }
   /* ── Price (Figma page `product card` → `price`, size × outline; decision 0210) ──
      A store price in a 1px border/divider/strong ellipse: fixed height (line height + 4), width hugs the text.
