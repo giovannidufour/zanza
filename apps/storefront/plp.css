@@ -78,6 +78,12 @@ html[data-header-revealing] .plp-filters { transition: top 200ms ease-out, max-h
 }
 .hm-page[data-plp-view="grid"] .plp-list > :not(.plp-item) { grid-column: 1 / -1; }
 .plp-item, .plp-item__grid { min-width: 0; }
+/* grid: the tile fills its grid cell, so price row, samples and button sit at the bottom of every tile and line up
+   across the row, the tallest tile of the row setting the height (as the home grid, 0120; decision 0360) */
+.hm-page[data-plp-view="grid"] .plp-item:not([hidden]),
+.hm-page[data-plp-view="grid"] .plp-item__grid { display: flex; flex-direction: column; }
+.hm-page[data-plp-view="grid"] .plp-item__grid,
+.hm-page[data-plp-view="grid"] .plp-item__grid > .hm-product-tile { flex: 1 1 auto; }
 @media (--mobile) {
   /* grid on mobile = the home's mobile tiles: one per row, swipe gallery bleeding into the page margins (0121) */
   .hm-page[data-plp-view="grid"] .plp-list { grid-template-columns: minmax(0, 1fr); --hm-gallery-bleed: var(--page-margin-mobile); }
