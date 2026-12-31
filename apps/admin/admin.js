@@ -3335,17 +3335,30 @@
         else setMessage({ error: false, text: 'Order saved. The shop updates in about 2 minutes.' });
       });
     }
+    // "On home" toggle in the list (decision 0360): applies at once, as the edit page's "Show on the home" after Save
+    function setOnHome(c, on) {
+      setData(function (cur) { return Object.assign({}, cur, { rows: cur.rows.map(function (r) { return r.id === c.id ? Object.assign({}, r, { on_home: on }) : r; }) }); });
+      sb.from('collections').update({ on_home: on }).eq('id', c.id).then(function (res) {
+        if (res.error) { setMessage({ error: true, text: 'Not saved: ' + res.error.message }); load(); }
+        else setMessage({ error: false, text: c.name + (on ? ' is on the home.' : ' is off the home.') + ' The shop updates in about 2 minutes.' });
+      });
+    }
     var d = Z.useDragOrder({ count: rows.length, onMove: move,
       keyOf: function (i) { return rows[i].id; }, nameOf: function (i) { return rows[i].name; } });
     if (error) return h('p', { className: 'body-medium admin-status--error', role: 'alert' }, 'Could not load the collections: ' + error);
     if (!data) return h('p', { className: 'body-medium' }, 'Loading…');
 
     function handle(r, i) { return h(Z.DragHandle, { index: d.slot(i).pos, count: rows.length, onMove: d.keyboardMove, name: r.name }); }
+    function homeBox(c) {
+      return h(Z.Toggle, { id: 'home-' + c.id, hideLabel: !mobile, label: mobile ? 'On home' : 'Show ' + c.name + ' on the home',
+        'aria-label': mobile ? 'Show ' + c.name + ' on the home' : undefined, checked: c.on_home !== false,
+        onChange: function (e) { setOnHome(c, e.target.checked); } });
+    }
     var empty = 'No collections yet.';
     var list = mobile
       ? h('ul', Object.assign({ className: 'admin-rows admin-sortable' }, d.listProps), resolved.length ? resolved.map(function (c, i) {
           return h(Z.ListingRow, Object.assign({ key: c.id, href: '#collections/' + c.id, title: c.name, handle: handle(c, i),
-            meta: [CR.summary(c) || 'No rules', c.on_home ? 'On home' : 'Not on home', plural(countOf(c), 'record')].join(', ') }, d.rowProps(i)));
+            meta: [CR.summary(c) || 'No rules', plural(countOf(c), 'record')].join(', '), status: homeBox(c) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, empty))
       : h('div', { className: 'admin-table-wrap' }, h('table', { className: 'admin-table admin-collections body-small' },
           h('thead', null, h('tr', null,
@@ -3356,13 +3369,13 @@
               h('td', { className: 'handle' }, handle(c, i)),
               h('td', { className: 'name' }, h('a', { href: '#collections/' + c.id, draggable: false }, c.name)),
               h('td', null, CR.summary(c) || missingMark()),
-              h('td', { className: 'on-home' }, c.on_home ? 'Yes' : 'No'),
+              h('td', { className: 'on-home' }, homeBox(c)),
               h('td', { className: 'num price' }, countOf(c)));
           }) : h('tr', null, h('td', { colSpan: 5 }, empty)))));
     return h('div', { className: 'admin-section admin-listings' },
       h('h1', { className: 'label-extra-large' }, 'Collections'),
       h('div', { className: 'admin-toolbar admin-toolbar--support' },
-        h('p', { className: 'body-small' }, 'Curated groups of records, shown as cards on the home in this order. Drag to reorder.'),
+        h('p', { className: 'body-small' }, 'Curated groups of records, shown as cards on the home in this order. Drag to reorder. On home applies at once.'),
         h(Z.Button, { hierarchy: 'secondary', href: '#collections/new' }, 'New collection')),
       list,
       h('span', { className: 'hm-visually-hidden', role: 'status', 'aria-live': 'polite' }, d.live),
