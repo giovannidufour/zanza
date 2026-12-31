@@ -384,3 +384,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0363](0363-genre-tags-open-the-filter.md) | Genres add up: genre tags on cards and PDP open /sale/?genre= (not /genres/), a ticked genre ticks the genres inside it | 2026-12-31 |
 | [0364](0364-players-cookie-banner.md) | Cookie banner for the home's players: after Load players they show at once on every visit; Cookie settings in the footer | 2026-12-31 |
 | [0365](0365-generic-cookie-banner.md) | Cookie banner made generic (Cookies, Accept / Reject), a bar across the window on every page; Play without consent reopens it | 2026-12-31 |
+| [0366](0366-cookie-pop-up.md) | Try: the cookie banner as a modal pop-up centered on the scrim, the site waits for Accept / Reject (Privacy page excepted) | 2026-12-31 |

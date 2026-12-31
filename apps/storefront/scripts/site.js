@@ -2752,9 +2752,23 @@
       var play = el.getAttribute('data-play-body');
       body.textContent = open && platformName && play ? play.split('{platform}').join(platformName) : bannerBody;
     }
-    el.hidden = !open;
-    if (open && from) { bannerOpener = from; var first = el.querySelector('[data-consent]'); if (first) first.focus(); }
+    if (el.tagName === 'DIALOG' && el.showModal) {   // decision 0366: modal, the site waits for the answer
+      if (open && !el.open) {
+        el.showModal();
+        el.setAttribute('tabindex', '-1'); el.focus({ preventScroll: true });   // the box, not its first link (Privacy) nor a nudge to Accept
+      } else if (!open && el.open) el.close();
+      if (open && from) bannerOpener = from;
+    } else {
+      el.hidden = !open;
+      if (open && from) { bannerOpener = from; var first = el.querySelector('[data-consent]'); if (first) first.focus(); }
+    }
   }
+  // the modal banner has no way out but Accept / Reject: Escape does nothing
+  document.addEventListener('cancel', function (e) { if (e.target && e.target.id === 'cookie-banner') e.preventDefault(); }, true);
+  document.addEventListener('close', function (e) {
+    var el = e.target;
+    if (el && el.id === 'cookie-banner' && consent() === null && el.showModal && document.contains(el) && !/\/privacy\/?$/.test(location.pathname)) el.showModal();   // closed without an answer (a second Escape): back
+  }, true);
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-listen-play]');
     if (!b) return;
@@ -2777,7 +2791,8 @@
   window.addEventListener('resize', loadVisiblePlayers);
   function initConsent() {
     loadVisiblePlayers();
-    showBanner(consent() === null);
+    // not by itself on the Privacy page: the banner links there, the visitor must be able to read it (0366)
+    showBanner(consent() === null && !/\/privacy\/?$/.test(location.pathname));
   }
   document.addEventListener('click', function (e) {
     var link = e.target.closest && e.target.closest('[data-cookie-settings]');

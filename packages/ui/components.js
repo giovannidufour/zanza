@@ -2373,11 +2373,16 @@
      Listen players: SoundCloud, YouTube, Mixcloud) may load. A bar across the bottom of the window: surface/base, a 1px
      border/divider/strong on top, padding 32 × 16 (24 × 16 on phones); desktop = text left, buttons right (416);
      phones = stacked. Not modal: the page stays usable. Accept / Reject, the same weight: no nudging. No close button.
+     layout="dialog" (Figma layout=dialog, decision 0366, a try): a modal <dialog> centered on surface/scrim, the
+     newsletter dialog's box (400, padding 16, full border); the page opens it with showModal(), so the site can't be
+     used until the visitor answers.
      The markup ships `hidden`; scripts/site.js shows it and stores the answer (data-consent="yes" | "no"). */
   function CookieBanner(props) {
     var base = props.id || 'hm-cookie-banner';
-    return h('section', Object.assign({}, omit(props, ['title', 'body', 'note', 'acceptLabel', 'rejectLabel', 'className', 'children']), {
-      id: base, className: cx('hm-cookie-banner', props.className), 'aria-labelledby': base + '-title', 'aria-describedby': base + '-body' }),
+    var dialog = props.layout === 'dialog';
+    return h(dialog ? 'dialog' : 'section', Object.assign({}, omit(props, ['title', 'body', 'note', 'acceptLabel', 'rejectLabel', 'layout', 'className', 'children', dialog ? 'hidden' : '']), {
+      id: base, className: cx(dialog ? 'hm-dialog' : null, 'hm-cookie-banner', props.className), 'data-layout': dialog ? 'dialog' : 'bar',
+      'aria-labelledby': base + '-title', 'aria-describedby': base + '-body' }),
       h('div', { className: 'hm-cookie-banner__content' },
         h('h2', { id: base + '-title', className: 'hm-dialog__title label-large' }, props.title || 'Cookies'),
         h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body),
