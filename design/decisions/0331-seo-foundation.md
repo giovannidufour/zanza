@@ -25,3 +25,5 @@ One module, `apps/storefront/pages/seo.js`, used by `build.js` through `page({ p
 
 ## Rule
 Every shop page goes through `writePage` with its path; what search engines read comes from `pages/seo.js` only. Nothing becomes indexable while `noindex` is true. A sold record keeps its page and its ranking.
+
+**Update 2026-12-31 ([0363](0363-genre-tags-open-the-filter.md)).** Genre tags on cards and on the PDP open `/sale/?genre=` again, so the other genres stay in the filter; the genre page is reached from the PDP breadcrumb and the sitemap.
