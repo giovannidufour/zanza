@@ -2368,7 +2368,7 @@
         h(PlayerButton, { className: 'hm-listen-card__play', 'data-listen-play': '', 'aria-pressed': undefined, 'aria-label': 'Play ' + label }, 'Play'),
         h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads ' + name + '\u2019s player.' : props.note)));
   }
-  /* ── CookieBanner (Figma page dialog → `cookie banner`, device desktop | mobile; decision 0363) ──
+  /* ── CookieBanner (Figma page dialog → `cookie banner`, device desktop | mobile; decision 0364) ──
      Asks once whether third-party players (the home's Listen: SoundCloud, YouTube, Mixcloud) may load. Not modal: the
      page stays usable. Same box as the newsletter dialog (surface/base, 1px border/divider/strong, padding 16, gap 24).
      Two Buttons of the same weight (secondary, layout fill): no nudging. No close button: no answer = nothing loads.

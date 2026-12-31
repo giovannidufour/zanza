@@ -1824,7 +1824,7 @@ button.hm-capture-slot { cursor: pointer; }
 /* decision 0362: each platform's player at its own size (Mixcloud's classic widget 120, YouTube 16:9) */
 .hm-listen-card[data-platform="mixcloud"] .hm-listen-card__player { height: 120px; }
 .hm-listen-card[data-platform="youtube"] .hm-listen-card__player { height: auto; aspect-ratio: 16 / 9; }
-/* CookieBanner (Figma `cookie banner`, decision 0363): the newsletter dialog's box, not modal; the page places it */
+/* CookieBanner (Figma `cookie banner`, decision 0364): the newsletter dialog's box, not modal; the page places it */
 .hm-cookie-banner { box-sizing: border-box; width: 400px; max-width: 100%; padding: 16px; display: flex; flex-direction: column; gap: 24px;
   background: var(--surface-base); color: var(--text-strong); border: 1px solid var(--border-divider-strong); }
 .hm-cookie-banner[hidden] { display: none; }

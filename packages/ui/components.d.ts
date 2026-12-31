@@ -1676,7 +1676,7 @@ export interface ListenCardProps extends HTMLAttributes<HTMLDivElement> {
 }
 export declare function ListenCard(props: ListenCardProps): JSX.Element;
 
-/** Mirrors the Figma component `cookie banner` (page dialog, device desktop | mobile; decision 0363): asks once whether
+/** Mirrors the Figma component `cookie banner` (page dialog, device desktop | mobile; decision 0364): asks once whether
  *  third-party players may load. Not modal. Two same-weight Buttons with data-consent="yes" | "no"; no close button. */
 export interface CookieBannerProps extends HTMLAttributes<HTMLElement> {
   /** label-large, uppercase. @default "Players on the home" */

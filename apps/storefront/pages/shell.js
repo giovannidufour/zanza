@@ -292,7 +292,7 @@ function SiteMenu({ site, url, current }) {
 // it stays off until the Privacy page names Buttondown (German law, design/open.md). newsletter.endpoint = our own
 // double opt-in (decision 0103, scripts/newsletter.js); Buttondown's form stays as the fallback without JS.
 const LEGAL_LINKS = [['Privacy', '/privacy/'], ['Terms', '/terms/']];
-// decision 0363: Cookie settings reopens the players' cookie banner (scripts/site.js); without JS it lands on Privacy
+// decision 0364: Cookie settings reopens the players' cookie banner (scripts/site.js); without JS it lands on Privacy
 const cookieSettingsLink = (url) => h('a', { key: 'cookies', href: url('/privacy/'), 'data-cookie-settings': '' }, 'Cookie settings');   // private seller (decision 0093): no Impressum, no Withdrawal; contact = /contact/;
 function SiteFooter({ site, url, newsletter = true }) {
   const owner = site.owner || {};
@@ -316,7 +316,7 @@ function SiteFooter({ site, url, newsletter = true }) {
     link('Grading', '/grading/'), link('Shipping', '/shipping/'), link('Contact', '/contact/')].filter(Boolean) }),
   social.length ? h(Z.FooterLinks, { label: 'Follow', links: social }) : null);
 }
-// decision 0363: the players' cookie banner, on every page (Cookie settings in the footer opens it anywhere); it shows
+// decision 0364: the players' cookie banner, on every page (Cookie settings in the footer opens it anywhere); it shows
 // by itself only on a page with players (the home's Listen) while this browser hasn't answered. Rendered after the
 // footer by build.js, hidden until scripts/site.js decides.
 function SiteCookieBanner({ url }) {
@@ -348,14 +348,16 @@ function tagsOf(release) {
   return [...new Set([...(release.genres || []), ...(release.tags || [])])];
 }
 // the same tags as links to the sale PLP filtered by them (Gio 2026-11-10): genre → ?genre=, own tag → ?tag=
-// (the PLP filter keys, pages/plp.js FACETS). A name that is both stays a genre, as in tagsOf.
+// (the PLP filter keys, pages/plp.js FACETS). A name that is both stays a genre, as in tagsOf. A genre tag opens the
+// filter, not the genre's page (decision 0363, Gio: "i generi devono sommarsi"): on /sale/ every other genre stays in
+// the column and can be added; /genres/<slug>/ stays for search engines (sitemap) and the PDP breadcrumb.
 function tagLinksOf(release, url) {
   const seen = new Set();
   const out = [];
   [['genre', release.genres || []], ['tag', release.tags || []]].forEach(([key, names]) => names.forEach((name) => {
     if (seen.has(name)) return;
     seen.add(name);
-    out.push({ label: name, href: key === 'genre' ? entityHref(url, 'genre', slugText(name)) : plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
+    out.push({ label: name, href: plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
   }));
   return out;
 }

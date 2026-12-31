@@ -666,6 +666,7 @@
       history.replaceState(history.state, '', location.pathname + '?' + params.toString() + location.hash);
     }
     boxes.forEach(function (b) { b.checked = params.getAll(b.name).indexOf(b.value) !== -1; });
+    boxes.forEach(function (b) { if (b.checked) insideOf(b).forEach(function (x) { x.checked = true; }); });   // 0363
     var hiddenSel = {}; hidden.forEach(function (f) { hiddenSel[f.key] = params.getAll(f.key); });
     // the link filter (0041): a page opened on exactly one genre / tag value (a card's tag link: a new click replaces
     // it) shows that value as a chip until it is unticked. Decided once per history entry and kept in history.state,
@@ -685,11 +686,33 @@
     var perPage = list ? parseInt(list.getAttribute('data-per-page'), 10) || 0 : 0;
     var page = parseInt(params.get('page'), 10) || 1, pages = 1, lastShown = 0;
 
+    // genres inside a genre (0296: `filter children` right after the parent's row). A ticked genre ticks every genre
+    // inside it (decision 0363): they are already in its records, so they show as ticked; unticking one of them
+    // unticks the genres above it and leaves its siblings ticked. The selection (URL, counts, chips) keeps only the
+    // top ticked genre: the genres inside it add nothing.
+    function insideOf(b) {
+      var next = b.closest('.hm-filter').nextElementSibling;
+      return next && next.classList.contains('hm-filter-children') ? Array.prototype.slice.call(next.querySelectorAll('input[type="checkbox"]')) : [];
+    }
+    function aboveOf(b) {
+      var out = [], row = b.closest('.hm-filter'), group;
+      while (row && (group = row.parentElement && row.parentElement.closest('.hm-filter-children'))) {
+        row = group.previousElementSibling;
+        var box = row && row.querySelector('input[type="checkbox"]');
+        if (box) out.push(box);
+      }
+      return out;
+    }
+    function cascade(b) {
+      insideOf(b).forEach(function (x) { x.checked = b.checked; });
+      if (!b.checked) aboveOf(b).forEach(function (x) { x.checked = false; });
+    }
+    function underTicked(b) { return aboveOf(b).some(function (x) { return x.checked; }); }
     function selectionOf(checkboxes, hiddenState, sold, bargain) {
       var s = {}; keys.forEach(function (k) { s[k] = []; });
       s.__showSold = sold ? sold.checked : true;
       s.__showBargain = bargain ? bargain.checked : true;
-      checkboxes.forEach(function (b) { if (b.checked) s[b.name].push(b.value); });
+      checkboxes.forEach(function (b) { if (b.checked && !underTicked(b)) s[b.name].push(b.value); });
       hidden.forEach(function (f) { s[f.key] = hiddenState[f.key].slice(); });
       return s;
     }
@@ -759,7 +782,7 @@
       Array.prototype.forEach.call(chipTemplate.content.children, function (tpl) {
         var holder = document.createElement('template'); holder.content.appendChild(tpl.cloneNode(true));
         frag.appendChild(makeChip(holder, c.text, function () {
-          if (c.box) c.box.checked = false;
+          if (c.box) { c.box.checked = false; cascade(c.box); }
           else hiddenSel[c.key] = hiddenSel[c.key].filter(function (x) { return x !== c.value; });
           apply(true);
           var next = root.querySelector('input');
@@ -961,7 +984,7 @@
         // facet rows: value = ticked options; a facet with nothing to pick in this view is hidden (as the column)
         rows.forEach(function (row) {
           var key = row.getAttribute('data-facet');
-          var picked = draftBoxes.filter(function (b) { return b.name === key && b.checked; }).map(labelOf);
+          var picked = draftBoxes.filter(function (b) { return b.name === key && b.checked && !underTicked(b); }).map(labelOf);
           var value = row.querySelector('.hm-filter-facet__value');
           if (picked.length) {
             if (!value) { value = document.createElement('span'); value.className = 'hm-filter-facet__value body-small'; row.insertBefore(value, row.querySelector('.hm-filter-facet__chevron')); }
@@ -974,8 +997,8 @@
         // "Applied" recap: every ticked option, then label / artist (Figma order)
         chipsBox.textContent = '';
         draftBoxes.forEach(function (b) {
-          if (!b.checked) return;
-          chipsBox.appendChild(makeChip(layerChip, labelOf(b), function () { b.checked = false; renderDraft(); focusAfterRemove(); }));
+          if (!b.checked || underTicked(b)) return;   // a genre inside a ticked genre: only the one above has a chip (0363)
+          chipsBox.appendChild(makeChip(layerChip, labelOf(b), function () { b.checked = false; cascade(b); renderDraft(); focusAfterRemove(); }));
         });
         chipsOf(s).forEach(function (c) {
           chipsBox.appendChild(makeChip(layerChip, c.text, function () {
@@ -1034,7 +1057,10 @@
           title.focus();
         });
       });
-      layer.addEventListener('change', renderDraft);
+      layer.addEventListener('change', function (e) {
+        if (draftBoxes.indexOf(e.target) !== -1) cascade(e.target);
+        renderDraft();
+      });
       // Reset: clears the draft (every facet), the layer stays open; Apply confirms
       layer.querySelector('[data-layer-reset]').addEventListener('click', function () {
         draftBoxes.forEach(function (d) { d.checked = false; });
@@ -1056,7 +1082,10 @@
       });
     }
 
-    root.addEventListener('change', function () { apply(true); });
+    root.addEventListener('change', function (e) {
+      if (boxes.indexOf(e.target) !== -1) cascade(e.target);
+      apply(true);
+    });
     applySort();
     apply(false);
     // the wantlist check marks the cards later: it calls this to sort and show them
@@ -2673,7 +2702,7 @@
   }
   window.addEventListener('resize', pinHomeBackdrop);
 
-  // decisions 0355, 0362, 0363: Listen. With the visitor's yes (cookie banner, remembered in this browser) the platforms'
+  // decisions 0355, 0362, 0364: Listen. With the visitor's yes (cookie banner, remembered in this browser) the platforms'
   // players (SoundCloud, YouTube, Mixcloud) replace our cards as the page opens, without autoplay. Without it the cards
   // stay: nothing is asked of the platforms (no cookies) until Play, which loads that one player and starts it. Play
   // also pauses the site's own player, so the two don't play together.
@@ -2710,7 +2739,7 @@
     f.focus();
     if (window.HighmuzikAnalytics && window.HighmuzikAnalytics.track) window.HighmuzikAnalytics.track('listen_play', { title: f.title, platform: card.getAttribute('data-platform') });
   });
-  // the banner (decision 0363): by itself only on a page with players and no answer yet; Cookie settings (footer, menu)
+  // the banner (decision 0364): by itself only on a page with players and no answer yet; Cookie settings (footer, menu)
   // opens it on any page. Not modal: focus goes to it when opened from the link, back to the link after answering.
   var bannerOpener = null;
   function showBanner(open, from) {

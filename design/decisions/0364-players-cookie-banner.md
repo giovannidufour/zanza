@@ -1,4 +1,4 @@
-# 0363 — Home: real players on load after a cookie banner
+# 0364 — Home: real players on load after a cookie banner
 
 **Date.** 2026-12-31 · **Status.** accepted · **Asked by.** Gio ("Facciamo i player reali e facciamo comparire il cookie banner… sì cookie banner e sì playerino visto immediatamente") · **Changes.** [0355](0355-home-listen-from-admin.md), [0362](0362-listen-youtube-mixcloud.md) (players no longer only on Play); Gio's "no cookies, no banner" rule, for third-party players only (analytics stays cookieless)
 
