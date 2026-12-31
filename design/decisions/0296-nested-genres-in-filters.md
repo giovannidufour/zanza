@@ -11,3 +11,5 @@
 **Rule.** The filter shows the genre tree, not a flat list; the tree comes from the genre families.
 
 **Open (design/open.md).** Mixed state of a parent when only a child is ticked; the mobile `filters layer` is not drawn with children in Figma; long names at depth 2 in the 169 column.
+
+**Update 2026-12-31 ([0363](0363-genre-tags-open-the-filter.md)).** Ticking a genre ticks the genres inside it; unticking one of them unticks the genres above it. The URL keeps only the top ticked genre.

@@ -338,14 +338,16 @@ function tagsOf(release) {
   return [...new Set([...(release.genres || []), ...(release.tags || [])])];
 }
 // the same tags as links to the sale PLP filtered by them (Gio 2026-11-10): genre → ?genre=, own tag → ?tag=
-// (the PLP filter keys, pages/plp.js FACETS). A name that is both stays a genre, as in tagsOf.
+// (the PLP filter keys, pages/plp.js FACETS). A name that is both stays a genre, as in tagsOf. A genre tag opens the
+// filter, not the genre's page (decision 0363, Gio: "i generi devono sommarsi"): on /sale/ every other genre stays in
+// the column and can be added; /genres/<slug>/ stays for search engines (sitemap) and the PDP breadcrumb.
 function tagLinksOf(release, url) {
   const seen = new Set();
   const out = [];
   [['genre', release.genres || []], ['tag', release.tags || []]].forEach(([key, names]) => names.forEach((name) => {
     if (seen.has(name)) return;
     seen.add(name);
-    out.push({ label: name, href: key === 'genre' ? entityHref(url, 'genre', slugText(name)) : plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
+    out.push({ label: name, href: plpHref(url, key, name), kind: key });   // kind: the tag's colour (decision 0278)
   }));
   return out;
 }
