@@ -121,7 +121,11 @@ function legalPage(page, { site, url, shipping, countries, header, md }) {
       h('div', { className: 'legal-text' }, h(Z.Divider),
         sections.map((s, i) => h('section', { key: i, className: 'legal-text__section', 'aria-labelledby': s.heading ? `legal-${i}` : undefined },
           s.heading ? h('h2', { id: `legal-${i}`, className: 'label-small' }, s.heading) : null,
-          s.blocks.map((b, j) => block(b, j, { url, shipping, countries })))))));
+          s.blocks.map((b, j) => block(b, j, { url, shipping, countries })))),
+        // decision 0368: on the shop's Privacy, always (whatever text admin saved), the way back into the cookie
+        // pop-up (scripts/site.js, data-cookie-settings): a yes is taken back with Reject. Not on the coming-soon site
+        page === 'privacy' && !header ? h('div', { className: 'legal-text__cookies' },
+          h(Z.Button, { hierarchy: 'secondary', type: 'button', 'data-cookie-settings': '' }, 'Cookie settings')) : null)));
   return { title, body, missing: [...missing] };
 }
 
