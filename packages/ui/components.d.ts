@@ -1679,15 +1679,15 @@ export declare function ListenCard(props: ListenCardProps): JSX.Element;
 /** Mirrors the Figma component `cookie banner` (page dialog, device desktop | mobile; decision 0364): asks once whether
  *  third-party players may load. Not modal. Two same-weight Buttons with data-consent="yes" | "no"; no close button. */
 export interface CookieBannerProps extends HTMLAttributes<HTMLElement> {
-  /** label-large, uppercase. @default "Players on the home" */
+  /** label-large, uppercase. @default "Cookies" */
   title?: ReactNode;
   /** body-medium: what loads and what it does. */
   body: ReactNode;
-  /** body-small under the buttons (where to change it, Privacy link). Omit → none */
+  /** body-small under the body (where to change it, Privacy link). Omit → none */
   note?: ReactNode;
-  /** @default "Load players" */
+  /** @default "Accept" */
   acceptLabel?: string;
-  /** @default "No thanks" */
+  /** @default "Reject" */
   rejectLabel?: string;
 }
 export declare function CookieBanner(props: CookieBannerProps): JSX.Element;
