@@ -1145,6 +1145,8 @@ a.hm-product-card__image { display: block; color: inherit; }
 }
 .hm-dialog:not([open]) { display: none; }
 .hm-dialog::backdrop { background: var(--surface-scrim); }
+/* decision 0367 (Gio): every pop-up 40 inside on desktop (Figma dialog, newsletter dialog, cookie banner layout=dialog); phones keep 16 */
+@media not all and (--mobile) { .hm-dialog { padding: 40px; } }
 .hm-dialog__content { display: flex; flex-direction: column; gap: 8px; }
 .hm-dialog__title { margin: 0; text-transform: uppercase; }
 .hm-dialog__body { margin: 0; }
