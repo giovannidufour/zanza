@@ -386,3 +386,4 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0365](0365-generic-cookie-banner.md) | Cookie banner made generic (Cookies, Accept / Reject), a bar across the window on every page; Play without consent reopens it | 2026-12-31 |
 | [0366](0366-cookie-pop-up.md) | Try: the cookie banner as a modal pop-up centered on the scrim, the site waits for Accept / Reject (Privacy page excepted) | 2026-12-31 |
 | [0367](0367-dialog-padding-40.md) | Pop-ups: padding 40 on desktop (phones 16) | 2026-12-31 |
+| [0368](0368-privacy-cookie-settings-button.md) | Privacy ends with a Cookie settings button that reopens the cookie pop-up | 2026-12-31 |
