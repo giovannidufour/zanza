@@ -3748,7 +3748,7 @@
           .filter(function (x) { return x.title || x.text; });
         if (f.kind === 'wordlist') clean[f.name] = CT.wordRows(clean[f.name]).map(function (w) { return { word: String(w.word || '').trim().replace(/\s+/g, ' '), on: w.on !== false }; })
           .filter(function (w) { return w.word; });
-        if (f.kind === 'soundcloud') clean[f.name] = (Array.isArray(clean[f.name]) ? clean[f.name] : []).map(function (l) { return { url: String(l.url || '').trim(), on: l.on !== false }; })
+        if (f.kind === 'listen') clean[f.name] = (Array.isArray(clean[f.name]) ? clean[f.name] : []).map(function (l) { return { url: String(l.url || '').trim(), on: l.on !== false }; })
           .filter(function (l) { return l.url; });
         if (f.kind === 'checkbox') clean[f.name] = clean[f.name] === undefined || clean[f.name] === null ? !!f.default : !!clean[f.name];
         if (f.kind === 'number') clean[f.name] = /^\d+$/.test(String(clean[f.name]).trim()) ? parseInt(clean[f.name], 10) : clean[f.name];
@@ -3860,8 +3860,8 @@
           link: h(Z.Input, { id: id + '-' + i + '-word', label: 'Word ' + (i + 1), value: w.word || '', onChange: function (e) { update(v, i, { word: e.target.value }); } }) });
       }),
       h('div', null, h(Z.Button, { hierarchy: 'secondary', type: 'button', onClick: function () { props.onChange((v || []).concat([{ word: '', on: true }])); } }, f.addLabel || 'Add')));
-    // decision 0355 (Figma Content → `Content - desktop, Home`): the home's SoundCloud links, the trade passwords' table
-    if (f.kind === 'soundcloud') {
+    // decisions 0355, 0362 (Figma Content → `Content - desktop, Home`): the home's links, the trade passwords' table
+    if (f.kind === 'listen') {
       var rows = (Array.isArray(v) ? v : []).map(function (l) { return { word: l.url || '', on: l.on !== false }; });
       return h('section', { className: 'admin-passwords__block admin-listen', 'aria-labelledby': id + '-head' },
         h(Z.ContentGroupHead, { heading: f.label, headingId: id + '-head', help: f.help }),

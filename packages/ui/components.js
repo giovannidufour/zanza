@@ -2342,25 +2342,31 @@
         return h('li', { key: c.href }, h(CollectionCard, { href: c.href, label: c.label }));
       })));
   }
-  /* ── ListenCard (Figma page Home → `listen card`, state idle | loaded; decision 0355) ──
-     One SoundCloud link of the home's Listen (admin → Content → Home). idle = our own card: user (body/small,
-     text/moderate), title (label/medium, text/strong), PlayerButton "Play" and a note (body/micro): nothing is asked of
-     SoundCloud, so no cookies, until Play. loaded = SoundCloud's own player (iframe) in its place, as high as the card
-     (166, the classic player) so nothing below jumps. The static shop swaps idle → loaded in scripts/site.js from
-     `data-listen-src`; `state="loaded"` renders the iframe directly (docs, tests). */
+  /* ── ListenCard (Figma page Home → `listen card`, state idle | loaded; decisions 0355, 0362) ──
+     One link of the home's Listen (admin → Content → Home): SoundCloud, YouTube or Mixcloud. idle = our own card:
+     user (body/small, text/moderate), title (label/medium, text/strong), PlayerButton "Play" and a note (body/micro):
+     nothing is asked of the platform, so no cookies, until Play. loaded = the platform's own player (iframe) in its
+     place: SoundCloud 166 high (as the card), Mixcloud 120, YouTube 16:9. The static shop swaps idle → loaded in
+     scripts/site.js from `data-listen-src`; `state="loaded"` renders the iframe directly (docs, tests). */
+  var LISTEN_PLATFORM = { soundcloud: 'SoundCloud', youtube: 'YouTube', mixcloud: 'Mixcloud' };
+  var LISTEN_ALLOW = { youtube: 'autoplay; encrypted-media; picture-in-picture; fullscreen' };
   function ListenCard(props) {
     var loaded = props.state === 'loaded';
-    var label = (props.title || 'Mix') + ' on SoundCloud';
-    var attrs = Object.assign({}, omit(props, ['user', 'title', 'src', 'note', 'state', 'className']),
-      { className: cx('hm-listen-card', props.className), 'data-state': loaded ? 'loaded' : 'idle', 'data-listen-src': props.src, 'data-listen-title': label });
-    if (loaded) return h('div', attrs, h('iframe', { className: 'hm-listen-card__player', title: label, src: props.src, allow: 'autoplay', scrolling: 'no', frameBorder: '0' }));
+    var platform = LISTEN_PLATFORM[props.platform] ? props.platform : 'soundcloud';
+    var name = LISTEN_PLATFORM[platform];
+    var label = (props.title || 'Mix') + ' on ' + name;
+    var attrs = Object.assign({}, omit(props, ['user', 'title', 'src', 'note', 'state', 'platform', 'className']),
+      { className: cx('hm-listen-card', props.className), 'data-state': loaded ? 'loaded' : 'idle', 'data-platform': platform,
+        'data-listen-src': props.src, 'data-listen-title': label });
+    if (loaded) return h('div', attrs, h('iframe', { className: 'hm-listen-card__player', title: label, src: props.src,
+      allow: LISTEN_ALLOW[platform] || 'autoplay', allowFullScreen: platform === 'youtube' ? true : undefined, scrolling: 'no', frameBorder: '0' }));
     return h('div', attrs,
       h('div', { className: 'hm-listen-card__text' },
         props.user ? h('p', { className: 'hm-listen-card__user body-small' }, props.user) : null,
         h('p', { className: 'hm-listen-card__title label-medium' }, props.title || 'Mix')),
       h('div', { className: 'hm-listen-card__bottom' },
         h(PlayerButton, { className: 'hm-listen-card__play', 'data-listen-play': '', 'aria-pressed': undefined, 'aria-label': 'Play ' + label }, 'Play'),
-        h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads SoundCloud\u2019s player.' : props.note)));
+        h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads ' + name + '\u2019s player.' : props.note)));
   }
   /* ── Price (Figma page `product card` → `price`, size × outline; decision 0210) ──
      A store price in a 1px border/divider/strong ellipse: fixed height (line height + 4), width hugs the text.

@@ -2673,9 +2673,9 @@
   }
   window.addEventListener('resize', pinHomeBackdrop);
 
-  // decision 0355: Listen. Each card is ours until Play: only then SoundCloud's player (iframe, auto_play) takes its
-  // place, at the same height, so the visitor's browser asks SoundCloud nothing (no cookies) before that. Play also
-  // pauses the site's own player, so the two don't play together. Focus goes to the player.
+  // decisions 0355, 0362: Listen. Each card is ours until Play: only then the platform's player (SoundCloud, YouTube,
+  // Mixcloud; iframe, autoplay) takes its place, so the visitor's browser asks the platform nothing (no cookies) before
+  // that. Play also pauses the site's own player, so the two don't play together. Focus goes to the player.
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-listen-play]');
     if (!b) return;
@@ -2686,16 +2686,18 @@
     Array.prototype.forEach.call(document.querySelectorAll('audio'), function (a) { if (!a.paused) a.pause(); });
     var f = document.createElement('iframe');
     f.className = 'hm-listen-card__player';
-    f.title = card.getAttribute('data-listen-title') || 'SoundCloud';
+    f.title = card.getAttribute('data-listen-title') || 'Player';
     f.src = src;
-    f.allow = 'autoplay';
+    var platform = card.getAttribute('data-platform');
+    f.allow = platform === 'youtube' ? 'autoplay; encrypted-media; picture-in-picture; fullscreen' : 'autoplay';
+    if (platform === 'youtube') f.allowFullscreen = true;
     f.setAttribute('scrolling', 'no');
     f.setAttribute('frameborder', '0');
     card.textContent = '';
     card.appendChild(f);
     card.setAttribute('data-state', 'loaded');
     f.focus();
-    if (window.HighmuzikAnalytics && window.HighmuzikAnalytics.track) window.HighmuzikAnalytics.track('listen_play', { title: f.title });
+    if (window.HighmuzikAnalytics && window.HighmuzikAnalytics.track) window.HighmuzikAnalytics.track('listen_play', { title: f.title, platform: platform });
   });
 
   var HOME_VIEW_KEY = 'hm-home-view';

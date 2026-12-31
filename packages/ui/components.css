@@ -1809,8 +1809,8 @@ button.hm-capture-slot { cursor: pointer; }
 
 /* home newsletter: 16 above and below the box; the box = the store name's dashed border (.hm-header__name: 1px
    divider/strong, 8 on / 8 off, drawn as four repeating gradients), padding medium-small, gap small */
-/* ListenCard (Figma `listen card`, decision 0355): 166 high = SoundCloud's classic player, so idle → loaded keeps the
-   height; padding medium-small, 1px border/divider/strong (as collection card default) */
+/* ListenCard (Figma `listen card`, decisions 0355, 0362): 166 high = SoundCloud's classic player, so idle → loaded keeps
+   the height there; padding medium-small, 1px border/divider/strong (as collection card default) */
 .hm-listen-card { box-sizing: border-box; height: 166px; display: flex; flex-direction: column; justify-content: space-between;
   padding: var(--medium-small); border: 1px solid var(--border-divider-strong); color: var(--text-strong); min-width: 0; }
 .hm-listen-card p { margin: 0; }
@@ -1819,7 +1819,11 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-listen-card__title { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .hm-listen-card__bottom { display: flex; flex-direction: column; align-items: flex-start; gap: var(--small); }
 .hm-listen-card[data-state="loaded"] { padding: 0; border: 0; }
+.hm-listen-card[data-state="loaded"] { height: auto; }
 .hm-listen-card__player { display: block; width: 100%; height: 166px; border: 0; }
+/* decision 0362: each platform's player at its own size (Mixcloud's classic widget 120, YouTube 16:9) */
+.hm-listen-card[data-platform="mixcloud"] .hm-listen-card__player { height: 120px; }
+.hm-listen-card[data-platform="youtube"] .hm-listen-card__player { height: auto; aspect-ratio: 16 / 9; }
 .hm-home-newsletter { padding: var(--medium-small) 0; }
 .hm-home-newsletter__box {
   display: flex;

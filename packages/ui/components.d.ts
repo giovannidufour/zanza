@@ -1657,16 +1657,19 @@ export interface HomeNewsletterProps extends HTMLAttributes<HTMLElement> {
 }
 export declare function HomeNewsletter(props: HomeNewsletterProps): JSX.Element;
 
-/** Mirrors the Figma component `listen card` (page Home, state idle | loaded; decision 0355): one SoundCloud link of
- *  the home's Listen. idle = our card, no request to SoundCloud until Play; loaded = SoundCloud's player, 166 high. */
+/** Mirrors the Figma component `listen card` (page Home, state idle | loaded; decisions 0355, 0362): one link of the
+ *  home's Listen (SoundCloud, YouTube or Mixcloud). idle = our card, no request to the platform until Play; loaded =
+ *  the platform's player (SoundCloud 166 high, Mixcloud 120, YouTube 16:9). */
 export interface ListenCardProps extends HTMLAttributes<HTMLDivElement> {
-  /** The SoundCloud account name (oEmbed author_name), body-small text/moderate. Optional. */
+  /** Which player Play loads; names it in the note and the labels. @default "soundcloud" */
+  platform?: "soundcloud" | "youtube" | "mixcloud";
+  /** The account / channel name (oEmbed author_name), body-small text/moderate. Optional. */
   user?: string;
-  /** The track or playlist title (oEmbed title), label-medium, at most 2 lines. */
+  /** The track, mix, video or playlist title (oEmbed title), label-medium, at most 2 lines. */
   title?: string;
-  /** The w.soundcloud.com/player URL that Play loads (data-listen-src). */
+  /** The player URL that Play loads (data-listen-src). */
   src: string;
-  /** The line under Play (body-micro). Default "Play loads SoundCloud's player."; "" hides it. */
+  /** The line under Play (body-micro). Default "Play loads <platform>'s player."; "" hides it. */
   note?: string;
   /** idle (default) = our card; loaded = the iframe. The shop switches it in scripts/site.js. */
   state?: "idle" | "loaded";
