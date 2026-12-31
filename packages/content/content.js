@@ -76,10 +76,10 @@
     { key: 'short.home', path: '/',  group: 'shop', title: 'Home', where: 'Home, the welcome line at the top and Listen in the side column (on phones, after View all for sale)',
       fields: [
         { name: 'intro', kind: 'textarea', label: 'Welcome line', help: 'The link “Subscribe to newsletter” follows it.', default: 'Welcome! This space is for record sales from my personal collection. Reggae and affiliate music will be regularly listed, watch this space for shop & discovery.' },
-        // decision 0355: the home's SoundCloud links, [{ url, on }] in this order; the first LISTEN_MAX ticked are shown
-        // (Figma page Content → `Content - desktop, Home`)
-        { name: 'listen', kind: 'soundcloud', label: 'Listen', column: 'SoundCloud link', addLabel: 'Add link',
-          help: 'SoundCloud links, a track or a playlist: paste the page address, not the embed code. Up to 3 shown, in this order; untick one to hide it without deleting it. None shown: the home has no Listen and keeps the illustration.',
+        // decisions 0355, 0362: the home's links (SoundCloud, YouTube, Mixcloud), [{ url, on }] in this order; the first
+        // LISTEN_MAX ticked are shown (Figma page Content → `Content - desktop, Home`)
+        { name: 'listen', kind: 'listen', label: 'Listen', column: 'Link', addLabel: 'Add link',
+          help: 'Links to SoundCloud, YouTube or Mixcloud: a track, a mix, a video or a playlist. Paste the page address, not the embed code. Up to 3 shown, in this order; untick one to hide it without deleting it. None shown: the home has no Listen and keeps the illustration.',
           default: [{ url: 'https://soundcloud.com/giouann/rhythm-is-at-large', on: true }] }
       ] },
     { key: 'short.contact', path: '/contact/',  group: 'shop', title: 'Contact', where: '/contact/',
@@ -214,16 +214,24 @@
     return String(v || '').split(/[,\n]/).map(function (w) { return w.trim(); }).filter(Boolean).map(function (w) { return { word: w, on: true }; });
   }
 
-  // decision 0355: a SoundCloud page address (track user/slug, playlist user/sets/slug, or the app's on.soundcloud.com
-  // share link, resolved at build); not the embed code
+  // decisions 0355, 0362: a page address on SoundCloud (track user/slug, playlist user/sets/slug, the app's
+  // on.soundcloud.com share link, resolved at build), YouTube (a video, a playlist, youtu.be, Shorts) or Mixcloud
+  // (user/show); not the embed code. → 'soundcloud' | 'youtube' | 'mixcloud' | null
   var LISTEN_MAX = 3;
-  function isSoundCloudUrl(u) {
+  var LISTEN_PLATFORMS = { soundcloud: 'SoundCloud', youtube: 'YouTube', mixcloud: 'Mixcloud' };
+  function listenProvider(u) {
     u = String(u || '').trim();
-    return /^https:\/\/(www\.|m\.)?soundcloud\.com\/[^\/\s?#]+\/[^\s<>"]+$/.test(u) || /^https:\/\/on\.soundcloud\.com\/[A-Za-z0-9]+\/?$/.test(u);
+    if (/^https:\/\/(www\.|m\.)?soundcloud\.com\/[^\/\s?#]+\/[^\s<>"]+$/.test(u) || /^https:\/\/on\.soundcloud\.com\/[A-Za-z0-9]+\/?$/.test(u)) return 'soundcloud';
+    if (/^https:\/\/(www\.|m\.|music\.)?youtube\.com\/(watch\?\S*\bv=[\w-]{11}|playlist\?\S*\blist=[\w-]+|shorts\/[\w-]{11}|live\/[\w-]{11})\S*$/.test(u) ||
+      /^https:\/\/youtu\.be\/[\w-]{11}\S*$/.test(u)) return 'youtube';
+    // a show = user/show; the profile's own tabs (uploads, favorites, playlists…) are not one
+    if (/^https:\/\/(www\.|m\.)?mixcloud\.com\/[^\/\s?#]+\/(?!(uploads|favorites|listens|followers|following|playlists|stream|reposts|hosts)\/?$)[^\/\s?#]+\/?(\?\S*)?$/.test(u)) return 'mixcloud';
+    return null;
   }
+  function isListenUrl(u) { return !!listenProvider(u); }
   // the links the home shows: ticked, valid, at most LISTEN_MAX, in Gio's order
   function listenShown(v) {
-    return (Array.isArray(v) ? v : []).filter(function (l) { return l && l.on !== false && isSoundCloudUrl(l.url); })
+    return (Array.isArray(v) ? v : []).filter(function (l) { return l && l.on !== false && isListenUrl(l.url); })
       .slice(0, LISTEN_MAX).map(function (l) { return String(l.url).trim(); });
   }
 
@@ -243,12 +251,12 @@
       if (f.kind === 'text' || f.kind === 'textarea') checkText(f.label, v);
       if (f.kind === 'number' && !(Number.isInteger(v) && v > 0)) out.push(f.label + ': a whole number of days.');
       if (f.kind === 'wordlist') wordRows(v).forEach(function (w, i) { checkText(f.label + ' ' + (i + 1), w.word); });
-      if (f.kind === 'soundcloud') (Array.isArray(v) ? v : []).forEach(function (l, i) {
+      if (f.kind === 'listen') (Array.isArray(v) ? v : []).forEach(function (l, i) {
         var u = String((l && l.url) || '').trim();
-        if (/<iframe|w\.soundcloud\.com\/player/i.test(u)) out.push('Link ' + (i + 1) + ': that is the embed code; paste the page address, as in the browser bar (https://soundcloud.com/…).');
-        else if (!isSoundCloudUrl(u)) out.push('Link ' + (i + 1) + ': not a SoundCloud track or playlist (https://soundcloud.com/name/track).');
+        if (/<iframe|w\.soundcloud\.com\/player|youtube(-nocookie)?\.com\/embed|player-widget\.mixcloud\.com|mixcloud\.com\/widget/i.test(u)) out.push('Link ' + (i + 1) + ': that is the embed code; paste the page address, as in the browser bar.');
+        else if (!isListenUrl(u)) out.push('Link ' + (i + 1) + ': not a SoundCloud, YouTube or Mixcloud page (a track, a mix, a video or a playlist).');
       });
-      if (f.kind === 'soundcloud' && (Array.isArray(v) ? v : []).filter(function (l) { return l && l.on !== false; }).length > LISTEN_MAX)
+      if (f.kind === 'listen' && (Array.isArray(v) ? v : []).filter(function (l) { return l && l.on !== false; }).length > LISTEN_MAX)
         out.push('Listen: at most ' + LISTEN_MAX + ' links ticked; untick one to keep it hidden.');
       if (f.kind === 'links') (v || []).forEach(function (l, i) {
         if (!String(l.label || '').trim() || !/^https?:\/\/\S+$/.test(String(l.href || '').trim())) out.push('Link ' + (i + 1) + ': a label and a link starting with https://.');
@@ -271,6 +279,6 @@
   function clone(v) { return v === undefined ? v : JSON.parse(JSON.stringify(v)); }
 
   return { GROUPS: GROUPS, BLOCKS: BLOCKS, KNOWN_KEYS: KNOWN_KEYS, blockOf: blockOf, defaults: defaults, pageTitles: pageTitles,
-    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems, wordRows: wordRows, LISTEN_MAX: LISTEN_MAX, isSoundCloudUrl: isSoundCloudUrl, listenShown: listenShown,
+    resolve: resolve, ownerFromProfile: ownerFromProfile, applyFlags: applyFlags, paragraphs: paragraphs, problems: problems, wordRows: wordRows, LISTEN_MAX: LISTEN_MAX, LISTEN_PLATFORMS: LISTEN_PLATFORMS, listenProvider: listenProvider, isListenUrl: isListenUrl, listenShown: listenShown,
     sectionsFromMarkdown: sectionsFromMarkdown, markdownFromSections: markdownFromSections };
 });

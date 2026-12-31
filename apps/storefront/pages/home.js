@@ -6,7 +6,7 @@
    - no side column (decision 0304, Gio 2026-12-27: "alla fine i miei entry points sono i collections"): the genre and tag
      links of 0266 / 0302 are off the home; genresOf and Gio's saved list (`home.links`) stay, to bring them back
    - side (decision 0305, Listen 0355): the first column (3 of 12, desktop) holds a decorative illustration, Listen (the
-     SoundCloud links of admin → Content → Home, click-to-load cards) and the compact newsletter (decision 0306); the main
+     SoundCloud / YouTube / Mixcloud links of admin → Content → Home, click-to-load cards) and the compact newsletter (decision 0306); the main
      goes back to 9 columns, 3 tiles per row; mobile leaves the column out and shows Listen last
    - main (all 12 columns, 4 tiles per row on desktop, decision 0304): shelf "New in" = the first 12 sale records in Gio's order of admin → Listings → Live (sort_order,
      decision 0232; it was "This week", published in the last 7 days), the newsletter box, shelf "Recent" = the next 12
@@ -107,9 +107,10 @@ function withInsert(nodes, insert, k) {
   return out;
 }
 
-// decision 0355: the home's Listen = one ListenCard per SoundCloud link of admin → Content → Home (site.listen, built
-// by data/listen.js with oEmbed titles): our card first, SoundCloud's player only on Play (scripts/site.js)
-const listenCards = (items, key) => items.map((l, i) => h(Z.ListenCard, { key: key + i, user: l.user, title: l.title, src: l.src }));
+// decisions 0355, 0362: the home's Listen = one ListenCard per link of admin → Content → Home (SoundCloud, YouTube,
+// Mixcloud; site.listen, built by data/listen.js with oEmbed titles): our card first, the platform's player only on Play
+// (scripts/site.js)
+const listenCards = (items, key) => items.map((l, i) => h(Z.ListenCard, { key: key + i, platform: l.platform, user: l.user, title: l.title, src: l.src }));
 
 function Home({ products, site, url, collections = [], homeLinks = [], newsletterAfter = null, now = Date.now() }) {
   // the Bargain crate stays off the home (decision 0201): the curated part stays clean

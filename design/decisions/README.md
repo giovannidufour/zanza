@@ -380,4 +380,6 @@ One file per decision, numbered, append-only. This is the record of **why** the 
 | [0359](0359-collections-browse-all-and-additive-rules.md) | Collections: Records column with In the collection / All records tabs and a checkbox per row (tick = add by hand, saved with Save); rules add up (OR between Years, Genres, Tags) | 2026-12-30 |
 | [0360](0360-plp-grid-tiles-bottom-aligned.md) | PLP grid: tiles stretch to the tallest of the row, price row and button at the bottom so buttons line up | 2026-12-31 |
 | [0361](0361-collections-on-home-toggle-in-list.md) | Collections: "On home" is a toggle in the list, applies at once (the edit page keeps its checkbox, saved with Save) | 2026-12-31 |
+| [0362](0362-listen-youtube-mixcloud.md) | Home Listen also takes YouTube and Mixcloud links; click-to-load stays, each platform's player at its size | 2026-12-31 |
 | [0363](0363-genre-tags-open-the-filter.md) | Genres add up: genre tags on cards and PDP open /sale/?genre= (not /genres/), a ticked genre ticks the genres inside it | 2026-12-31 |
+| [0364](0364-players-cookie-banner.md) | Cookie banner for the home's players: after Load players they show at once on every visit; Cookie settings in the footer | 2026-12-31 |

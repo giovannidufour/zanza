@@ -1,4 +1,4 @@
-/* @ds-bundle: {"format":4,"namespace":"Highmuzik","components":[{"name":"Button"},{"name":"Tabs"},{"name":"Header"},{"name":"Logo"},{"name":"Breadcrumbs"},{"name":"Tag"},{"name":"PlayerButton"},{"name":"IconButton"},{"name":"Player"},{"name":"ProductInfo"},{"name":"ProductCard"},{"name":"BagItem"},{"name":"OrderItem"},{"name":"OrderRow"},{"name":"BagSummary"},{"name":"RelatedProducts"},{"name":"ProductReturnCard"},{"name":"Gallery"},{"name":"Input"},{"name":"DropZone"},{"name":"FileList"},{"name":"FileItem"},{"name":"Alert"},{"name":"Divider"},{"name":"ActionPanel"},{"name":"ListingLine"},{"name":"Checkbox"},{"name":"Dialog"},{"name":"EntityField"},{"name":"Radio"},{"name":"Filter"},{"name":"FiltersLayer"},{"name":"PlpHeader"},{"name":"MenuItem"},{"name":"MenuGroup"},{"name":"MenuLayer"},{"name":"Footer"},{"name":"FooterLinks"},{"name":"FooterNewsletter"},{"name":"TradeNote"},{"name":"DiscogsCard"},{"name":"Step"},{"name":"ReleaseOption"},{"name":"ReleaseList"},{"name":"ChosenRelease"},{"name":"DiscogsLink"},{"name":"FormSectionHead"},{"name":"Marker"},{"name":"PriceFields"},{"name":"ListingStatus"},{"name":"SectionHead"},{"name":"GenreLinks"},{"name":"HomeIntro"},{"name":"HomeNewsletter"},{"name":"ListenCard"},{"name":"ProductTile"},{"name":"Price"},{"name":"Badge"},{"name":"ViewToggle"},{"name":"NewsletterDialog"}]} */
+/* @ds-bundle: {"format":4,"namespace":"Highmuzik","components":[{"name":"Button"},{"name":"Tabs"},{"name":"Header"},{"name":"Logo"},{"name":"Breadcrumbs"},{"name":"Tag"},{"name":"PlayerButton"},{"name":"IconButton"},{"name":"Player"},{"name":"ProductInfo"},{"name":"ProductCard"},{"name":"BagItem"},{"name":"OrderItem"},{"name":"OrderRow"},{"name":"BagSummary"},{"name":"RelatedProducts"},{"name":"ProductReturnCard"},{"name":"Gallery"},{"name":"Input"},{"name":"DropZone"},{"name":"FileList"},{"name":"FileItem"},{"name":"Alert"},{"name":"Divider"},{"name":"ActionPanel"},{"name":"ListingLine"},{"name":"Checkbox"},{"name":"Dialog"},{"name":"EntityField"},{"name":"Radio"},{"name":"Filter"},{"name":"FiltersLayer"},{"name":"PlpHeader"},{"name":"MenuItem"},{"name":"MenuGroup"},{"name":"MenuLayer"},{"name":"Footer"},{"name":"FooterLinks"},{"name":"FooterNewsletter"},{"name":"TradeNote"},{"name":"DiscogsCard"},{"name":"Step"},{"name":"ReleaseOption"},{"name":"ReleaseList"},{"name":"ChosenRelease"},{"name":"DiscogsLink"},{"name":"FormSectionHead"},{"name":"Marker"},{"name":"PriceFields"},{"name":"ListingStatus"},{"name":"SectionHead"},{"name":"GenreLinks"},{"name":"HomeIntro"},{"name":"HomeNewsletter"},{"name":"ListenCard"},{"name":"CookieBanner"},{"name":"ProductTile"},{"name":"Price"},{"name":"Badge"},{"name":"ViewToggle"},{"name":"NewsletterDialog"}]} */
 /* packages/ui/components.js — the ONE implementation of the HIGHMUZIK components.
    Plain React.createElement (no JSX, no build step). Works as a CommonJS module (Node / SSR)
    and as a classic script (window.Highmuzik) for the design-system artifact.
@@ -2342,25 +2342,48 @@
         return h('li', { key: c.href }, h(CollectionCard, { href: c.href, label: c.label }));
       })));
   }
-  /* ── ListenCard (Figma page Home → `listen card`, state idle | loaded; decision 0355) ──
-     One SoundCloud link of the home's Listen (admin → Content → Home). idle = our own card: user (body/small,
-     text/moderate), title (label/medium, text/strong), PlayerButton "Play" and a note (body/micro): nothing is asked of
-     SoundCloud, so no cookies, until Play. loaded = SoundCloud's own player (iframe) in its place, as high as the card
-     (166, the classic player) so nothing below jumps. The static shop swaps idle → loaded in scripts/site.js from
-     `data-listen-src`; `state="loaded"` renders the iframe directly (docs, tests). */
+  /* ── ListenCard (Figma page Home → `listen card`, state idle | loaded; decisions 0355, 0362) ──
+     One link of the home's Listen (admin → Content → Home): SoundCloud, YouTube or Mixcloud. idle = our own card:
+     user (body/small, text/moderate), title (label/medium, text/strong), PlayerButton "Play" and a note (body/micro):
+     nothing is asked of the platform, so no cookies, until Play. loaded = the platform's own player (iframe) in its
+     place: SoundCloud 166 high (as the card), Mixcloud 120, YouTube 16:9. The static shop swaps idle → loaded in
+     scripts/site.js from `data-listen-src`; `state="loaded"` renders the iframe directly (docs, tests). */
+  var LISTEN_PLATFORM = { soundcloud: 'SoundCloud', youtube: 'YouTube', mixcloud: 'Mixcloud' };
+  var LISTEN_ALLOW = { youtube: 'autoplay; encrypted-media; picture-in-picture; fullscreen' };
   function ListenCard(props) {
     var loaded = props.state === 'loaded';
-    var label = (props.title || 'Mix') + ' on SoundCloud';
-    var attrs = Object.assign({}, omit(props, ['user', 'title', 'src', 'note', 'state', 'className']),
-      { className: cx('hm-listen-card', props.className), 'data-state': loaded ? 'loaded' : 'idle', 'data-listen-src': props.src, 'data-listen-title': label });
-    if (loaded) return h('div', attrs, h('iframe', { className: 'hm-listen-card__player', title: label, src: props.src, allow: 'autoplay', scrolling: 'no', frameBorder: '0' }));
+    var platform = LISTEN_PLATFORM[props.platform] ? props.platform : 'soundcloud';
+    var name = LISTEN_PLATFORM[platform];
+    var label = (props.title || 'Mix') + ' on ' + name;
+    var attrs = Object.assign({}, omit(props, ['user', 'title', 'src', 'note', 'state', 'platform', 'className']),
+      { className: cx('hm-listen-card', props.className), 'data-state': loaded ? 'loaded' : 'idle', 'data-platform': platform,
+        'data-listen-src': props.src, 'data-listen-title': label });
+    if (loaded) return h('div', attrs, h('iframe', { className: 'hm-listen-card__player', title: label, src: props.src,
+      allow: LISTEN_ALLOW[platform] || 'autoplay', allowFullScreen: platform === 'youtube' ? true : undefined, scrolling: 'no', frameBorder: '0' }));
     return h('div', attrs,
       h('div', { className: 'hm-listen-card__text' },
         props.user ? h('p', { className: 'hm-listen-card__user body-small' }, props.user) : null,
         h('p', { className: 'hm-listen-card__title label-medium' }, props.title || 'Mix')),
       h('div', { className: 'hm-listen-card__bottom' },
         h(PlayerButton, { className: 'hm-listen-card__play', 'data-listen-play': '', 'aria-pressed': undefined, 'aria-label': 'Play ' + label }, 'Play'),
-        h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads SoundCloud\u2019s player.' : props.note)));
+        h('p', { className: 'hm-listen-card__note body-micro' }, props.note === undefined ? 'Play loads ' + name + '\u2019s player.' : props.note)));
+  }
+  /* ── CookieBanner (Figma page dialog → `cookie banner`, device desktop | mobile; decision 0364) ──
+     Asks once whether third-party players (the home's Listen: SoundCloud, YouTube, Mixcloud) may load. Not modal: the
+     page stays usable. Same box as the newsletter dialog (surface/base, 1px border/divider/strong, padding 16, gap 24).
+     Two Buttons of the same weight (secondary, layout fill): no nudging. No close button: no answer = nothing loads.
+     The markup ships `hidden`; scripts/site.js shows it and stores the answer (data-consent="yes" | "no"). */
+  function CookieBanner(props) {
+    var base = props.id || 'hm-cookie-banner';
+    return h('section', Object.assign({}, omit(props, ['title', 'body', 'note', 'acceptLabel', 'rejectLabel', 'className', 'children']), {
+      id: base, className: cx('hm-cookie-banner', props.className), 'aria-labelledby': base + '-title', 'aria-describedby': base + '-body' }),
+      h('div', { className: 'hm-dialog__content' },
+        h('h2', { id: base + '-title', className: 'hm-dialog__title label-large' }, props.title || 'Players on the home'),
+        h('p', { id: base + '-body', className: 'hm-dialog__body body-medium' }, props.body)),
+      h('div', { className: 'hm-cookie-banner__actions' },
+        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'yes' }, props.acceptLabel || 'Load players'),
+        h(Button, { hierarchy: 'secondary', type: 'button', 'data-consent': 'no' }, props.rejectLabel || 'No thanks')),
+      props.note ? h('p', { className: 'hm-cookie-banner__note body-small' }, props.note) : null);
   }
   /* ── Price (Figma page `product card` → `price`, size × outline; decision 0210) ──
      A store price in a 1px border/divider/strong ellipse: fixed height (line height + 4), width hugs the text.
@@ -2420,5 +2443,5 @@
            FilterFacet: FilterFacet, FiltersLayer: FiltersLayer, PlpHeader: PlpHeader, MenuItem: MenuItem, MenuGroup: MenuGroup, MenuLayer: MenuLayer, Footer: Footer, FooterLinks: FooterLinks, FooterNewsletter: FooterNewsletter, SelectButton: SelectButton, ChevronRightIcon: ChevronRightIcon, ChevronLeftIcon: ChevronLeftIcon,
            TradeNote: TradeNote, DiscogsCard: DiscogsCard, Step: Step,
            ReleaseOption: ReleaseOption, ReleaseList: ReleaseList, ChosenRelease: ChosenRelease, ListingNav: ListingNav, JumpTo: JumpTo, DiscogsLink: DiscogsLink, ContentGroupHead: ContentGroupHead, ContentRow: ContentRow, ContentEditorHead: ContentEditorHead, LinkRow: LinkRow, SectionRow: SectionRow, ProgressBar: ProgressBar, useDragOrder: useDragOrder, DragHandle: DragHandle, AdminBar: AdminBar, ListingsHead: ListingsHead, ListingsFilter: ListingsFilter, Stat: Stat, CratePhotoHead: CratePhotoHead, SideSwitch: SideSwitch, CameraViewer: CameraViewer, CropPreview: CropPreview, TurnBar: TurnBar, CheckLine: CheckLine, CaptureSlot: CaptureSlot, CaptureProgress: CaptureProgress, LabelReview: LabelReview, Thumbnail: Thumbnail, MediaStatus: MediaStatus, ListingRow: ListingRow, OfferRow: OfferRow, ActionBar: ActionBar, OrderBlock: OrderBlock, FormSectionHead: FormSectionHead, Marker: Marker, PriceFields: PriceFields,
-           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ListenCard: ListenCard, ProductTile: ProductTile, Price: Price, Badge: Badge, ViewToggle: ViewToggle };
+           NewsletterDialog: NewsletterDialog, Drawer: Drawer, SectionHead: SectionHead, GenreLinks: GenreLinks, HomeIntro: HomeIntro, HomeNewsletter: HomeNewsletter, CollectionCard: CollectionCard, HomeCollections: HomeCollections, ListenCard: ListenCard, CookieBanner: CookieBanner, ProductTile: ProductTile, Price: Price, Badge: Badge, ViewToggle: ViewToggle };
 });

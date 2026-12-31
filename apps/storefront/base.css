@@ -100,3 +100,10 @@ h1[tabindex="-1"]:focus, h2[tabindex="-1"]:focus, main[tabindex="-1"]:focus, dia
 
 /* "(Reserved) Notify me" (decision 0065): on mobile only "Reserved" + the envelope (Gio 2026-11-12) */
 @media (--mobile) { .site-reserved__bracket, .site-reserved__action { display: none; } }
+
+/* decision 0364: the players' cookie banner (Figma `cookie banner` in Home - desktop / mobile): fixed bottom right on
+   desktop, 16 from the edges, above the site player and the home's compact newsletter; on phones the width of the
+   page minus 8 each side (Figma device=mobile) */
+.site-cookie-banner { position: fixed; z-index: 30; right: 16px; bottom: calc(16px + var(--site-player-height, 0px) * var(--hm-player-open, 0)); }
+body[data-player-open] { --hm-player-open: 1; }
+@media (--mobile) { .site-cookie-banner { left: 8px; right: 8px; width: auto; bottom: calc(8px + var(--site-player-height, 0px) * var(--hm-player-open, 0)); } }
