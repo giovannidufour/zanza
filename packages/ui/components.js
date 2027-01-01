@@ -541,7 +541,7 @@
         props.price != null ? h('p', { className: cx('hm-product-card__price', t.head) }, props.price) : null),
       (props.description || props.grading || props.cover || props.conditions)
         ? h('div', { className: 'hm-product-card__description' },
-            props.description ? h('p', { className: t.meta }, props.description) : null,
+            props.description ? h('p', { className: cx('hm-product-card__description-text', t.meta) }, props.description) : null,
             props.grading ? h('p', { className: t.meta }, props.grading) : null,
             props.cover ? h('p', { className: t.meta }, props.cover) : null,
             props.conditions ? h('p', { className: t.meta }, props.conditions) : null)
