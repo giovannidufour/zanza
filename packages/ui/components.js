@@ -747,6 +747,14 @@
     return given || auto;
   }
 
+  // text area auto-grow fallback (0370): without CSS field-sizing, fit the height to the text (min-height stays the floor)
+  var fieldSizing = typeof CSS !== 'undefined' && CSS.supports && CSS.supports('field-sizing', 'content');
+  function growArea(el) {
+    if (!el || fieldSizing) return;
+    el.style.height = 'auto';
+    el.style.height = el.scrollHeight + 'px';
+  }
+
   /* ── Input ──────────────────────────────────────────────────────────────
      Figma: `input` (type text field | search | select) over the building block `_input-master`
      (size medium | compact × state default | filled | error | locked), support text = `_input-master-support text`.
@@ -758,6 +766,8 @@
     var size = props.size || 'medium';
     var id = useStableId(props.id);
     var supportId = id + '-support';
+    var areaRef = React.useRef(null);
+    React.useLayoutEffect(function () { if (variant === 'text-area') growArea(areaRef.current); });
     var hasError = props.error !== undefined && props.error !== null && props.error !== false && props.error !== '';
     var support = hasError ? props.error : props.supportText;
     var locked = !!props.readOnly;
@@ -789,7 +799,10 @@
         props.children);
     } else if (variant === 'text-area') {
       // Figma `input` type=text area → `_input-master` size=multiline (2026-11-12, proposal): field min 120, text top-aligned
-      control = h('textarea', Object.assign({ rows: 4 }, controlAttrs, { placeholder: props.placeholder, readOnly: locked }));
+      // grows with the text (decision 0370): CSS field-sizing where the browser has it, else the height is set from
+      // scrollHeight on every render and input (admin runs React; the static shop keeps the 120 field + resize)
+      control = h('textarea', Object.assign({ rows: 4 }, controlAttrs, { placeholder: props.placeholder, readOnly: locked,
+        ref: areaRef, onInput: function (e) { growArea(e.target); if (props.onInput) props.onInput(e); } }));
     } else {
       control = h('input', Object.assign({ type: variant === 'search' ? 'search' : 'text' }, controlAttrs,
         { placeholder: props.placeholder, readOnly: locked }));

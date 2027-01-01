@@ -480,7 +480,7 @@ export declare function Gallery(props: GalleryProps): JSX.Element;
  *  (size × state default | filled | error | locked). Admin forms; render inside data-theme="backend".
  *  Props not listed here go to the native <input> / <select> (name, value, onChange, required, disabled…). */
 export interface InputProps {
-  /** Figma `type` (renamed: `type` is the native input attribute). search adds the magnifying glass, select the chevron. @default "text-field" */
+  /** Figma `type` (renamed: `type` is the native input attribute). search adds the magnifying glass, select the chevron, text-area grows with its text (0370). @default "text-field" */
   variant?: "text-field" | "search" | "select" | "text-area";
   /** Figma `size`. medium = 38px field, compact = 30px. @default "medium" */
   size?: "medium" | "compact";

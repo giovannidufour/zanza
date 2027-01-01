@@ -969,6 +969,10 @@ a.hm-product-card__image { display: block; color: inherit; }
 /* text area (Figma `_input-master` size=multiline, proposal 2026-11-12): field at least 120 tall, text from the top */
 .hm-input[data-variant="text-area"] .hm-input__field { align-items: flex-start; min-height: 120px; }
 .hm-input[data-variant="text-area"] .hm-input__control { min-height: 102px; resize: vertical; }
+/* grows with the text (0370): the field hugs its lines, no resize handle needed; JS fallback in components.js */
+@supports (field-sizing: content) {
+  .hm-input[data-variant="text-area"] .hm-input__control { field-sizing: content; height: auto; resize: none; }
+}
 
 .hm-input__control {
   flex: 1 1 0;
