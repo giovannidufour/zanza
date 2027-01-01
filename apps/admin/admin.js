@@ -2046,11 +2046,18 @@
       setShowSold(on); setSelected([]);
       try { localStorage.setItem('hm-listings-show-sold', on ? '1' : '0'); } catch (err) {}
     }
+    // decision 0371: Live hides the Bargain crate unless "Show bargain crate" is ticked (like the shop's PLPs, 0201)
+    var sbc = useState(function () { try { return localStorage.getItem('hm-listings-show-bargain') === '1'; } catch (e) { return false; } }), showBargain = sbc[0], setShowBargain = sbc[1];
+    function pickShowBargain(e) {
+      var on = e.target.checked;
+      setShowBargain(on); setSelected([]);
+      try { localStorage.setItem('hm-listings-show-bargain', on ? '1' : '0'); } catch (err) {}
+    }
 
     function load() {
       // Settings → Test records off (decision 0326): the Test import records are left out here too
       var hidden = sb.from('site_texts').select('value').eq('key', TEST_RECORDS_KEY).maybeSingle();
-      return Promise.all([sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,original_keys,bargain,created_at,sort_order,import_source,orders:order_items(count),release:releases(format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
+      return Promise.all([sb.from('listings').select('id,sku,slug,status,reserved_until,published_at,section,price_mode,price_cents,condition_media,archived_from,sleeve_type,condition_sleeve,custom_title,photo_keys,original_keys,bargain,notes,created_at,sort_order,import_source,orders:order_items(count),release:releases(discogs_release_id,format,year,year_precision,genres,tag_rows:release_tags(tag:tags(name)),samples(count),label_entity:labels(name),lines:release_lines(position,artist,title))')
         [personal ? 'eq' : 'neq']('section', 'personal')
         // decision 0129: one global order, Gio's (sort_order, lower = first); each tab shows it filtered
         .order('sort_order', { ascending: true }).order('created_at', { ascending: false })
@@ -2093,7 +2100,8 @@
     // decision 0335: Live can show the sold records too, in their place, so Gio keeps ordering the shop (sold records
     // stay mixed in the shop's lists, 0334). Traded stays out (not in the sale lists).
     var withSold = tab === 'live' && !personal && showSold;
-    var inTab = personal ? withStatus : withStatus.filter(function (r) { return current[2](r.eff) || (withSold && r.eff === 'sold'); });
+    var hideBargain = tab === 'live' && !personal && !showBargain;
+    var inTab = personal ? withStatus : withStatus.filter(function (r) { return (current[2](r.eff) || (withSold && r.eff === 'sold')) && !(hideBargain && r.bargain); });
     // decision 0162: the filter column is on Drafts only (desktop; mobile parked in design/open.md)
     var filtering = tab === 'draft' && !mobile && !personal;
     var visible = filtering ? inTab.filter(function (r) { return passes(r, facets); }) : inTab;
@@ -2273,7 +2281,8 @@
       });
     }
 
-    var counts = {}; TABS.forEach(function (t) { counts[t[0]] = withStatus.filter(function (r) { return t[2](r.eff); }).length; });
+    // the Live count follows "Show bargain crate" (0371): it counts the rows Live can show
+    var counts = {}; TABS.forEach(function (t) { counts[t[0]] = withStatus.filter(function (r) { return t[2](r.eff) && !(t[0] === 'live' && !personal && !showBargain && r.bargain); }).length; });
     var emptyText = personal && !words.length ? 'No records yet: Menu → Take photos → Personal, or Create record.' : filtered && inTab.length ? 'No drafts match these filters.' : words.length ? 'Nothing matches “' + query.trim() + '”' + (withStatus.length ? ' here: see the counts on the other tabs.' : '.') : 'No listings here.';
     var bar = h('div', { className: 'admin-bulk' },
       h('p', { className: 'admin-bulk__count body-medium', 'aria-live': 'polite' }, picked.length + ' selected'),
@@ -2344,7 +2353,9 @@
       h(Z.ListingsFilter, {
         tabs: personal ? null : h(Z.Tabs, { value: tab, onValueChange: pickTab, 'aria-label': 'Filter by status' },
           TABS.map(function (t) { return h(Z.Tab, { key: t[0], value: t[0], suffix: String(counts[t[0]]), 'aria-controls': 'listings-table' }, t[1]); })),
-        option: tab === 'live' && !personal ? h(Z.Checkbox, { id: 'show-sold', label: 'Show sold out', checked: showSold, onChange: pickShowSold, 'aria-controls': 'listings-table' }) : null,
+        option: tab === 'live' && !personal ? h(React.Fragment, null,
+          h(Z.Checkbox, { id: 'show-sold', label: 'Show sold out', checked: showSold, onChange: pickShowSold, 'aria-controls': 'listings-table' }),
+          h(Z.Checkbox, { id: 'show-bargain', label: 'Show bargain crate', checked: showBargain, onChange: pickShowBargain, 'aria-controls': 'listings-table' })) : null,
         search: h(Z.Input, { variant: 'search', 'aria-label': personal ? 'Search records' : 'Search listings', placeholder: 'Search SKU, artist, title, label',
           value: query, autoComplete: 'off', 'aria-controls': 'listings-table', clearLabel: 'Clear search',
           onClear: function () { setQuery(''); setSelected([]); },
@@ -2379,8 +2390,19 @@
     ['grading', 'Grading', false, gradingOf, gradingStatus],
     ['genre', 'Genre', false, function (r) { var g = (r.release || {}).genres || []; return g.length ? g.join(', ') : null; }],
     ['photos', 'Photos', true, function (r) { var n = (r.photo_keys || []).length; return n ? String(n) : null; }, photosStatus],
-    ['samples', 'Samples', true, function (r) { var n = samplesOf(r); return n ? String(n) : null; }, samplesStatus]
+    ['samples', 'Samples', true, function (r) { var n = samplesOf(r); return n ? String(n) : null; }, samplesStatus],
+    // decision 0371: is the information there, yes or no (green tick / red x)
+    ['description', 'Description', false, function (r) { return r.notes && r.notes.trim() ? 'Yes' : null; }, presence('description', 'Filled in', 'Missing'), true],
+    ['tags', 'Tags', false, function (r) { return ((r.release || {}).tag_rows || []).length ? 'Yes' : null; }, presence('tags', 'Filled in', 'Missing'), true],
+    ['discogs', 'Discogs', false, function (r) { return (r.release || {}).discogs_release_id ? 'Yes' : null; }, presence('discogs', 'Linked to a Discogs release', 'Not linked to a Discogs release'), true]
   ];
+  // decision 0371: a `media status` chip of kind presence for a yes/no column of INFO_COLUMNS
+  function presence(key, yes, no) {
+    return function (r) {
+      var col = INFO_COLUMNS.filter(function (c) { return c[0] === key; })[0];
+      return col[3](r) ? { kind: 'presence', state: 'some', text: '', note: yes } : { kind: 'presence', state: 'none', text: '', note: no };
+    };
+  }
   /* decision 0217: Grading, Photos and Samples as the Scanner's status chips (`media status`, 0144): red = nothing,
      orange = started, not finished, green = done. { kind, state, text, note }, or null when the column does not apply. */
   function photosStatus(r) {
@@ -2440,7 +2462,8 @@
           return h(Z.ListingRow, Object.assign({ href: '#edit-' + r.id, title: nameOf(r), image: thumbOf(r), handle: handle(r, i),
             meta: (props.personal ? [r.sku, r.eff === 'archived' ? 'Archived' : null] : [r.sku, statusText(r), r.section]).filter(Boolean).join(', '),
             price: props.personal ? null : listPrice(r),
-            status: INFO_COLUMNS.filter(function (c) { return c[4]; }).map(function (c) { return statusChip(c, r); }),
+            // the yes/no chips (0371) stay off the phone: an icon alone, without its column head, says nothing there
+            status: INFO_COLUMNS.filter(function (c) { return c[4] && !c[5]; }).map(function (c) { return statusChip(c, r); }),
             select: check(r) }, d.rowProps(i)));
         }) : h('li', { className: 'body-small admin-rows__empty' }, props.empty)), status);
     }
