@@ -1792,7 +1792,7 @@
 
       h('section', sectionProps('description'),
         h(Z.FormSectionHead, { id: 'section-description-title' }, FORM_SECTION_LABEL['description']),
-        h(Z.Input, Object.assign({ id: 'notes', label: 'Description / comment', optional: true }, bind('notes')))),
+        h(Z.Input, Object.assign({ id: 'notes', variant: 'text-area', label: 'Description / comment', optional: true }, bind('notes')))),
       h(Z.Divider),
 
       h('section', sectionProps('samples'),
