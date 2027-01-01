@@ -1451,16 +1451,18 @@
      A status chip: what a listing has, at a glance, in the Scanner's three colours. state none = surface/alert (red,
      nothing there), partial = surface/warning (orange, started, not finished), some = surface/success (green, done).
      kind images / clips = icon (16) + the count; grading / price = text only (price adds "€"). body/extra small.
-     The text always shows (colour is never the only cue, 1.4.1); `note` says what is missing (tooltip + screen reader). */
+     The text always shows (colour is never the only cue, 1.4.1); `note` says what is missing (tooltip + screen reader).
+     kind presence (decision 0371): icon only, is the information there or not: some = tick, none = x (the shape is the
+     cue besides the colour, 1.4.1); `label` + `note` name it for screen readers. */
   var MEDIA_ICON = { images: 'icon-image', clips: 'icon-waveform' };
   function MediaStatus(props) {
     var kind = props.kind || 'images', state = props.state || 'some';
-    var ic = MEDIA_ICON[kind];
+    var ic = kind === 'presence' ? (state === 'none' ? 'icon-x-thin' : 'icon-tick-large-thin') : MEDIA_ICON[kind];
     return h('span', Object.assign({}, omit(props, ['kind', 'state', 'note', 'label', 'children', 'className']), {
         className: cx('hm-media-status body-extra-small', props.className), 'data-kind': kind, 'data-state': state, title: props.note || undefined }),
       ic ? h('span', { className: 'hm-media-status__icon', 'aria-hidden': 'true' }, icon(ic)) : null,
       kind === 'price' ? h('span', { 'aria-hidden': 'true' }, '€') : null,
-      h('span', { 'aria-hidden': props.label ? 'true' : undefined }, props.children),
+      kind === 'presence' ? null : h('span', { 'aria-hidden': props.label ? 'true' : undefined }, props.children),
       props.label ? h('span', { className: 'hm-visually-hidden' }, props.label + (props.note ? ': ' + props.note : '')) : null);
   }
   /* ── ListingRow (Figma page `admin` → `listing row`, decision 0089) ──

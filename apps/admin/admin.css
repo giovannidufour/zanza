@@ -89,6 +89,7 @@ h1, h2, p { margin: 0; }
 .admin-table .format { width: 48px; } .admin-table .year { width: 48px; } .admin-table .grading { width: 96px; white-space: nowrap; } .admin-table .photos { width: 56px; } .admin-table .samples { width: 64px; }
 .admin-table .genre { width: 160px; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .admin-table .photos, .admin-table .samples { text-align: right; }
+.admin-table .description, .admin-table .tags, .admin-table .discogs { width: 1px; white-space: nowrap; }   /* yes/no chips (0371): as wide as the head */
 .admin-table__missing { color: var(--text-moderate); }
 /* reorderable rows (useDragOrder, decision 0129): the others slide to the preview; the dragged one covers them on the
    page ground (FileList uses surface/base on its white panel; here the list sits on surface/page) */

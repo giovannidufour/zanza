@@ -1422,8 +1422,8 @@ export declare function LabelReview(props: LabelReviewProps): JSX.Element;
 export interface ListingsFilterProps extends HTMLAttributes<HTMLDivElement> {
   /** The status tabs: a <Tabs> (Live · Drafts · Sold · Archived). */
   tabs: ReactNode;
-  /** Figma boolean `option` (decision 0335): one <Checkbox> between tabs and search (mobile: under the search), e.g.
-   *  Live's "Show sold out". */
+  /** Figma boolean `option` (decision 0335): <Checkbox>es between tabs and search (mobile: under the search), gap 16,
+   *  e.g. Live's "Show sold out" and "Show bargain crate" (0371). */
   option?: ReactNode;
   /** The search field: an <Input variant="search"> with aria-label and placeholder. Omit → tabs only. */
   search?: ReactNode;
@@ -1446,13 +1446,15 @@ export declare function Thumbnail(props: ThumbnailProps): JSX.Element;
 /** Mirrors the Figma component `media status` (BACKEND → Scanner, decisions 0144, 0196, 0217): a status chip in the
  *  Scanner's colours, used by the admin's Listings to show what a copy has at a glance. */
 export interface MediaStatusProps extends HTMLAttributes<HTMLSpanElement> {
-  /** images = icon-image + count · clips = icon-waveform + count · grading = text · price = "€" + text. @default "images" */
-  kind?: 'images' | 'clips' | 'grading' | 'price';
+  /** images = icon-image + count · clips = icon-waveform + count · grading = text · price = "€" + text ·
+   *  presence = icon only, tick (some) or x (none): is the information there (decision 0371). @default "images" */
+  kind?: 'images' | 'clips' | 'grading' | 'price' | 'presence';
   /** none = red (surface/alert, nothing there) · partial = orange (surface/warning, started, not finished) ·
    *  some = green (surface/success, done: only when the work is finished, 0144). @default "some" */
   state?: 'none' | 'partial' | 'some';
-  /** The count or the text (Figma `count` / `grading` / `price`). Always visible: colour is never the only cue. */
-  children: ReactNode;
+  /** The count or the text (Figma `count` / `grading` / `price`). Always visible: colour is never the only cue.
+   *  Not shown for kind presence (the icon is the cue). */
+  children?: ReactNode;
   /** What it is, for screen readers ("Photos", "Samples", "Grading"); the visible text is then hidden from them. */
   label?: string;
   /** What is missing or why the state (tooltip + screen reader), e.g. "Only 1 photo: both labels needed". */

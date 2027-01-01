@@ -1641,7 +1641,7 @@ button.hm-capture-slot { cursor: pointer; }
 .hm-listings-filter { display: flex; align-items: center; gap: 16px; }
 .hm-listings-filter__tabs { flex: 1 1 auto; min-width: 0; }
 .hm-listings-filter__search { flex: 0 0 280px; min-width: 0; }
-.hm-listings-filter__option { flex: none; }
+.hm-listings-filter__option { flex: none; display: flex; flex-wrap: wrap; gap: 16px; }   /* Show sold out, Show bargain crate (0371) */
 .hm-listings-filter__search .hm-input { width: 100%; }
 @media (--mobile) {
   .hm-listings-filter { flex-direction: column; align-items: stretch; }
@@ -1697,6 +1697,7 @@ button.hm-capture-slot { cursor: pointer; }
 /* MediaStatus (Figma `media status`, decisions 0144, 0217): padding 2 4 2 2 (with icon) / 2 4 (text), gap 2, icon 16 */
 .hm-media-status { display: inline-flex; align-items: center; gap: 2px; padding: 2px 4px; white-space: nowrap; font-variant-numeric: tabular-nums; vertical-align: middle; }
 .hm-media-status[data-kind="images"], .hm-media-status[data-kind="clips"] { padding-left: 2px; }
+.hm-media-status[data-kind="presence"] { padding: 2px; }   /* decision 0371: the icon alone, 2 all round (= the chip's icon side) */
 .hm-media-status__icon { display: flex; width: 16px; height: 16px; }
 .hm-media-status__icon svg { width: 100%; height: 100%; }
 .hm-media-status[data-state="none"] { background: var(--surface-alert); color: var(--text-on-alert); }
